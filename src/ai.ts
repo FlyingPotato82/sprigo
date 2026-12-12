@@ -8,6 +8,7 @@ import { fetch as tauriFetch } from "@tauri-apps/plugin-http";
 import { invoke } from "@tauri-apps/api/core";
 import { z } from "zod";
 import { isTauri, isCompanion, addAiUsage, getSetting, setSetting } from "./db";
+import { extractJson } from "./json";
 import { retry, withBackup } from "./retry";
 import type { AiFeature } from "./usage";
 
@@ -135,12 +136,8 @@ export async function activateConfig(cfg: AiConfig | null, backupCfg: AiConfig |
   backup = cfg && backupCfg && backupCfg.provider !== cfg.provider ? { cfg: backupCfg, key: await getKey(backupCfg.provider) } : null;
 }
 
-/** Pulls the JSON object out of replies wrapped in ```json fences or prose. */
-export function extractJson(text: string): unknown {
-  const a = text.indexOf("{"), b = text.lastIndexOf("}");
-  if (a < 0 || b < a) throw new Error("no JSON object in the reply");
-  return JSON.parse(text.slice(a, b + 1));
-}
+// The helper itself is pure and tested without a browser: see src/json.ts.
+export { extractJson };
 
 /** Records one call for Settings (#48). Callers don't await it: storage (a network hop on the phone) must not slow or break the AI call. */
 async function recordUsage(cfg: AiConfig, feature: AiFeature, usage?: { inputTokens?: number | null; outputTokens?: number | null }) {
