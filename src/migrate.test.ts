@@ -11,7 +11,7 @@ const fresh = () => wrapSqlJs(new SQL.Database());
 const tables = async (db: ReturnType<typeof fresh>) =>
   (await db.select<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")).map((r) => r.name);
 
-const TABLES = ["activity", "ai_usage", "bookmarks", "content_cache", "device_settings", "enrollments", "journal", "memories", "mistakes", "profiles", "speech_sessions", "step_progress", "tutors", "unit_notes", "words"];
+const TABLES = ["activity", "ai_usage", "bookmarks", "content_cache", "device_settings", "enrollments", "journal", "memories", "mistakes", "profiles", "speech_sessions", "step_progress", "turn_scores", "tutors", "unit_notes", "words"];
 
 /** Every table's rows, with row order normalised so snapshots compare independent of it. */
 const snapshot = async (db: ReturnType<typeof fresh>) => {
@@ -237,6 +237,26 @@ INSERT INTO enrollments(id, profile_id, course_iso, level) VALUES (10, 1, 'es', 
   assert.deepEqual([rows[1].step_id, rows[1].xp], [null, 5], "the step and the enrollment are optional");
   assert.match(rows[1].at, /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/);
   assert.deepEqual(await db.select("PRAGMA foreign_key_check"), []);
+});
+
+test("v14: turn_scores keeps a scored sentence and goes with its profile", async () => {
+  const db = fresh();
+  await runMigrations(db, MIGRATIONS);
+  await db.execute(`
+INSERT INTO profiles(id, name, color, ui_lang, native_lang, stats) VALUES (1, 'a', 'green', 'en', 'en', '{}');
+INSERT INTO enrollments(id, profile_id, course_iso, level) VALUES (10, 1, 'es', 'A1')`);
+  await db.execute(`INSERT INTO turn_scores(id, profile_id, enrollment_id, source, talk_id, turn_index, character, text, corrected, note, grammar, vocab, fluency)
+VALUES ('s1', 1, 10, 'chat', 'talk:1', 0, 'Mia', 'Yo es Ana', 'Yo soy Ana', 'Ser, not es.', 60, 85, 70)`);
+  await db.execute(`INSERT INTO turn_scores(id, profile_id, enrollment_id, source, talk_id, turn_index, text, corrected, note, grammar, vocab, fluency)
+VALUES ('s2', 1, NULL, 'tutor', 'talk:2', 1, 'Hola', '', '', 90, 90, 90)`);
+  const rows = await db.select<{ id: string; enrollment_id: number | null; character: string | null; grammar: number }>(
+    "SELECT id, enrollment_id, character, grammar FROM turn_scores ORDER BY id");
+  assert.deepEqual(rows, [
+    { id: "s1", enrollment_id: 10, character: "Mia", grammar: 60 },
+    { id: "s2", enrollment_id: null, character: null, grammar: 90 },
+  ]);
+  await db.execute("DELETE FROM profiles WHERE id = 1");
+  assert.deepEqual(await db.select("SELECT id FROM turn_scores"), [], "cascade");
 });
 
 test("v11: a v10 database with no orphans comes through untouched", async () => {

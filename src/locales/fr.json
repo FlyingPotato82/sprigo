@@ -593,6 +593,17 @@
     "chest": "Tu as un panier de récolte à ouvrir",
     "chestDesc": "Ouvre-le sur le parcours Apprendre."
   },
+  "score": {
+    "good": "Bien",
+    "needsWork": "À travailler",
+    "details": "Détails de la note",
+    "corrected": "Suggestion",
+    "summary": "{{good}}/{{total}} bien",
+    "corrections": "Corrections",
+    "grammar": "Grammaire",
+    "vocab": "Vocabulaire",
+    "fluency": "Fluidité"
+  },
   "settings": {
     "title": "Réglages",
     "on": "Activé",
@@ -607,6 +618,8 @@
     "memoryDesc": "Sprigo garde ce qui dure dans ce que tu racontes à ton tuteur (centres d'intérêt, projets, ce qui te pose problème) et s'en sert dans les leçons. Rien ne quitte cet appareil sauf si ton fournisseur d'IA est dans le cloud.",
     "speech": "Analyse vocale",
     "speechDesc": "Mesure le rythme et les temps de réponse quand tu parles avec un tuteur (rapidité de réponse, pauses, longueur des phrases) pour adapter la leçon et montrer tes progrès. Aucun son n'est enregistré.",
+    "score": "Notation des phrases",
+    "scoreDesc": "Note en arrière-plan chaque phrase dite dans un chat ou un appel et la conserve pour ta progression. Désactivé : aucun appel de notation.",
     "phone": "Utiliser sur ton téléphone",
     "phoneDesc": "Ouvre Sprigo à tes propres appareils via Tailscale ; tes données restent sur cet ordinateur.",
     "phoneMissing": "Tailscale n'est pas installé sur cet ordinateur.",

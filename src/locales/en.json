@@ -565,6 +565,17 @@
     "chest": "You have an unopened harvest basket",
     "chestDesc": "Open it on the Learn path."
   },
+  "score": {
+    "good": "Good",
+    "needsWork": "Needs work",
+    "details": "Score details",
+    "corrected": "Suggested",
+    "summary": "{{good}}/{{total}} good",
+    "corrections": "Corrections",
+    "grammar": "Grammar",
+    "vocab": "Vocabulary",
+    "fluency": "Fluency"
+  },
   "settings": {
     "title": "Settings",
     "on": "On",
@@ -579,6 +590,8 @@
     "memoryDesc": "Sprigo keeps lasting things you tell your tutor (interests, plans, what you find hard) and uses them in lessons. Nothing leaves this device unless your AI provider is in the cloud.",
     "speech": "Voice analysis",
     "speechDesc": "Measures timing and pace while you talk to a tutor (how fast you answer, pauses, sentence length) to adjust the lesson and show your progress. No audio is recorded.",
+    "score": "Sentence scores",
+    "scoreDesc": "Scores each sentence you say in a chat or call in the background and keeps it for your progress. Off means no scoring calls.",
     "phone": "Use on your phone",
     "phoneDesc": "Opens Sprigo to your own devices through Tailscale; your data stays on this computer.",
     "phoneMissing": "Tailscale isn't installed on this computer.",

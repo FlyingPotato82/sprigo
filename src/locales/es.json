@@ -593,6 +593,17 @@
     "chest": "Tienes una cesta de cosecha sin abrir",
     "chestDesc": "Ábrela en el camino de Aprender."
   },
+  "score": {
+    "good": "Bien",
+    "needsWork": "A mejorar",
+    "details": "Detalles de la puntuación",
+    "corrected": "Sugerencia",
+    "summary": "{{good}}/{{total}} bien",
+    "corrections": "Correcciones",
+    "grammar": "Gramática",
+    "vocab": "Vocabulario",
+    "fluency": "Fluidez"
+  },
   "settings": {
     "title": "Ajustes",
     "on": "Activado",
@@ -607,6 +618,8 @@
     "memoryDesc": "Sprigo guarda lo duradero que le cuentas a tu tutor (intereses, planes, lo que te cuesta) y lo usa en las lecciones. Nada sale de este dispositivo salvo que tu proveedor de IA esté en la nube.",
     "speech": "Análisis de voz",
     "speechDesc": "Mide el ritmo y los tiempos mientras hablas con un tutor (qué tan rápido respondes, pausas, longitud de las frases) para adaptar la lección y mostrar tu progreso. No se graba el audio.",
+    "score": "Puntuación de frases",
+    "scoreDesc": "Puntúa en segundo plano cada frase que dices en un chat o llamada y la guarda para tu progreso. Desactivado significa que no se hacen llamadas de puntuación.",
     "phone": "Usar en tu móvil",
     "phoneDesc": "Abre Sprigo a tus propios dispositivos mediante Tailscale; tus datos se quedan en este ordenador.",
     "phoneMissing": "Tailscale no está instalado en este ordenador.",

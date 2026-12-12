@@ -5,7 +5,8 @@
 import { z } from "zod";
 import { langEn } from "./activities.ts";
 
-export const SCORE_GOOD = 70; // at or above: "good"; below: "needs-work". One place, so UI and tests agree.
+export const SCORE_GOOD = 85; // at or above: "good"; below: "needs-work". Tuned to the gold eval: correct sentences average
+// ~94 grammar, incorrect ones ~72–80, so 85 separates them without calling a clean simple sentence a failure.
 export const SCORE_TEXT_MAX = 300; // a spoken sentence is short; a longer "correction" replaced the text instead of fixing it
 export const SCORE_NOTE_MAX = 140;
 export const SCORE_SECONDS = 20; // a background call: one try, no provider switch, and it gives up fast
@@ -51,7 +52,7 @@ export function scoreSystem(target: string, native: string): string {
     "`grammar`: correctness of forms, agreement and word order. `vocab`: range and fit of the words. `fluency`: how natural, smooth and easy to follow the sentence is.",
     "All three are whole numbers 0–100, judged against the learner's level: honest, but a correct simple sentence is not 100.",
     "`corrected`: the sentence with only real mistakes fixed — same meaning, length and register, in the same language. Change nothing that is already acceptable; if there is nothing to fix, repeat the sentence exactly.",
-    `\`note\`: one short sentence in ${langEn(native)}, concrete and warm: the one thing to improve or what was done well.`,
+    `\`note\`: one short sentence in ${langEn(native)}, concrete and warm: the one thing to improve or what was done well. No numbers or scores in the note.`,
     "Respond only with JSON matching the schema.",
   ].join("\n");
 }

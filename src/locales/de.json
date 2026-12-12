@@ -565,6 +565,17 @@
     "chest": "Du hast einen ungeöffneten Erntekorb",
     "chestDesc": "Öffne ihn auf dem Lernpfad."
   },
+  "score": {
+    "good": "Gut",
+    "needsWork": "Üben",
+    "details": "Bewertungsdetails",
+    "corrected": "Vorschlag",
+    "summary": "{{good}}/{{total}} gut",
+    "corrections": "Korrekturen",
+    "grammar": "Grammatik",
+    "vocab": "Wortschatz",
+    "fluency": "Flüssigkeit"
+  },
   "settings": {
     "title": "Einstellungen",
     "on": "An",
@@ -579,6 +590,8 @@
     "memoryDesc": "Sprigo merkt sich Dauerhaftes, das du deinem Tutor erzählst (Interessen, Pläne, was dir schwerfällt), und nutzt es im Unterricht. Nichts verlässt dieses Gerät, außer dein KI-Anbieter ist in der Cloud.",
     "speech": "Sprachanalyse",
     "speechDesc": "Misst Timing und Tempo, während du mit einem Tutor sprichst (wie schnell du antwortest, Pausen, Satzlänge), um die Lektion anzupassen und deinen Fortschritt zu zeigen. Es wird kein Ton aufgenommen.",
+    "score": "Satzbewertung",
+    "scoreDesc": "Bewertet im Hintergrund jeden Satz, den du im Chat oder Anruf sagst, und speichert ihn für deinen Fortschritt. Aus bedeutet keine Bewertungsaufrufe.",
     "phone": "Auf dem Handy nutzen",
     "phoneDesc": "Öffnet Sprigo über Tailscale für deine eigenen Geräte; deine Daten bleiben auf diesem Computer.",
     "phoneMissing": "Tailscale ist auf diesem Computer nicht installiert.",

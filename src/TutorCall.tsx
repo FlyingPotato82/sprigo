@@ -23,6 +23,9 @@ import { PracticePanel } from "./PracticePanel";
 import { Words } from "./Words";
 import { PRACTICE_XP, answer, begin, currentItem, describePractice, expected, findTopic, needsJudge, next, openPractice, practiceTopics, type PracticeState, type Topic } from "./practice";
 import { Done, Failed, Shell, useQuit, usePrewarm, type Result } from "./Talk";
+import { scoreTurn, type TurnScore } from "./turnScore";
+import { ScoreBadge, ScoreSummary } from "./ScoreBadge";
+import type { ScoreItem } from "./scoreSummary";
 
 const BONUS_MS = 5 * 60_000; // a call this long earns +20 XP
 
@@ -75,6 +78,13 @@ export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
   const [text, setText] = useState("");
   const [now, setNow] = useState(Date.now());
   const [result, setResult] = useState<(Result & { fixes: string[] }) | null>(null);
+  const [scores, setScores] = useState<Record<number, TurnScore>>({}); // per learner message index; numbers stay here
+  const scored = useRef(new Set<number>()); // one scoring call per message, even when a failed turn is retried
+  // Consent and the signed-in profile can change while a call runs (Settings): read them live, not from the turn's closure.
+  const live = useRef({ scoreOn: s.scoreOn, profileId: profile?.id ?? null, enrollmentId: enrollment?.id ?? null });
+  useEffect(() => { live.current = { scoreOn: s.scoreOn, profileId: profile?.id ?? null, enrollmentId: enrollment?.id ?? null }; });
+  const want = useRef<number[]>([]); // learner message indices whose reply is still on its way
+  const talkId = useMemo(() => crypto.randomUUID(), []); // this call's rows, so the end summary can read them back (#224)
   const { quit, askQuit } = useQuit(!result);
   const topics = useMemo(() => (course && enrollment ? practiceTopics(course, enrollment.level, done) : []), [course, enrollment, done]);
   const [pr, setPr] = useState<PracticeState | null>(null);
@@ -84,6 +94,29 @@ export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
   const setPractice = (p: PracticeState | null) => { c.pr = p; setPr(p); };
 
   const push = (m: TutorMsg) => { c.hist = [...c.hist, m]; setMsgs(c.hist); };
+  /** Background scoring (#223): one call per learner line, never awaited by the reply or its speech. */
+  const rate = (text: string, i: number, before?: string) => {
+    if (!s.scoreOn || !course || !profile || !enrollment || scored.current.has(i)) return;
+    const profileId = profile.id, enrollmentId = enrollment.id; // the turn's context, as it was when the turn started
+    scored.current.add(i);
+    // The learner can turn scores off in Settings mid-call: check again just before the call and when it lands.
+    if (!live.current.scoreOn || live.current.profileId !== profileId) return;
+    void scoreTurn({ text, target: course.name, native: profile.native_lang, level: enrollment.level, before }).then((x) => {
+      if (!x) return; // a failed score only leaves the line unrated
+      if (!live.current.scoreOn || live.current.profileId !== profileId) return; // withdrawn or another profile: drop it
+      setScores((m) => ({ ...m, [i]: x }));
+      void db.saveTurnScore({ profileId, enrollmentId, source: "tutor", talkId, turnIndex: i, character: ch.name, text, score: x }).catch(() => {});
+    });
+  };
+  /** Rate the learner lines whose reply just arrived: after tutorTurn, never awaited, so speech is not delayed. */
+  const rateTurns = (ats: number[]) => {
+    if (!ats.length) return;
+    for (const i of ats) {
+      const m = c.hist[i];
+      if (m) rate(m.text, i, c.hist.slice(0, i).reverse().find((x) => x.from === "tutor")?.text);
+    }
+    want.current = want.current.filter((i) => !ats.includes(i));
+  };
   const clearSilence = () => clearTimeout(silence.current);
   const armSilence = () => {
     clearSilence();
@@ -143,6 +176,9 @@ export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
     if (e.kind === "practice_read" && c.pr?.stage !== "reading") return true; // the learner moved on before the text was read
     const screen = c.pr; // what the learner was looking at when they spoke
     setThinking(true); setErr("");
+    // The learner lines this reply answers (a merged turn can be several); captured before the await, since typing
+    // during it queues more lines for the next reply.
+    const ats = e.kind === "user_said" || e.kind === "user_typed" ? [...want.current] : [];
     const sp = speaker();
     let n = 0; // sentences handed to the speaker
     const onText = (raw: string) => {
@@ -163,6 +199,7 @@ export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
       const r = await tutorTurn({ course, level: enrollment.level, native: profile.native_lang, about: facts, coach: mood.hint }, ch, unit, c.hist, c.notes, e, describePractice(c.pr, topics), onText);
       mark("llm");
       if (c.over) return true;
+      rateTurns(ats);
       c.notes = r.notes.slice(0, NOTES_MAX); c.last = r; c.failed = null;
       if (r.correction.trim()) c.fixes.push(r.correction.trim());
       sentences(r.say, true).slice(n).forEach(sp.add); // the tail, or all of it if `say` came last
@@ -183,6 +220,7 @@ export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
       if (r.action === "end") finish();
       return true;
     } catch (x) {
+      want.current = want.current.filter((i) => !ats.includes(i)); // no reply came: do not rate these lines on a later turn
       c.failed = e; setErr((x as Error).message); setThinking(false);
       return false;
     } finally {
@@ -209,7 +247,10 @@ export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
     if (isNoise(said)) { if (!c.running) armSilence(); return; }
     c.nudges = 0;
     push({ from: "me", text: said.trim(), via: kind === "user_said" ? "voice" : "text" });
+    const i = c.hist.length - 1;
+    want.current.push(i); // scored after its reply arrives
     fire({ kind, text: said.trim() });
+    if (c.over) want.current = want.current.filter((x) => x !== i); // dropped because the call ended: nothing will answer it
   };
   const retry = () => { const e = c.failed; c.failed = null; setErr(""); if (e) fire(e); };
 
@@ -313,7 +354,7 @@ export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
 
   const finish = () => {
     if (c.over) return;
-    c.over = true; void micStop(); camStop(); stopSpeaking();
+    c.over = true; want.current = []; void micStop(); camStop(); stopSpeaking();
     const mine = c.hist.filter((m) => m.from === "me").length;
     const clean = Math.max(0, mine - c.fixes.length);
     const xp = (mine * 5 + clean * 5 + c.pxp + (Date.now() - started.current >= BONUS_MS ? 20 : 0)) * xpMult(s);
@@ -344,9 +385,18 @@ export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
 
   const faceState: FaceState = thinking ? "thinking" : talking ? "talking" : "idle";
   const micLabel = t(micOn ? "tutor.micOff" : "tutor.micOn"), camLabel = t(camOn ? "tutor.camOff" : "tutor.camOn");
-  const spoken = msgs.filter((m) => m.via === "voice" && spokenText(m)), typed = msgs.filter((m) => m.via === "text"); // ponytail: the tutor only speaks for now; a "message" action would add tutor lines to `typed`
   // Captions show only each side's latest line, on its own card: the face stays visible, and a learner who missed it has to ask.
+  const spoken = msgs.filter((m) => m.via === "voice" && spokenText(m)); // ponytail: the tutor only speaks for now; a "message" action would add tutor lines to `typed`
   const lastTutor = spoken.filter((m) => m.from === "tutor").pop(), lastMine = spoken.filter((m) => m.from === "me").pop();
+  const lastMineAt = lastMine ? msgs.lastIndexOf(lastMine) : -1;
+  const typed = msgs.filter((m) => m.via === "text"); // ponytail: the tutor only speaks for now; a "message" action would add tutor lines to `typed`
+  const latestMe = msgs.filter((m) => m.from === "me").pop(); // the tutor's last correction is about this line
+  const scoreItems: ScoreItem[] = Object.entries(scores)
+    .map(([i, score]) => {
+      const m = msgs[+i];
+      return { turn: +i, text: m?.text ?? "", score, corrected: !!m && m === latestMe && !!last?.correction.trim() };
+    })
+    .filter((x) => x.text);
   const send = () => { if (text.trim()) { input("user_typed", text); setText(""); } };
   const prLabel = t(pr ? "tutor.practiceClose" : "tutor.practice");
   const capLabel = t(captions ? "tutor.transcriptOff" : "tutor.transcriptOn");
@@ -358,6 +408,7 @@ export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
         <h3>{t("tutor.corrections")}</h3>
         {result.fixes.map((f, i) => <p key={i} className="call-fix small"><Icon name="spark" /> {f}</p>)}
       </div>}
+      <ScoreSummary items={scoreItems} />
     </>;
     footer = <><span /><button className="btn btn-primary" onClick={quit}>{t("lesson.end")}</button></>;
   } else {
@@ -380,7 +431,10 @@ export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
             ? <video className="call-video" autoPlay muted playsInline ref={(el) => { if (el && el.srcObject !== cam.current) el.srcObject = cam.current; }} />
             : profile && <Avatar p={profile} size={96} />}
           {profile && <b className="call-name">{profile.name}</b>}
-          {captions && lastMine && <div className="call-transcript" lang={lang}><p className="call-line">{spokenText(lastMine)}</p></div>}
+          {captions && lastMine && <div className="call-transcript" lang={lang}>
+            <p className="call-line">{spokenText(lastMine)}</p>
+            {scores[lastMineAt] && <ScoreBadge score={scores[lastMineAt]} corrected={lastMine === latestMe && !!last?.correction.trim()} />}
+          </div>}
         </section>
         {drawer && <section className="call-drawer" aria-label={t("tutor.message")}>
           <div className="od-row call-drawer-head">
@@ -388,8 +442,15 @@ export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
             <button className="btn btn-ghost" onClick={() => setDrawer(false)} aria-label={t("tutor.hideMessages")} data-tip={t("tutor.hideMessages")}><Icon name="down" /></button>
           </div>
           <div className="chat" ref={chat}>
-            {typed.length ? typed.map((m, i) => <div key={i} className="bubble me" lang={lang}><span>{m.text}</span></div>)
-              : <p className="small muted">{t("tutor.noMessages")}</p>}
+            {typed.length ? typed.map((m) => {
+              const i = msgs.lastIndexOf(m);
+              return (
+                <div key={i} className="bubble me" lang={lang}>
+                  <span>{m.text}</span>
+                  {scores[i] && <ScoreBadge score={scores[i]} corrected={m === latestMe && !!last?.correction.trim()} />}
+                </div>
+              );
+            }) : <p className="small muted">{t("tutor.noMessages")}</p>}
           </div>
           <form className="od-row" style={{ "--od-gap": "var(--s-3)" } as React.CSSProperties} onSubmit={(e) => { e.preventDefault(); send(); }}>
             <input className="input od-fill" lang={lang} value={text} autoFocus aria-label={t("roleplay.message")} placeholder={t("tutor.placeholder")}

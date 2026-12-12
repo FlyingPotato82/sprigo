@@ -173,4 +173,25 @@ CREATE TABLE activity(
 CREATE INDEX activity_profile_at ON activity(profile_id, at);
 ALTER TABLE speech_sessions ADD COLUMN who TEXT`,
   },
+  {
+    v: 14, // #223: one row per scored learner sentence (src/turnScore.ts, src/scoreSummary.ts). `talk_id` is generated per
+    // chat/call session; `turn_index` is the learner message's index in it, so a summary can rank and dedupe corrections.
+    sql: `
+CREATE TABLE turn_scores(
+  id TEXT PRIMARY KEY,
+  profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+  enrollment_id INTEGER REFERENCES enrollments(id) ON DELETE SET NULL,
+  source TEXT NOT NULL,
+  talk_id TEXT NOT NULL,
+  turn_index INTEGER NOT NULL,
+  character TEXT,
+  text TEXT NOT NULL,
+  corrected TEXT NOT NULL,
+  note TEXT NOT NULL,
+  grammar INTEGER NOT NULL,
+  vocab INTEGER NOT NULL,
+  fluency INTEGER NOT NULL,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+CREATE INDEX turn_scores_profile_at ON turn_scores(profile_id, created_at)`,
+  },
 ];

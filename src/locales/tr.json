@@ -561,6 +561,17 @@
     "chest": "Açılmamış bir hasat sepetin var",
     "chestDesc": "Öğren yolunda aç."
   },
+  "score": {
+    "good": "İyi",
+    "needsWork": "Geliştir",
+    "details": "Puan ayrıntıları",
+    "corrected": "Öneri",
+    "summary": "{{good}}/{{total}} iyi",
+    "corrections": "Düzeltmeler",
+    "grammar": "Dil bilgisi",
+    "vocab": "Kelime",
+    "fluency": "Akıcılık"
+  },
   "settings": {
     "title": "Ayarlar",
     "on": "Açık",
@@ -575,6 +586,8 @@
     "memoryDesc": "Sprigo, tutor'una anlattığın kalıcı şeyleri (ilgi alanların, planların, zorlandığın konular) saklar ve derslerde kullanır. Yapay zekâ sağlayıcın bulutta değilse hiçbir şey bu cihazdan çıkmaz.",
     "speech": "Ses analizi",
     "speechDesc": "Bir tutor'la konuşurken zamanlamayı ve tempoyu ölçer (ne kadar hızlı cevap verdiğin, duraklamalar, cümle uzunluğu); dersi buna göre ayarlar ve ilerlemeni gösterir. Ses kaydedilmez.",
+    "score": "Cümle puanlama",
+    "scoreDesc": "Sohbette veya aramada söylediğin her cümleyi arka planda puanlar ve ilerlemen için saklar. Kapalıyken puanlama isteği yapılmaz.",
     "phone": "Telefonda kullan",
     "phoneDesc": "Sprigo'yu Tailscale üzerinden kendi cihazlarına açar; verilerin bu bilgisayarda kalır.",
     "phoneMissing": "Bu bilgisayarda Tailscale kurulu değil.",

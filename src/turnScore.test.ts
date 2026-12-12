@@ -54,6 +54,7 @@ test("a fenced, chatty reply is unpacked with extractJson", () => {
 test("the system prompt is short, names both languages and asks for 0–100", () => {
   const s = scoreSystem("Spanish", "tr");
   for (const x of ["Spanish", "Turkish", "0–100", "corrected", "note", "JSON"]) assert.ok(s.includes(x), x);
+  assert.ok(s.includes("No numbers or scores"), "the note stays free of scores and numbers");
   assert.ok(s.split("\n").length <= 8, "short enough for small local models");
 });
 
@@ -67,7 +68,7 @@ test("the user prompt carries the sentence, level and the tutor's previous line"
 });
 
 test("one threshold decides the label", () => {
-  assert.equal(SCORE_GOOD, 70);
+  assert.equal(SCORE_GOOD, 85);
   assert.equal(scoreLabel(100), "good");
   assert.equal(scoreLabel(SCORE_GOOD), "good");
   assert.equal(scoreLabel(SCORE_GOOD - 1), "needs-work");

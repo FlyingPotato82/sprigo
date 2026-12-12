@@ -565,6 +565,17 @@
     "chest": "Van egy bontatlan szüreti kosarad",
     "chestDesc": "Nyisd ki a tanulási útvonalon."
   },
+  "score": {
+    "good": "Jó",
+    "needsWork": "Gyakorolni",
+    "details": "Értékelés részletei",
+    "corrected": "Javaslat",
+    "summary": "{{good}}/{{total}} jó",
+    "corrections": "Javítások",
+    "grammar": "Nyelvtan",
+    "vocab": "Szókincs",
+    "fluency": "Gördülékenység"
+  },
   "settings": {
     "title": "Beállítások",
     "on": "Be",
@@ -579,6 +590,8 @@
     "memoryDesc": "A Sprigo megjegyzi a hosszabb távon is fontos dolgokat, amelyeket a tanárodnak mondasz (érdeklődés, tervek, ami nehéz neked), és felhasználja őket a leckékben. Semmi sem hagyja el ezt az eszközt, hacsak nem felhőbeli MI-szolgáltatót használsz.",
     "speech": "Hangelemzés",
     "speechDesc": "Méri az időzítést és a tempót, miközben a tanárral beszélsz (milyen gyorsan válaszolsz, a szüneteket, a mondatok hosszát), hogy ehhez igazítsa az órát, és megmutassa a fejlődésedet. Hangfelvétel nem készül.",
+    "score": "Mondatértékelés",
+    "scoreDesc": "A háttérben értékeli a csetben vagy hívásban mondott minden mondatodat, és eltárolja a haladásodhoz. Kikapcsolva nem történnek értékelő hívások.",
     "phone": "Használat telefonon",
     "phoneDesc": "A Tailscale-en keresztül megnyitja a Sprigót a saját eszközeid számára; az adataid ezen a számítógépen maradnak.",
     "phoneMissing": "A Tailscale nincs telepítve ezen a számítógépen.",
