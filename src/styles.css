@@ -551,6 +551,24 @@ button.bubble:hover{border-color:var(--blue)}
 .bubble .voicing svg{width:16px;height:16px}
 .bubble.typing{color:var(--text-muted);letter-spacing:3px}
 .story-line{max-width:100%}
+/* Per-sentence score (#223): a label under the learner's line; numbers stay in the database. */
+.score-badge{display:flex;flex-direction:column;align-items:flex-start;gap:var(--s-2);margin-top:var(--s-2)}
+.score-pill{display:inline-flex;align-items:center;gap:var(--s-2);padding:3px 9px;border:2px solid var(--border);border-radius:var(--r-pill);
+  background:var(--card);color:var(--text-muted);font:inherit;font-size:var(--fs-13);font-weight:800;line-height:1.2;cursor:pointer}
+.score-pill svg{width:14px;height:14px}
+.score-pill.good{color:var(--green-dark);border-color:color-mix(in srgb,var(--green) 45%,var(--border))}
+.score-pill.needs-work{color:var(--orange);border-color:color-mix(in srgb,var(--orange) 45%,var(--border))}
+.score-detail{display:grid;gap:var(--s-2);width:100%;padding:var(--s-3);border:2px solid var(--border);border-radius:var(--r-card);
+  background:var(--card);color:var(--text);font-size:var(--fs-15);text-align:start}
+.score-axes{display:flex;flex-wrap:wrap;gap:var(--s-2) var(--s-4)}
+.score-axis{display:inline-flex;align-items:center;gap:var(--s-1);font-size:var(--fs-13);font-weight:800}
+.score-axis svg{width:13px;height:13px}
+.score-axis.good{color:var(--green-dark)}
+.score-axis.needs-work{color:var(--orange)}
+.score-summary{display:grid;gap:var(--s-3);width:100%;max-width:520px;margin-top:var(--s-5);text-align:start}
+.score-summary h3{font-weight:900}
+.score-fix{display:flex;align-items:flex-start;gap:var(--s-3);font-size:var(--fs-15)}
+.score-fix svg{flex:none;width:16px;height:16px;margin-top:var(--s-1);color:var(--orange)}
 
 /* Guidebook sheet (DECISIONS B8; not in the design) */
 .sheet:has(.guide){max-width:620px;text-align:left}
@@ -674,7 +692,7 @@ html[data-theme="dark"]:not([data-contrast="high"]) .call-fix{color:var(--gold)}
 /* Hover labels for the call controls; the native title tooltip is slow and easy to miss. */
 [data-tip]{position:relative}
 [data-tip]:hover::after,[data-tip]:focus-visible::after{content:attr(data-tip);position:absolute;bottom:calc(100% + 8px);left:50%;transform:translateX(-50%);z-index:5;padding:var(--s-2) var(--s-3);border-radius:var(--r-sm);background:var(--text);color:var(--bg);font-size:var(--fs-13);font-weight:700;white-space:nowrap;pointer-events:none}
-.call-bar{display:flex;gap:var(--s-4);margin:0 auto}
+.call-bar{display:flex;flex-wrap:wrap;justify-content:center;gap:var(--s-4);margin:0 auto}
 .call-btn{width:52px;height:52px;border-radius:var(--r-pill);display:flex;align-items:center;justify-content:center;background:var(--surface);color:var(--text)}
 .call-btn.on{background:var(--blue);color:var(--on-accent)}
 .call-btn.off{color:var(--red)}

@@ -21,6 +21,9 @@ import { inField, keyAction, type KeyState } from "./keys";
 import { Words } from "./Words";
 import { storyId, type Cefr } from "./course";
 import { SpeakButton } from "./SpeakButton";
+import { scoreTurn, type TurnScore } from "./turnScore";
+import { ScoreBadge, ScoreSummary } from "./ScoreBadge";
+import type { ScoreItem } from "./scoreSummary";
 
 const gap = (g: string) => ({ "--od-gap": g }) as React.CSSProperties;
 /** Double-click is a mouse gesture: iOS Safari doesn't dispatch dblclick reliably for taps. */
@@ -254,7 +257,7 @@ export function Story({ level, unit: unitId }: { level: Cefr; unit: string }) {
 }
 
 /** After a rehearsal: where the learner got stuck, and phrases they can tap into "My words". */
-function DebriefCard({ d, r, turns }: { d: Debrief; r: Result; turns: string[] }) {
+function DebriefCard({ d, r, turns, items }: { d: Debrief; r: Result; turns: string[]; items: ScoreItem[] }) {
   const { t } = useTranslation();
   const { course, enrollment, toast } = useApp();
   const lang = course?.iso ?? "en";
@@ -271,6 +274,7 @@ function DebriefCard({ d, r, turns }: { d: Debrief; r: Result; turns: string[] }
       <div className="result-stats">
         <span className="result-stat gold"><span className="rs-k">{t("lesson.totalXp")}</span><span className="rs-v">+{r.xp}</span></span>
       </div>
+      <ScoreSummary items={items} />
       <div className="od-stack" style={{ ...gap("var(--s-4)"), textAlign: "start", width: "100%", maxWidth: 520 }}>
         <h3 style={{ fontWeight: 900 }}>{t("roleplay.stuckTitle")}</h3>
         {d.stuck.length ? d.stuck.map((x, i) => (
@@ -347,6 +351,12 @@ export function Chat({ talk, ch }: { talk: Talk; ch: Character }) {
   const [result, setResult] = useState<Result | null>(null);
   const [deb, setDeb] = useState<Debrief | null>(null);
   const [stepping, setStepping] = useState(false); // a failed debrief retries the debrief, not a turn
+  const [scores, setScores] = useState<Record<number, TurnScore>>({}); // per learner message index; numbers stay here
+  const scored = useRef(new Set<number>()); // one scoring call per message, even when a failed turn is retried
+  // Consent and the signed-in profile can change while a talk runs (Settings): read them live, not from the turn's closure.
+  const live = useRef({ scoreOn: s.scoreOn, profileId: profile?.id ?? null, enrollmentId: enrollment?.id ?? null });
+  useEffect(() => { live.current = { scoreOn: s.scoreOn, profileId: profile?.id ?? null, enrollmentId: enrollment?.id ?? null }; });
+  const talkId = useMemo(() => crypto.randomUUID(), []); // this talk's rows, so the end summary can read them back (#224)
   const ending = useRef(false); // finish once: double click, Enter
   const total = drill ? drill.minutes * 60 : 0;
   const [left, setLeft] = useState(total); // drill: seconds of talk left
@@ -367,6 +377,20 @@ export function Chat({ talk, ch }: { talk: Talk; ch: Character }) {
       : Promise.resolve(null);
     void avoided.then((a) => db.saveSpeechSession(profile.id, enrollment?.id ?? null, x, conditions.current, a, talk.who)).catch(() => {});
   };
+  /** Background scoring (#223): one call per learner line, never awaited by the reply or its speech, never in a drill. */
+  const rate = (text: string, i: number, before?: string) => {
+    if (!s.scoreOn || drill || !course || !enrollment || !profile || scored.current.has(i)) return;
+    const profileId = profile.id, enrollmentId = enrollment.id; // the turn's context, as it was when the turn started
+    scored.current.add(i);
+    // The learner can turn scores off in Settings mid-chat: check again just before the call and when it lands.
+    if (!live.current.scoreOn || live.current.profileId !== profileId) return;
+    void scoreTurn({ text, target: course.name, native: profile.native_lang, level: enrollment.level, before }).then((x) => {
+      if (!x) return; // a failed score only leaves the line unrated
+      if (!live.current.scoreOn || live.current.profileId !== profileId) return; // withdrawn or another profile: drop it
+      setScores((m) => ({ ...m, [i]: x }));
+      void db.saveTurnScore({ profileId, enrollmentId, source: rehearse ? "rehearsal" : "chat", talkId, turnIndex: i, character: name, text, score: x }).catch(() => {});
+    });
+  };
   const mine = msgs.filter((m) => m.from === "me").length;
   const { quit, askQuit } = useQuit(mine > 0 && !result);
   const endRef = useRef<HTMLDivElement>(null);
@@ -381,6 +405,8 @@ export function Chat({ talk, ch }: { talk: Talk; ch: Character }) {
         if (ending.current) return; // the session ended while the reply was on its way (a drill's time ran out)
         setMsgs([...history, { from: "ai", text: r.reply, translation: r.translation }]);
         say(r.reply, history.length);
+        const last = history[history.length - 1];
+        if (last?.from === "me") rate(last.text, history.length - 1, history[history.length - 2]?.text);
         return;
       }
       const r = await chatTurn({ course, level: enrollment.level, native: profile.native_lang, about: await about }, ch, topic, history,
@@ -392,6 +418,9 @@ export function Chat({ talk, ch }: { talk: Talk; ch: Character }) {
       // The reply shows at once; a missing or echoed translation is patched in when the extra pass lands.
       void translationFor(r.reply, r.translation, () => translateReply({ course, level: enrollment.level, native: profile.native_lang }, r.reply), course.iso === profile.native_lang)
         .then((translation) => { if (translation !== r.translation) setMsgs((ms) => ms.map((m, i) => i === fixed.length && m.from === "ai" ? { ...m, translation } : m)); });
+      // Rate the learner's last line in the background: it never delays the reply, its speech or the translation.
+      const last = history[history.length - 1];
+      if (last?.from === "me") rate(last.text, history.length - 1, history[history.length - 2]?.text);
       // The prompt holds the goal back too; this guards models that wrap up early anyway.
       if (r.goal_reached && history.filter((m) => m.from === "me").length >= CHAT_MIN_TURNS) setGoal(true);
     } catch (e) { setErr((e as Error).message); setMsgs(history); }
@@ -460,13 +489,17 @@ export function Chat({ talk, ch }: { talk: Talk; ch: Character }) {
   const end = rehearse ? stepOut : finish, endLabel = t(rehearse ? "roleplay.outOfRole" : "lesson.finish");
 
   const faceState: FaceState = busy ? "thinking" : voicing !== null ? "talking" : "idle";
+  const scoreItems: ScoreItem[] = Object.entries(scores)
+    .map(([i, score]) => { const m = msgs[+i]; return { turn: +i, text: m?.text ?? "", score, corrected: !!m?.correction }; })
+    .filter((x) => x.text);
   // A custom tutor's topics have no i18n entries, so they show their goal.
   const topicLabel = drill ? `${r432 ? t("practice.roundN", { n: r432.round, min: r432.minutes }) : drill.kind === "ladder" ? t("practice.rungN", { n: drill.rung }) : t(drill.kind === "structure" ? "practice.structure" : "practice.planning")} · ${drill.topic}` : rehearse ? rehearse.about ?? "" : topic.id ? (isTutorId(who) ? topic.goal : t(`roleplay.topics.${who}.${topic.id}`)) : topic.goal.slice(FREE_GOAL.length);
   let body: React.ReactNode, footer: React.ReactNode;
   if (result) {
-    body = deb ? <DebriefCard d={deb} r={result} turns={turns} /> : <>
+    body = deb ? <DebriefCard d={deb} r={result} turns={turns} items={scoreItems} /> : <>
       <Done title={t(drill && left === 0 ? "practice.timeUp" : goal ? "roleplay.goalDone" : "roleplay.done")} r={result} />
       {r432?.round === 3 && <Rounds stats={[...(r432.prev ?? []), stat]} />}
+      <ScoreSummary items={scoreItems} />
     </>;
     const round = r432?.round ?? 3;
     footer = round < 3
@@ -505,6 +538,7 @@ export function Chat({ talk, ch }: { talk: Talk; ch: Character }) {
         ) : (
           <div key={i} className="bubble me" lang={lang}>
             <span>{m.text}</span>{m.correction && <small className="fix"><Icon name="spark" /> {m.correction}</small>}
+            {scores[i] && <ScoreBadge score={scores[i]} corrected={!!m.correction} />}
           </div>
         ))}
         {busy && <div className="bubble typing" role="status" aria-label={t("ai.thinking")}>…</div>}

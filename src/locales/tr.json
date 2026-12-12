@@ -278,7 +278,24 @@
       "match": "Eşleştirme",
       "speak": "Konuşma"
     },
-    "table": "Tablo olarak göster"
+    "table": "Tablo olarak göster",
+    "levelTitle": "Konuşma seviyesi",
+    "levelSummary": "Son {{n}} puanlanmış cümleden tahmin edildi",
+    "levelNeedMore": "Biraz daha konuş — {{n}} puanlanmış cümle seviyeni gösterir",
+    "levelUnsupported": "Bu dil için seviye tahminleri yakında geliyor",
+    "levelTrend": {
+      "up": "Yükseliyor",
+      "steady": "Sabit",
+      "down": "Düşüyor"
+    },
+    "levelConfidence": {
+      "low": "Kaba tahmin",
+      "medium": "Makul tahmin",
+      "high": "Sağlam tahmin"
+    },
+    "levelUp": "Konuşman {{band}} gibi görünüyor — {{target}} kursu daha iyi uyabilir",
+    "levelDown": "Konuşman {{band}} gibi görünüyor — daha kolay {{target}} kursu daha iyi uyabilir",
+    "levelDismiss": "Şimdi değil"
   },
   "goals": {
     "title": "Hedefler",
@@ -561,6 +578,17 @@
     "chest": "Açılmamış bir hasat sepetin var",
     "chestDesc": "Öğren yolunda aç."
   },
+  "score": {
+    "good": "İyi",
+    "needsWork": "Geliştir",
+    "details": "Puan ayrıntıları",
+    "corrected": "Öneri",
+    "summary": "{{good}}/{{total}} iyi",
+    "corrections": "Düzeltmeler",
+    "grammar": "Dil bilgisi",
+    "vocab": "Kelime",
+    "fluency": "Akıcılık"
+  },
   "settings": {
     "title": "Ayarlar",
     "on": "Açık",
@@ -575,6 +603,8 @@
     "memoryDesc": "Sprigo, tutor'una anlattığın kalıcı şeyleri (ilgi alanların, planların, zorlandığın konular) saklar ve derslerde kullanır. Yapay zekâ sağlayıcın bulutta değilse hiçbir şey bu cihazdan çıkmaz.",
     "speech": "Ses analizi",
     "speechDesc": "Bir tutor'la konuşurken zamanlamayı ve tempoyu ölçer (ne kadar hızlı cevap verdiğin, duraklamalar, cümle uzunluğu); dersi buna göre ayarlar ve ilerlemeni gösterir. Ses kaydedilmez.",
+    "score": "Cümle puanlama",
+    "scoreDesc": "Sohbette veya aramada söylediğin her cümleyi arka planda puanlar ve ilerlemen için saklar. Kapalıyken puanlama isteği yapılmaz.",
     "phone": "Telefonda kullan",
     "phoneDesc": "Sprigo'yu Tailscale üzerinden kendi cihazlarına açar; verilerin bu bilgisayarda kalır.",
     "phoneMissing": "Bu bilgisayarda Tailscale kurulu değil.",
@@ -620,6 +650,7 @@
     "ttsElevenlabs": "ElevenLabs (bulut, en doğal)",
     "ttsLocal": "Yerel ses sunucusu",
     "sttDeepgram": "Deepgram (bulut)",
+    "sttCustom": "Özel uç nokta",
     "hearts": "Damlalar",
     "heartsDesc": "Her hatada bir damla gider; her gün yenilenir",
     "reminderBlocked": "Bildirimler engelli. Sistem Ayarları'ndan izin ver.",
@@ -652,6 +683,7 @@
         "writing": "Yazma",
         "practice": "Alıştırma",
         "tutor": "Öğretmen ve rol yapma",
+        "score": "Cümle puanlama",
         "lookup": "Kelime aramaları",
         "memory": "Hafıza",
         "garden": "Bahçe notları",
@@ -875,6 +907,7 @@
     "whisperDesc": "Bu Mac'te çalışır. Sesin bilgisayardan çıkmaz.",
     "deepgramDesc": "Bulutta çalışır. Kaydın Deepgram'a gönderilir.",
     "deepgramKey": "Deepgram API anahtarı",
+    "deepgramOnComputer": "Deepgram anahtarını bilgisayarda ayarla.",
     "connected": "Bağlantı tamam",
     "saved": "Ses ayarları kaydedildi",
     "systemGood": "En hızlısı, ama robotik bir ses.",
@@ -897,6 +930,13 @@
     "whisperRemoveAsk": "{{name}} modeli silinsin mi? Gerekirse yeniden indirebilirsin.",
     "whisperRemoved": "Model silindi",
     "deepgramGood": "En hızlı ve en doğru; internet ve anahtar gerekir.",
+    "customDesc": "OpenAI uyumlu /v1/audio/transcriptions uç noktası olan her sağlayıcı — OpenAI, Groq, SiliconFlow ya da kendi sunucun.",
+    "customGood": "Herhangi bir OpenAI uyumlu uç nokta, bulut ya da kendi sunucun",
+    "customUrl": "Sunucu adresi",
+    "customModel": "Model",
+    "customKey": "API anahtarı",
+    "customKeyHint": "Sistem anahtarlığında saklanır. Anahtar gerektirmeyen yerel bir sunucu için boş bırak.",
+    "customMissing": "Önce özel tanımayı ayarla.",
     "configure": "{{name}} ayarları",
     "try": "Dene",
     "tryTitle": "{{name}} deneme",
@@ -1023,6 +1063,8 @@
     "micOn": "Mikrofonu aç",
     "micOff": "Mikrofonu kapat",
     "micDenied": "Mikrofon kullanılamıyor — yazarak devam et",
+    "pauseListening": "Dinlemeyi duraklat",
+    "resumeListening": "Dinlemeye devam et",
     "camOn": "Kamerayı aç",
     "camOff": "Kamerayı kapat",
     "camDenied": "Kamera kullanılamıyor",

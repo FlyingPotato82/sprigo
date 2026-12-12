@@ -1,7 +1,11 @@
 // Profile → Progress (#31): XP per day, words over time and speaking pace per week as plain SVG, one series each,
 // plus accuracy per exercise type. Data: Stats.xpDays, Stats.accuracy, db.wordDays and db.speechWeeks.
+// #224 adds the speaking level: scored turns → CEFR band (src/cefr.ts), shown as an estimate and a trend.
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { lastDays, lastWeeks, runningTotal, today, type Graded, type Stats } from "./progress";
+import { CEFR_LANGS, CEFR_MIN_TURNS, estimateCefr, type ScoredTurn } from "./cefr";
+import type { Cefr } from "./course";
 
 const W = 240, H = 120, L = 26, R = 6, T = 8, B = 18; // viewBox and plot padding
 const PW = W - L - R, PH = H - T - B;
@@ -76,8 +80,52 @@ function Accuracy({ acc }: { acc: Stats["accuracy"] }) {
   );
 }
 
-export function ProgressCharts({ xpDays, wordDays, accuracy, speech }:
-  { xpDays: Record<string, number>; wordDays: Record<string, number>; accuracy: Stats["accuracy"]; speech: Record<string, number> }) {
+/**
+ * The speaking level (#224): a CEFR band from the newest scored turns of the current course, its trend, and a course
+ * suggestion that is only ever text. Only the calibrated languages get an estimate; a thin or scattered sample shows
+ * as a range, and "Not now" hides the suggestion for this profile, course and target.
+ */
+function Level({ rows, level, lang, profileId, enrollmentId }:
+  { rows: ScoredTurn[]; level?: Cefr; lang?: string; profileId: number; enrollmentId?: number }) {
+  const { t } = useTranslation();
+  const supported = !!lang && (CEFR_LANGS as readonly string[]).includes(lang);
+  const est = supported ? estimateCefr(rows, lang, level) : null;
+  const suggestion = est?.suggestion;
+  const dismissKey = suggestion ? `cefr-dismiss:${profileId}:${enrollmentId ?? "none"}:${suggestion.direction}:${suggestion.target}` : null;
+  const [dismissed, setDismissed] = useState(false);
+  useEffect(() => { setDismissed(dismissKey ? localStorage.getItem(dismissKey) === "1" : false); }, [dismissKey]);
+  const dismiss = () => { if (dismissKey) localStorage.setItem(dismissKey, "1"); setDismissed(true); };
+  return (
+    <figure className="card chart">
+      <figcaption>
+        <b>{t("progress.levelTitle")}</b>
+        {est && <span className="muted small">{t("progress.levelSummary", { n: est.n })}</span>}
+      </figcaption>
+      {!supported
+        ? <p className="muted small" style={{ margin: 0 }}>{t("progress.levelUnsupported")}</p>
+        : est ? <>
+          <div className="od-row" style={{ "--od-gap": "var(--s-4)", alignItems: "baseline", padding: "var(--s-4) 0" } as React.CSSProperties}>
+            <b className="level-band" style={{ fontSize: "var(--fs-34)", color: "var(--green-dark)" }}>
+              {est.low === est.high ? est.band : `${est.low}–${est.high}`}
+            </b>
+            {est.trend && <span className="small muted">{t(`progress.levelTrend.${est.trend}`)}</span>}
+            <span className="od-fill" />
+            <span className="small muted">{t(`progress.levelConfidence.${est.confidence}`)}</span>
+          </div>
+          {suggestion && !dismissed && <div className="od-row" style={{ "--od-gap": "var(--s-3)", alignItems: "center" } as React.CSSProperties}>
+            <span className="small od-fill">
+              {t(suggestion.direction === "up" ? "progress.levelUp" : "progress.levelDown", { band: est!.band, target: suggestion.target })}
+            </span>
+            <button className="small link-btn" onClick={dismiss}>{t("progress.levelDismiss")}</button>
+          </div>}
+        </> : <p className="muted small" style={{ margin: 0 }}>{t("progress.levelNeedMore", { n: CEFR_MIN_TURNS })}</p>}
+    </figure>
+  );
+}
+
+export function ProgressCharts({ xpDays, wordDays, accuracy, speech, scores = [], level, lang, profileId, enrollmentId }:
+  { xpDays: Record<string, number>; wordDays: Record<string, number>; accuracy: Stats["accuracy"]; speech: Record<string, number>;
+    scores?: ScoredTurn[]; level?: Cefr; lang?: string; profileId: number; enrollmentId?: number }) {
   const { t } = useTranslation();
   const end = today();
   const xpRange = lastDays(end, 14), wordRange = lastDays(end, 30);
@@ -89,6 +137,7 @@ export function ProgressCharts({ xpDays, wordDays, accuracy, speech }:
     <div className="od-grid profile-cards" style={{ "--od-cols": 2, "--od-gap": "var(--s-4)" } as React.CSSProperties}>
       <Chart title={t("progress.xpTitle")} summary={t("progress.xpSummary", { n: xp.reduce((a, b) => a + b, 0) })}
         days={xpRange} values={xp} kind="bar" color="var(--gold-dark)" unit="XP" />
+      <Level rows={scores} level={level} lang={lang} profileId={profileId} enrollmentId={enrollmentId} />
       <Chart title={t("progress.wordsTitle")} summary={t("progress.wordsSummary", { n: words[words.length - 1], added })}
         days={wordRange} values={words} kind="line" color="var(--green)" unit={t("progress.words")} />
       <Accuracy acc={accuracy} />

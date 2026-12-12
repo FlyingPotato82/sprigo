@@ -17,6 +17,7 @@ export type Stats = {
   bargeIn: boolean; // the learner may talk over the tutor in a live call (SPR-17)
   memoryOn: boolean; // Sprigo keeps and uses facts about the learner (SPR-22–24)
   speechOn: boolean; // voice analysis: speech signals measured, used in the call and on the profile (SPR-25–27)
+  scoreOn: boolean; // #223: each chat/call sentence is scored in the background and saved
   xpDays: Record<string, number>; // XP earned per local day, the last XP_DAYS days (#31 progress charts)
   accuracy: Partial<Record<Graded, [right: number, total: number]>>; // graded answers per exercise type, all time (#31)
   goals: Goals; // #43: weekly and monthly targets, per profile; their reports are derived, never stored
@@ -41,7 +42,7 @@ export const NEW_STATS: Stats = {
   hearts: 5, maxHearts: 5, heartsOn: true, soundOn: true, reduceMotion: false, readableFont: false, textSize: 1, highContrast: false, streak: 0, bestStreak: 0, streakFreeze: 0,
   gems: 0, todayXp: 0, bestDayXp: 0, chests: 0, day: "", lastActive: null, quests: QUESTS,
   doubleXpUntil: 0, legendTickets: 0, madnessBest: 0, league: null, weekXp: 0,
-  reminderOn: false, reminded: "", speakOn: true, bargeIn: true, memoryOn: true, speechOn: true, xpDays: {}, accuracy: {},
+  reminderOn: false, reminded: "", speakOn: true, bargeIn: true, memoryOn: true, speechOn: true, scoreOn: true, xpDays: {}, accuracy: {},
   goals: { week: { ...DEFAULT_GOALS.week }, month: { ...DEFAULT_GOALS.month } }, reportedWeek: "", wrappedShown: "", wrappedRewarded: "",
 };
 

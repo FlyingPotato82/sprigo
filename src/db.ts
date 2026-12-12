@@ -11,6 +11,7 @@ import { MIGRATIONS } from "./migrations";
 import { wrapSqlJs } from "./sqljs";
 import { dailyBackup, openTauriDb, snapshot } from "./datadir";
 import { deleteProfileSql } from "./profileDelete";
+import { listTalkScores as listTalkScoresDb, listTurnScores as listTurnScoresDb, saveTurnScore as saveTurnScoreDb, type NewTurnScore } from "./turnScores";
 import type { Baseline, Conditions, SessionRow, SpeechSummary } from "./speech";
 import { remoteDb, serveCompanion } from "./companion";
 import { evictIds, type Memory, type MemoryOps, type MemorySource } from "./memory";
@@ -499,6 +500,14 @@ export async function speechBaseline(profileId: number): Promise<Baseline | null
      FROM (SELECT * FROM speech_sessions WHERE profile_id = $1 AND mode = 'tutor' AND utterances > 0 ORDER BY id DESC LIMIT 10)`, [profileId]);
   return r && (r.n ?? 0) >= 3 ? { latencyMs: r.latencyMs, wpm: r.wpm, pauseRatio: r.pauseRatio, words: r.words } : null;
 }
+
+// ---- Per-sentence scores (#223, src/turnScore.ts; per profile, deleted with it) ----
+
+/** The SQL and its Node test live in src/turnScores.ts; these bind the app's database. */
+export type { NewTurnScore, TurnScoreRow, TurnScoreSource } from "./turnScores";
+export const saveTurnScore = async (x: NewTurnScore) => saveTurnScoreDb(await db(), x);
+export const listTurnScores = async (profileId: number, enrollmentId: number, limit = 20) => listTurnScoresDb(await db(), profileId, enrollmentId, limit);
+export const listTalkScores = async (talkId: string) => listTalkScoresDb(await db(), talkId);
 
 // ---- PIN (DECISIONS E4: a privacy lock between people sharing a device, not real security) ----
 

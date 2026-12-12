@@ -1,7 +1,7 @@
 {
   "name": "sprigo",
   "private": true,
-  "version": "1.17.0",
+  "version": "1.18.0",
   "license": "MIT",
   "type": "module",
   "packageManager": "pnpm@10.30.3",
@@ -15,6 +15,7 @@
     "fetch-model": "sh scripts/fetch-model.sh",
     "bench": "node scripts/bench.ts",
     "eval": "node scripts/eval.ts",
+    "eval:score": "node scripts/evalScore.ts",
     "guide": "node scripts/guide.ts"
   },
   "dependencies": {

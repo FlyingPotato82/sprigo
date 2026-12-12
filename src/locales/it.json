@@ -284,7 +284,24 @@
       "match": "Coppie",
       "speak": "Parlato"
     },
-    "table": "Mostra come tabella"
+    "table": "Mostra come tabella",
+    "levelTitle": "Livello di parlato",
+    "levelSummary": "Stimato dalle tue ultime {{n}} frasi valutate",
+    "levelNeedMore": "Parla ancora un po': {{n}} frasi valutate mostrano il tuo livello",
+    "levelUnsupported": "Le stime di livello per questa lingua arriveranno presto",
+    "levelTrend": {
+      "up": "In miglioramento",
+      "steady": "Stabile",
+      "down": "In calo"
+    },
+    "levelConfidence": {
+      "low": "Stima approssimativa",
+      "medium": "Stima discreta",
+      "high": "Stima solida"
+    },
+    "levelUp": "Il tuo parlato sembra {{band}}: il corso {{target}} potrebbe adattarsi meglio",
+    "levelDown": "Il tuo parlato sembra {{band}}: il corso {{target}} più morbido potrebbe adattarsi meglio",
+    "levelDismiss": "Non ora"
   },
   "goals": {
     "title": "Obiettivi",
@@ -584,6 +601,17 @@
     "chest": "Hai un cesto del raccolto non aperto",
     "chestDesc": "Aprilo sul percorso Impara."
   },
+  "score": {
+    "good": "Bene",
+    "needsWork": "Da migliorare",
+    "details": "Dettagli della valutazione",
+    "corrected": "Suggerimento",
+    "summary": "{{good}}/{{total}} bene",
+    "corrections": "Correzioni",
+    "grammar": "Grammatica",
+    "vocab": "Vocabolario",
+    "fluency": "Scioltezza"
+  },
   "settings": {
     "title": "Impostazioni",
     "on": "Attivo",
@@ -598,6 +626,8 @@
     "memoryDesc": "Sprigo ricorda le informazioni che racconti al tutor (interessi, progetti, difficoltà) e le usa nelle lezioni. Nessun dato lascia questo dispositivo, a meno che tu non scelga un fornitore AI cloud.",
     "speech": "Analisi vocale",
     "speechDesc": "Misura tempismo e ritmo mentre parli con un tutor (velocità di risposta, pause, lunghezza delle frasi) per adattare la lezione e mostrare i tuoi progressi. Nessun audio viene registrato.",
+    "score": "Valutazione delle frasi",
+    "scoreDesc": "Valuta in background ogni frase che dici in una chat o chiamata e la salva per i tuoi progressi. Disattivato: nessuna chiamata di valutazione.",
     "phone": "Usalo sul tuo telefono",
     "phoneDesc": "Apri Sprigo sui tuoi dispositivi tramite Tailscale; i tuoi dati rimangono su questo computer.",
     "phoneMissing": "Tailscale non è installato su questo computer.",
@@ -643,6 +673,7 @@
     "ttsElevenlabs": "ElevenLabs (cloud, più naturale)",
     "ttsLocal": "Server vocale locale",
     "sttDeepgram": "Deepgram (cloud)",
+    "sttCustom": "Endpoint personalizzato",
     "hearts": "Gocce",
     "heartsDesc": "Perdi una goccia per ogni errore; si ricaricano ogni giorno",
     "reminderBlocked": "Le notifiche sono bloccate. Abilitale nelle Impostazioni di sistema.",
@@ -669,6 +700,7 @@
         "lookup": "Ricerca parole",
         "memory": "Memoria",
         "practice": "Esercizi",
+        "score": "Valutazione delle frasi",
         "story": "Storie",
         "tutor": "Tutor e giochi di ruolo",
         "writing": "Scrittura",
@@ -906,6 +938,7 @@
     "whisperDesc": "Funziona su questo computer. La tua voce non lascia il dispositivo.",
     "deepgramDesc": "Funziona nel cloud. La tua registrazione viene inviata a Deepgram.",
     "deepgramKey": "Chiave API Deepgram",
+    "deepgramOnComputer": "Imposta la chiave Deepgram sul computer.",
     "connected": "Connessione OK",
     "saved": "Impostazioni voce salvate",
     "systemGood": "Più veloce, ma suona robotico.",
@@ -928,6 +961,13 @@
     "whisperRemoveAsk": "Eliminare il modello {{name}}? Puoi scaricarlo di nuovo in un momento.",
     "whisperRemoved": "Modello eliminato",
     "deepgramGood": "Il più veloce e preciso; richiede internet e una chiave.",
+    "customDesc": "Qualsiasi fornitore con un endpoint /v1/audio/transcriptions compatibile OpenAI — OpenAI, Groq, SiliconFlow o il tuo server.",
+    "customGood": "Qualsiasi endpoint compatibile OpenAI, cloud o locale",
+    "customUrl": "Indirizzo del server",
+    "customModel": "Modello",
+    "customKey": "Chiave API",
+    "customKeyHint": "Salvata nel portachiavi di sistema. Lasciala vuota per un server locale senza chiave.",
+    "customMissing": "Configura prima il riconoscimento personalizzato.",
     "configure": "Impostazioni di {{name}}",
     "try": "Provalo",
     "tryTitle": "Prova {{name}}",
@@ -1054,6 +1094,8 @@
     "micOn": "Attiva il microfono",
     "micOff": "Disattiva microfono",
     "micDenied": "Il microfono non è disponibile — scrivi invece",
+    "pauseListening": "Metti in pausa l'ascolto",
+    "resumeListening": "Riprendi l'ascolto",
     "camOn": "Attiva la fotocamera",
     "camOff": "Disattiva la fotocamera",
     "camDenied": "La fotocamera non è disponibile",

@@ -280,7 +280,24 @@
       "match": "Paare",
       "speak": "Sprechen"
     },
-    "table": "Als Tabelle zeigen"
+    "table": "Als Tabelle zeigen",
+    "levelTitle": "Sprechniveau",
+    "levelSummary": "Geschätzt aus deinen letzten {{n}} bewerteten Sätzen",
+    "levelNeedMore": "Sprich noch etwas mehr – {{n}} bewertete Sätze zeigen dein Niveau",
+    "levelUnsupported": "Niveausschätzungen für diese Sprache folgen bald",
+    "levelTrend": {
+      "up": "Besser werdend",
+      "steady": "Stabil",
+      "down": "Nachlassend"
+    },
+    "levelConfidence": {
+      "low": "Grobe Schätzung",
+      "medium": "Gute Schätzung",
+      "high": "Sichere Schätzung"
+    },
+    "levelUp": "Dein Sprechen wirkt wie {{band}} – der Kurs {{target}} könnte besser passen",
+    "levelDown": "Dein Sprechen wirkt wie {{band}} – der sanftere Kurs {{target}} könnte besser passen",
+    "levelDismiss": "Jetzt nicht"
   },
   "goals": {
     "title": "Ziele",
@@ -565,6 +582,17 @@
     "chest": "Du hast einen ungeöffneten Erntekorb",
     "chestDesc": "Öffne ihn auf dem Lernpfad."
   },
+  "score": {
+    "good": "Gut",
+    "needsWork": "Üben",
+    "details": "Bewertungsdetails",
+    "corrected": "Vorschlag",
+    "summary": "{{good}}/{{total}} gut",
+    "corrections": "Korrekturen",
+    "grammar": "Grammatik",
+    "vocab": "Wortschatz",
+    "fluency": "Flüssigkeit"
+  },
   "settings": {
     "title": "Einstellungen",
     "on": "An",
@@ -579,6 +607,8 @@
     "memoryDesc": "Sprigo merkt sich Dauerhaftes, das du deinem Tutor erzählst (Interessen, Pläne, was dir schwerfällt), und nutzt es im Unterricht. Nichts verlässt dieses Gerät, außer dein KI-Anbieter ist in der Cloud.",
     "speech": "Sprachanalyse",
     "speechDesc": "Misst Timing und Tempo, während du mit einem Tutor sprichst (wie schnell du antwortest, Pausen, Satzlänge), um die Lektion anzupassen und deinen Fortschritt zu zeigen. Es wird kein Ton aufgenommen.",
+    "score": "Satzbewertung",
+    "scoreDesc": "Bewertet im Hintergrund jeden Satz, den du im Chat oder Anruf sagst, und speichert ihn für deinen Fortschritt. Aus bedeutet keine Bewertungsaufrufe.",
     "phone": "Auf dem Handy nutzen",
     "phoneDesc": "Öffnet Sprigo über Tailscale für deine eigenen Geräte; deine Daten bleiben auf diesem Computer.",
     "phoneMissing": "Tailscale ist auf diesem Computer nicht installiert.",
@@ -624,6 +654,7 @@
     "ttsElevenlabs": "ElevenLabs (Cloud, am natürlichsten)",
     "ttsLocal": "Lokaler Sprachserver",
     "sttDeepgram": "Deepgram (Cloud)",
+    "sttCustom": "Eigener Endpunkt",
     "hearts": "Tropfen",
     "heartsDesc": "Für jeden Fehler verlierst du einen Tropfen; sie füllen sich täglich wieder auf",
     "reminderBlocked": "Mitteilungen sind blockiert. Erlaube sie in den Systemeinstellungen.",
@@ -656,6 +687,7 @@
         "writing": "Schreiben",
         "practice": "Übung",
         "tutor": "Tutor & Rollenspiel",
+        "score": "Satzbewertung",
         "lookup": "Wortsuche",
         "memory": "Gedächtnis",
         "garden": "Garten-Notizen",
@@ -883,6 +915,7 @@
     "whisperDesc": "Läuft auf diesem Mac. Deine Stimme verlässt den Computer nie.",
     "deepgramDesc": "Läuft in der Cloud. Deine Aufnahme wird an Deepgram gesendet.",
     "deepgramKey": "Deepgram-API-Schlüssel",
+    "deepgramOnComputer": "Lege den Deepgram-Schlüssel am Computer fest.",
     "connected": "Verbindung OK",
     "saved": "Spracheinstellungen gespeichert",
     "systemGood": "Am schnellsten, klingt aber roboterhaft.",
@@ -905,6 +938,13 @@
     "whisperRemoveAsk": "Modell {{name}} löschen? Du kannst es später erneut laden.",
     "whisperRemoved": "Modell gelöscht",
     "deepgramGood": "Am schnellsten und genauesten; braucht Internet und einen Schlüssel.",
+    "customDesc": "Jeder Anbieter mit einem OpenAI-kompatiblen /v1/audio/transcriptions-Endpunkt – OpenAI, Groq, SiliconFlow oder dein eigener Server.",
+    "customGood": "Jeder OpenAI-kompatible Endpunkt, Cloud-Anbieter oder eigener Server",
+    "customUrl": "Serveradresse",
+    "customModel": "Modell",
+    "customKey": "API-Schlüssel",
+    "customKeyHint": "Wird im Systemschlüsselbund gespeichert. Bei einem lokalen Server ohne Schlüssel leer lassen.",
+    "customMissing": "Richte zuerst die eigene Spracherkennung ein.",
     "configure": "{{name}}-Einstellungen",
     "try": "Ausprobieren",
     "tryTitle": "{{name}} testen",
@@ -1031,6 +1071,8 @@
     "micOn": "Mikrofon einschalten",
     "micOff": "Mikrofon ausschalten",
     "micDenied": "Mikrofon nicht verfügbar – schreib stattdessen",
+    "pauseListening": "Zuhören pausieren",
+    "resumeListening": "Wieder zuhören",
     "camOn": "Kamera einschalten",
     "camOff": "Kamera ausschalten",
     "camDenied": "Kamera nicht verfügbar",

@@ -280,7 +280,24 @@
       "match": "Pairs",
       "speak": "Speaking"
     },
-    "table": "Show as table"
+    "table": "Show as table",
+    "levelTitle": "Speaking level",
+    "levelSummary": "Estimated from your last {{n}} scored sentences",
+    "levelNeedMore": "Talk a bit more — {{n}} scored sentences show your level",
+    "levelUnsupported": "Level estimates for this language are coming soon",
+    "levelTrend": {
+      "up": "Improving",
+      "steady": "Holding steady",
+      "down": "Slipping"
+    },
+    "levelConfidence": {
+      "low": "Rough estimate",
+      "medium": "Fair estimate",
+      "high": "Solid estimate"
+    },
+    "levelUp": "Your speaking looks like {{band}} — the {{target}} course may fit better",
+    "levelDown": "Your speaking looks like {{band}} — the {{target}} course may be a gentler fit",
+    "levelDismiss": "Not now"
   },
   "goals": {
     "title": "Goals",
@@ -565,6 +582,17 @@
     "chest": "You have an unopened harvest basket",
     "chestDesc": "Open it on the Learn path."
   },
+  "score": {
+    "good": "Good",
+    "needsWork": "Needs work",
+    "details": "Score details",
+    "corrected": "Suggested",
+    "summary": "{{good}}/{{total}} good",
+    "corrections": "Corrections",
+    "grammar": "Grammar",
+    "vocab": "Vocabulary",
+    "fluency": "Fluency"
+  },
   "settings": {
     "title": "Settings",
     "on": "On",
@@ -579,6 +607,8 @@
     "memoryDesc": "Sprigo keeps lasting things you tell your tutor (interests, plans, what you find hard) and uses them in lessons. Nothing leaves this device unless your AI provider is in the cloud.",
     "speech": "Voice analysis",
     "speechDesc": "Measures timing and pace while you talk to a tutor (how fast you answer, pauses, sentence length) to adjust the lesson and show your progress. No audio is recorded.",
+    "score": "Sentence scores",
+    "scoreDesc": "Scores each sentence you say in a chat or call in the background and keeps it for your progress. Off means no scoring calls.",
     "phone": "Use on your phone",
     "phoneDesc": "Opens Sprigo to your own devices through Tailscale; your data stays on this computer.",
     "phoneMissing": "Tailscale isn't installed on this computer.",
@@ -624,6 +654,7 @@
     "ttsElevenlabs": "ElevenLabs (cloud, most natural)",
     "ttsLocal": "Local speech server",
     "sttDeepgram": "Deepgram (cloud)",
+    "sttCustom": "Custom endpoint",
     "hearts": "Drops",
     "heartsDesc": "Lose a drop for each mistake; they refill every day",
     "reminderBlocked": "Notifications are blocked. Allow them in System Settings.",
@@ -656,6 +687,7 @@
         "writing": "Writing",
         "practice": "Practice",
         "tutor": "Tutor & roleplay",
+        "score": "Sentence scores",
         "lookup": "Word lookups",
         "memory": "Memory",
         "garden": "Garden notes",
@@ -883,6 +915,7 @@
     "whisperDesc": "Runs on this Mac. Your voice never leaves the computer.",
     "deepgramDesc": "Runs in the cloud. Your recording is sent to Deepgram.",
     "deepgramKey": "Deepgram API key",
+    "deepgramOnComputer": "Set the Deepgram key on the computer.",
     "connected": "Connection OK",
     "saved": "Voice settings saved",
     "systemGood": "Fastest, but sounds robotic.",
@@ -905,6 +938,13 @@
     "whisperRemoveAsk": "Delete the {{name}} model? You can download it again later.",
     "whisperRemoved": "Model deleted",
     "deepgramGood": "Fastest and most accurate; needs internet and a key.",
+    "customDesc": "Any vendor with an OpenAI-compatible /v1/audio/transcriptions endpoint — OpenAI, Groq, SiliconFlow, or your own server.",
+    "customGood": "Any OpenAI-compatible endpoint, a cloud vendor or your own server",
+    "customUrl": "Server address",
+    "customModel": "Model",
+    "customKey": "API key",
+    "customKeyHint": "Stored in the system keychain. Leave it empty for a local server that needs no key.",
+    "customMissing": "Set up the custom recogniser first.",
     "configure": "{{name}} settings",
     "try": "Try it",
     "tryTitle": "Try {{name}}",
@@ -1031,6 +1071,8 @@
     "micOn": "Turn microphone on",
     "micOff": "Turn microphone off",
     "micDenied": "Microphone isn’t available — type instead",
+    "pauseListening": "Pause listening",
+    "resumeListening": "Start listening again",
     "camOn": "Turn camera on",
     "camOff": "Turn camera off",
     "camDenied": "Camera isn’t available",
