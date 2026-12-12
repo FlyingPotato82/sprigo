@@ -875,6 +875,7 @@
     "whisperDesc": "Bu Mac'te çalışır. Sesin bilgisayardan çıkmaz.",
     "deepgramDesc": "Bulutta çalışır. Kaydın Deepgram'a gönderilir.",
     "deepgramKey": "Deepgram API anahtarı",
+    "deepgramOnComputer": "Deepgram anahtarını bilgisayarda ayarla.",
     "connected": "Bağlantı tamam",
     "saved": "Ses ayarları kaydedildi",
     "systemGood": "En hızlısı, ama robotik bir ses.",

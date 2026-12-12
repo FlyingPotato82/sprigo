@@ -915,6 +915,7 @@
     "whisperDesc": "Tourne sur ce Mac. Ta voix ne quitte jamais l'ordinateur.",
     "deepgramDesc": "Tourne dans le cloud. Ton enregistrement est envoyé à Deepgram.",
     "deepgramKey": "Clé d'API Deepgram",
+    "deepgramOnComputer": "Définissez la clé Deepgram sur l’ordinateur.",
     "connected": "Connexion OK",
     "saved": "Réglages vocaux enregistrés",
     "systemGood": "Le plus rapide, mais robotique.",

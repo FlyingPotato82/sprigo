@@ -883,6 +883,7 @@
     "whisperDesc": "Ezen a Macen fut. A hangod sosem hagyja el a számítógépet.",
     "deepgramDesc": "A felhőben fut. A felvételed a Deepgramhoz kerül.",
     "deepgramKey": "Deepgram API-kulcs",
+    "deepgramOnComputer": "A Deepgram-kulcsot a számítógépen állítsd be.",
     "connected": "A kapcsolat rendben",
     "saved": "Hangbeállítások mentve",
     "systemGood": "A leggyorsabb, de gépies.",

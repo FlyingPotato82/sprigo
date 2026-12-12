@@ -7,13 +7,15 @@ import { elevenVoice, getElevenKey, loadKokoro, loadPiper, localTts, sayWithElev
 import { ELEVEN_VOICES, LOCAL_TTS } from "../ttsCloud";
 import { Icon } from "../icons";
 import { HelpButton } from "../Help";
-import { deepgramTranscribe, downloadWhisper, getDeepgramKey, listen, pickWhisper, removeWhisper, resetSttReady, setDeepgramKey, sttProvider, sttReady, whisperModels, type Listener, type SttProvider, type WhisperModel } from "../stt";
+import { deepgramTranscribe, downloadWhisper, getDeepgramKey, listen, NO_DEEPGRAM_KEY, pickWhisper, removeWhisper, resetSttReady, setDeepgramKey, sttProvider, sttReady, whisperModels, type Listener, type SttProvider, type WhisperModel } from "../stt";
 import { isNoise } from "../tutor";
 import { useLangName } from "./Profiles";
 import { wav16 } from "../wav";
 
 const gap = (g: string) => ({ "--od-gap": g }) as React.CSSProperties;
 const sheet = { ...gap("var(--s-5)"), textAlign: "left" } as React.CSSProperties;
+/** The Tailscale phone: the desktop owns the Deepgram key, so no key sheet here. */
+const isPhone = isCompanion && !isWeb;
 
 const TTS = [
   { p: "system", bars: 1, color: "var(--orange)" },
@@ -308,12 +310,15 @@ function SttSheet({ initial, onChange }: { initial: SttProvider; onChange: (v: S
   const { toast, openSheet, closeSheet } = useApp();
   const [v, setV] = useState(initial);
   const [hasKey, setHasKey] = useState(false);
-  useEffect(() => { getDeepgramKey().then((k) => setHasKey(!!k)).catch(() => {}); }, []);
+  useEffect(() => { if (!isPhone) getDeepgramKey().then((k) => setHasKey(!!k)).catch(() => {}); }, []);
   const back = () => openSheet(<SttSheet initial={v} onChange={onChange} />);
   const configure = () => openSheet(<DeepgramSheet onSaved={() => { onChange("deepgram"); openSheet(<SttSheet initial="deepgram" onChange={onChange} />); }} onCancel={back} />);
   const pick = async (next: SttProvider) => {
     if (next === v) return;
-    if (next === "deepgram" && !hasKey) return configure();
+    if (next === "deepgram" && !hasKey) {
+      if (!isPhone) return configure();
+      toast(t("voice.deepgramOnComputer")); // the key lives on the computer; never ask for it here
+    }
     await setSetting("stt", next);
     resetSttReady();
     setV(next); onChange(next);
@@ -445,7 +450,7 @@ function SttTrySheet({ provider, onBack }: { provider: SttProvider; onBack: () =
         level: setLevel,
         speech: () => setSpeaking(true),
         utterance: (x) => { setSpeaking(false); if (!isNoise(x)) setHeard((h) => [...h, x]); },
-        error: (e) => { setSpeaking(false); setErr(e.message); },
+        error: (e) => { setSpeaking(false); setErr(e.message === NO_DEEPGRAM_KEY ? t("voice.deepgramOnComputer") : e.message); },
       });
       if (gone) l.stop(); else mic = l;
     })().catch((e) => setErr(e instanceof DOMException ? t("voice.micBlocked", { error: e.message }) : (e as Error).message)); // DOMException: getUserMedia
@@ -494,7 +499,11 @@ function DeepgramSheet({ onSaved, onCancel }: { onSaved: () => void; onCancel: (
       resetSttReady();
       toast(t("voice.saved"));
       onSaved();
-    } catch (e) { setStatus({ ok: false, msg: (e as Error).message }); setBusy(false); }
+    } catch (e) {
+      const msg = (e as Error).message;
+      setStatus({ ok: false, msg: msg === NO_DEEPGRAM_KEY ? t("voice.deepgramOnComputer") : msg });
+      setBusy(false);
+    }
   };
   return (
     <div className="od-stack" style={sheet}>

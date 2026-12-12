@@ -883,6 +883,7 @@
     "whisperDesc": "Läuft auf diesem Mac. Deine Stimme verlässt den Computer nie.",
     "deepgramDesc": "Läuft in der Cloud. Deine Aufnahme wird an Deepgram gesendet.",
     "deepgramKey": "Deepgram-API-Schlüssel",
+    "deepgramOnComputer": "Lege den Deepgram-Schlüssel am Computer fest.",
     "connected": "Verbindung OK",
     "saved": "Spracheinstellungen gespeichert",
     "systemGood": "Am schnellsten, klingt aber roboterhaft.",

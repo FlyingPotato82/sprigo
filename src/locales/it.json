@@ -906,6 +906,7 @@
     "whisperDesc": "Funziona su questo computer. La tua voce non lascia il dispositivo.",
     "deepgramDesc": "Funziona nel cloud. La tua registrazione viene inviata a Deepgram.",
     "deepgramKey": "Chiave API Deepgram",
+    "deepgramOnComputer": "Imposta la chiave Deepgram sul computer.",
     "connected": "Connessione OK",
     "saved": "Impostazioni voce salvate",
     "systemGood": "Più veloce, ma suona robotico.",
