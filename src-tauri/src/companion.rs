@@ -174,9 +174,17 @@ fn handle(app: &tauri::AppHandle, mut req: Request) {
     let _ = req.respond(res);
 }
 
+/// Cap on a request body, like deploy/web/server.py MAX_BODY.
+const MAX_BODY: usize = 2 * 1024 * 1024;
+const BODY_TOO_LARGE: &str = "Request body too large (2 MB max)";
+
 fn body(req: &mut Request) -> Result<Vec<u8>, String> {
+    if header(req, "Content-Length").and_then(|v| v.trim().parse::<usize>().ok()).is_some_and(|n| n > MAX_BODY) {
+        return Err(BODY_TOO_LARGE.into());
+    }
     let mut b = Vec::new();
-    req.as_reader().read_to_end(&mut b).map_err(|e| e.to_string())?;
+    req.as_reader().take(MAX_BODY as u64 + 1).read_to_end(&mut b).map_err(|e| e.to_string())?;
+    if b.len() > MAX_BODY { return Err(BODY_TOO_LARGE.into()); }
     Ok(b)
 }
 
@@ -198,19 +206,110 @@ fn sql(app: &tauri::AppHandle, req: &mut Request) -> Res {
     }
 }
 
-/// Body: mono f32 little-endian PCM at 16 kHz; `?lang=` the course language.
+/// Body: mono f32 little-endian PCM at 16 kHz; `?lang=` the course language, `?provider=` the recognizer the desktop
+/// is set to (src/stt.ts reads it from the shared database and names it here). A missing provider is whisper (older
+/// phones); an unknown one is an error, never a silent fallback.
 fn transcribe(app: &tauri::AppHandle, req: &mut Request, url: &str) -> Res {
-    let lang = url.split_once("lang=").map_or("en", |(_, l)| l.split('&').next().unwrap_or("en")).to_string();
-    let mut run = || -> Result<String, String> {
-        let model = crate::stt_model(app).ok_or("Speech model is missing from this build")?;
-        let bytes = body(req)?;
+    let lang = query(url, "lang").unwrap_or_else(|| "en".into());
+    let provider = match stt_provider(url) {
+        Ok(p) => p,
+        Err(e) => return text(501, e),
+    };
+    let mut run = || -> Result<String, (u16, String)> {
+        let bytes = body(req).map_err(|e| (if e == BODY_TOO_LARGE { 413 } else { 500 }, e))?;
         let samples: Vec<f32> = bytes.chunks_exact(4).map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]])).collect();
-        crate::whisper_text(&model, &samples, &lang)
+        match provider {
+            Stt::Whisper => {
+                let model = crate::stt_model(app).ok_or((500, "Speech model is missing from this build".to_string()))?;
+                crate::whisper_text(&model, &samples, &lang).map_err(|e| (500, e))
+            }
+            Stt::Deepgram => deepgram_text(&samples, &lang),
+        }
     };
     match run() {
         Ok(t) => text(200, t),
-        Err(e) => text(500, e),
+        Err((status, e)) => text(status, e),
     }
+}
+
+/// One `name=value` pair of the request's query string. A valueless pair (`?x`) is an empty value, not a missing one.
+fn query(url: &str, name: &str) -> Option<String> {
+    url.split_once('?')?.1.split('&').find_map(|pair| {
+        let (k, v) = pair.split_once('=').unwrap_or((pair, ""));
+        (k == name).then(|| v.to_string())
+    })
+}
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Stt {
+    Whisper,
+    Deepgram,
+}
+
+fn stt_provider(url: &str) -> Result<Stt, String> {
+    match query(url, "provider").as_deref() {
+        None | Some("whisper") => Ok(Stt::Whisper),
+        Some("deepgram") => Ok(Stt::Deepgram),
+        Some(p) => Err(format!("Unsupported provider: {p}")),
+    }
+}
+
+const DEEPGRAM_URL: &str = "https://api.deepgram.com/v1/listen";
+static DEEPGRAM_CLIENT: LazyLock<reqwest::blocking::Client> =
+    LazyLock::new(|| reqwest::blocking::Client::builder().timeout(Duration::from_secs(30)).build().unwrap_or_default());
+
+/// Deepgram nova-3 transcript of mono f32 at 16 kHz. The key is read here, in the desktop keychain: the phone never
+/// sees one (that is the point of routing cloud speech through this server).
+fn deepgram_text(samples: &[f32], lang: &str) -> Result<String, (u16, String)> {
+    let key = match crate::secret_get("stt-key.deepgram".into()) {
+        Ok(Some(k)) => k,
+        Ok(None) => return Err((400, "No Deepgram key on this computer".into())),
+        Err(e) => return Err((500, e)),
+    };
+    let url = format!("{DEEPGRAM_URL}?model=nova-3&smart_format=true&language={}", language(lang));
+    let res = DEEPGRAM_CLIENT.post(url).header("Authorization", format!("Token {key}")).header("Content-Type", "audio/wav")
+        .body(wav16(samples)).send().map_err(|e| (if e.is_timeout() { 504 } else { 502 }, e.to_string()))?;
+    let status = res.status();
+    let reply = res.text().map_err(|e| (502, e.to_string()))?;
+    if !status.is_success() {
+        return Err((502, format!("{} {}", status.as_u16(), reply.chars().take(200).collect::<String>())));
+    }
+    Ok(deepgram_transcript(&reply))
+}
+
+/// The first channel's first alternative, like the browser path (src/stt.ts).
+fn deepgram_transcript(reply: &str) -> String {
+    serde_json::from_str::<serde_json::Value>(reply).ok()
+        .and_then(|v| v["results"]["channels"][0]["alternatives"][0]["transcript"].as_str().map(str::to_string))
+        .unwrap_or_default()
+}
+
+/// Deepgram takes a two-letter language (`en`, `tr`); anything else falls back to English.
+fn language(lang: &str) -> String {
+    let code: String = lang.chars().filter(|c| c.is_ascii_alphabetic()).take(2).collect();
+    if code.len() == 2 { code.to_ascii_lowercase() } else { "en".into() }
+}
+
+/// 16-bit mono WAV at 16 kHz, the same bytes as src/wav.ts.
+fn wav16(samples: &[f32]) -> Vec<u8> {
+    let data = (samples.len() * 2) as u32;
+    let mut out = Vec::with_capacity(44 + data as usize);
+    out.extend_from_slice(b"RIFF");
+    out.extend_from_slice(&(36 + data).to_le_bytes());
+    out.extend_from_slice(b"WAVEfmt ");
+    out.extend_from_slice(&16u32.to_le_bytes()); // fmt chunk size
+    out.extend_from_slice(&1u16.to_le_bytes()); // PCM
+    out.extend_from_slice(&1u16.to_le_bytes()); // mono
+    out.extend_from_slice(&16000u32.to_le_bytes());
+    out.extend_from_slice(&32000u32.to_le_bytes()); // byte rate
+    out.extend_from_slice(&2u16.to_le_bytes()); // block align
+    out.extend_from_slice(&16u16.to_le_bytes()); // bits per sample
+    out.extend_from_slice(b"data");
+    out.extend_from_slice(&data.to_le_bytes());
+    for &s in samples {
+        out.extend_from_slice(&((s.clamp(-1.0, 1.0) * 32767.0).round() as i16).to_le_bytes());
+    }
+    out
 }
 
 fn asset(app: &tauri::AppHandle, path: &str) -> Res {
@@ -268,5 +367,63 @@ pub fn stop() {
         if let Some(s) = s.take() {
             s.unblock();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn provider_defaults_to_whisper_and_rejects_the_rest() {
+        assert_eq!(stt_provider("/transcribe?lang=en"), Ok(Stt::Whisper));
+        assert_eq!(stt_provider("/transcribe?provider=whisper"), Ok(Stt::Whisper));
+        assert_eq!(stt_provider("/transcribe?provider=deepgram&lang=en"), Ok(Stt::Deepgram));
+        assert_eq!(stt_provider("/transcribe?provider=custom"), Err("Unsupported provider: custom".to_string()));
+        assert_eq!(stt_provider("/transcribe?provider="), Err("Unsupported provider: ".to_string()));
+        assert_eq!(stt_provider("/transcribe?provider"), Err("Unsupported provider: ".to_string()));
+    }
+
+    #[test]
+    fn query_handles_missing_and_empty_values() {
+        assert_eq!(query("/transcribe?lang=en", "lang"), Some("en".into()));
+        assert_eq!(query("/transcribe", "lang"), None); // no query string
+        assert_eq!(query("/transcribe?lang", "lang"), Some(String::new())); // valueless pair
+        assert_eq!(query("/transcribe?lang=", "lang"), Some(String::new())); // empty value
+        assert_eq!(query("/transcribe?provider=deepgram&lang=tr", "lang"), Some("tr".into())); // order
+        assert_eq!(query("/transcribe?provider=deepgram&lang=tr", "provider"), Some("deepgram".into()));
+    }
+
+    #[test]
+    fn language_is_two_letters() {
+        assert_eq!(language("en"), "en");
+        assert_eq!(language("PT-BR"), "pt");
+        assert_eq!(language(""), "en");
+        assert_eq!(language("zzz"), "zz");
+    }
+
+    #[test]
+    fn wav16_writes_a_16khz_mono_pcm_header() {
+        let w = wav16(&[0.0, 1.0, -1.0]);
+        assert_eq!(&w[..4], b"RIFF");
+        assert_eq!(&w[8..16], b"WAVEfmt ");
+        assert_eq!(u16::from_le_bytes(w[20..22].try_into().unwrap()), 1); // format tag: PCM
+        assert_eq!(u16::from_le_bytes(w[22..24].try_into().unwrap()), 1); // mono
+        assert_eq!(u32::from_le_bytes(w[24..28].try_into().unwrap()), 16000);
+        assert_eq!(u32::from_le_bytes(w[28..32].try_into().unwrap()), 32000);
+        assert_eq!(u16::from_le_bytes(w[32..34].try_into().unwrap()), 2); // block align
+        assert_eq!(u16::from_le_bytes(w[34..36].try_into().unwrap()), 16);
+        assert_eq!(w.len(), 44 + 6);
+        assert_eq!(i16::from_le_bytes(w[44..46].try_into().unwrap()), 0);
+        assert_eq!(i16::from_le_bytes(w[46..48].try_into().unwrap()), 32767);
+        assert_eq!(i16::from_le_bytes(w[48..50].try_into().unwrap()), -32767);
+    }
+
+    #[test]
+    fn deepgram_reply_yields_the_first_transcript() {
+        let reply = r#"{"results":{"channels":[{"alternatives":[{"transcript":"hello there"}]}]}}"#;
+        assert_eq!(deepgram_transcript(reply), "hello there");
+        assert_eq!(deepgram_transcript("{}"), "");
+        assert_eq!(deepgram_transcript("not json"), "");
     }
 }

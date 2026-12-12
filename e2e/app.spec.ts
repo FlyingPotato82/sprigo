@@ -442,6 +442,74 @@ test("a custom tutor is created through the UI, listed and can hold a chat", asy
   await expect(chat.locator(".bubble small", { hasText: "hello" })).toBeVisible(); // translated after the reply, not before it
 });
 
+/** Onboards and opens Mia's first chat, waiting for the mock's opening turn. */
+async function startChat(page: Page) {
+  await onboard(page);
+  await page.getByRole("button", { name: "Roleplay", exact: true }).click();
+  await page.locator(".rp-card", { hasText: "Mia" }).getByRole("button", { name: "Chat" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Check in" }).click();
+  const chat = page.getByRole("dialog", { name: "Mia" });
+  await expect(chat.locator("button.bubble", { hasText: "ok" })).toBeVisible();
+  return chat;
+}
+
+test("a chat turn gets a score badge and its details open on tap", async ({ page }) => {
+  const chat = await startChat(page);
+  const scoring = page.waitForResponse((r) => r.url().includes("/v1/chat/completions") && (r.request().postData() ?? "").includes('"grammar"'));
+  await chat.getByLabel("Your message").fill("hola");
+  await chat.getByRole("button", { name: "Send" }).click();
+  await expect(chat.locator("button.bubble")).toHaveCount(2); // the mock's reply arrived
+  await scoring;
+  const badge = chat.locator(".bubble.me .score-pill");
+  await expect(badge).toBeVisible(); // a label under the learner's line, no numbers
+  await expect(chat.locator(".bubble.me .score-detail")).toBeHidden();
+  await badge.click();
+  const detail = chat.locator(".bubble.me .score-detail");
+  await expect(detail).toContainText("Grammar");
+  await expect(detail).toContainText("Good");
+  await expect(detail).not.toContainText("95"); // scores live in the database, not the UI
+});
+
+test("a failing score leaves the chat working without a badge", async ({ page }) => {
+  await mockOllama(page, { failScore: true }); // registered after the beforeEach mock, so this route answers
+  const chat = await startChat(page);
+  const scoreFailed = page.waitForResponse((r) => r.url().includes("/v1/chat/completions") && (r.request().postData() ?? "").includes('"grammar"'));
+  await chat.getByLabel("Your message").fill("hola");
+  await chat.getByRole("button", { name: "Send" }).click();
+  await expect(chat.locator("button.bubble")).toHaveCount(2); // the reply is unaffected by the failing scorer
+  await scoreFailed;
+  await expect(chat.locator(".score-pill")).toHaveCount(0);
+  await chat.getByLabel("Your message").fill("adiós"); // and the chat still takes another turn
+  await chat.getByRole("button", { name: "Send" }).click();
+  await expect(chat.locator("button.bubble")).toHaveCount(3);
+  await expect(chat.locator(".bubble.me", { hasText: "adiós" })).toBeVisible();
+  await expect(chat.locator(".score-pill")).toHaveCount(0);
+});
+
+test("sentence scores off: a chat turn sends no scoring call and shows no badge", async ({ page }) => {
+  await onboard(page); // ends on Settings
+  await page.getByRole("tab", { name: "Privacy & data" }).click();
+  const scores = page.getByRole("switch", { name: "Sentence scores" });
+  await scores.click();
+  await expect(scores).toHaveAttribute("aria-checked", "false");
+
+  // The score call is the only one whose body carries the "grammar" field.
+  const scoring: string[] = [];
+  page.on("request", (r) => { if ((r.postData() ?? "").includes('"grammar"')) scoring.push(r.url()); });
+
+  await page.getByRole("button", { name: "Roleplay", exact: true }).click();
+  await page.locator(".rp-card", { hasText: "Mia" }).getByRole("button", { name: "Chat" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Check in" }).click();
+  const chat = page.getByRole("dialog", { name: "Mia" });
+  await expect(chat.locator("button.bubble", { hasText: "ok" })).toBeVisible();
+  await chat.getByLabel("Your message").fill("hola");
+  await chat.getByRole("button", { name: "Send" }).click();
+  await expect(chat.locator("button.bubble")).toHaveCount(2); // the mock's reply arrived
+  await page.waitForTimeout(500); // room for a score call that must not come
+  await expect(chat.locator(".score-pill")).toHaveCount(0);
+  expect(scoring, "no scoring call is sent while scores are off").toEqual([]);
+});
+
 test("a tutor package is imported, edited and deleted from the tutor list", async ({ page }) => {
   await onboard(page);
   await page.getByRole("button", { name: "Roleplay", exact: true }).click();

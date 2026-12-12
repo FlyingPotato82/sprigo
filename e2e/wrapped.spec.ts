@@ -108,6 +108,8 @@ test("the year in review opens by itself once, then stays in a card", async ({ p
   await expect(card).toContainText("Your 2026 in the garden");
   await card.click();
   await expect(page.getByRole("dialog", { name: "Your 2026 in the garden" })).toBeVisible();
+  // The deck takes focus on the next frame and listens for keys from there (#230).
+  await expect(page.getByRole("dialog", { name: "Your 2026 in the garden" })).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog", { name: "Your 2026 in the garden" })).toBeHidden();
 });

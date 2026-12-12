@@ -293,7 +293,24 @@
       "match": "Paires",
       "speak": "Oral"
     },
-    "table": "Afficher en tableau"
+    "table": "Afficher en tableau",
+    "levelTitle": "Niveau à l'oral",
+    "levelSummary": "Estimé d'après tes {{n}} dernières phrases évaluées",
+    "levelNeedMore": "Parle encore un peu : {{n}} phrases évaluées révèlent ton niveau",
+    "levelUnsupported": "Les estimations de niveau pour cette langue arrivent bientôt",
+    "levelTrend": {
+      "up": "En progrès",
+      "steady": "Stable",
+      "down": "En baisse"
+    },
+    "levelConfidence": {
+      "low": "Estimation approximative",
+      "medium": "Estimation correcte",
+      "high": "Estimation solide"
+    },
+    "levelUp": "Ton oral ressemble à {{band}} ; le cours {{target}} te conviendrait peut-être mieux",
+    "levelDown": "Ton oral ressemble à {{band}} ; le cours {{target}}, plus doux, te conviendrait peut-être mieux",
+    "levelDismiss": "Pas maintenant"
   },
   "goals": {
     "title": "Objectifs",
@@ -593,6 +610,17 @@
     "chest": "Tu as un panier de récolte à ouvrir",
     "chestDesc": "Ouvre-le sur le parcours Apprendre."
   },
+  "score": {
+    "good": "Bien",
+    "needsWork": "À travailler",
+    "details": "Détails de la note",
+    "corrected": "Suggestion",
+    "summary": "{{good}}/{{total}} bien",
+    "corrections": "Corrections",
+    "grammar": "Grammaire",
+    "vocab": "Vocabulaire",
+    "fluency": "Fluidité"
+  },
   "settings": {
     "title": "Réglages",
     "on": "Activé",
@@ -607,6 +635,8 @@
     "memoryDesc": "Sprigo garde ce qui dure dans ce que tu racontes à ton tuteur (centres d'intérêt, projets, ce qui te pose problème) et s'en sert dans les leçons. Rien ne quitte cet appareil sauf si ton fournisseur d'IA est dans le cloud.",
     "speech": "Analyse vocale",
     "speechDesc": "Mesure le rythme et les temps de réponse quand tu parles avec un tuteur (rapidité de réponse, pauses, longueur des phrases) pour adapter la leçon et montrer tes progrès. Aucun son n'est enregistré.",
+    "score": "Notation des phrases",
+    "scoreDesc": "Note en arrière-plan chaque phrase dite dans un chat ou un appel et la conserve pour ta progression. Désactivé : aucun appel de notation.",
     "phone": "Utiliser sur ton téléphone",
     "phoneDesc": "Ouvre Sprigo à tes propres appareils via Tailscale ; tes données restent sur cet ordinateur.",
     "phoneMissing": "Tailscale n'est pas installé sur cet ordinateur.",
@@ -685,6 +715,7 @@
         "writing": "Écriture",
         "practice": "Entraînement",
         "tutor": "Tuteur et jeu de rôle",
+        "score": "Notation des phrases",
         "lookup": "Recherches de mots",
         "memory": "Mémoire",
         "garden": "Notes du jardin",
@@ -916,6 +947,7 @@
     "whisperDesc": "Tourne sur ce Mac. Ta voix ne quitte jamais l'ordinateur.",
     "deepgramDesc": "Tourne dans le cloud. Ton enregistrement est envoyé à Deepgram.",
     "deepgramKey": "Clé d'API Deepgram",
+    "deepgramOnComputer": "Définissez la clé Deepgram sur l’ordinateur.",
     "connected": "Connexion OK",
     "saved": "Réglages vocaux enregistrés",
     "systemGood": "Le plus rapide, mais robotique.",

@@ -1,5 +1,6 @@
 import { tensesFor } from "../conjugation";
 import { ProgressCharts } from "../ProgressCharts";
+import { CEFR_WINDOW, type ScoredTurn } from "../cefr";
 import { GoalsCard } from "../GoalsCard";
 import { goalsOf } from "../goals";
 import { Fragment, useEffect, useRef, useState } from "react";
@@ -458,17 +459,23 @@ function AchievementsSheet({ list }: { list: Achievement[] }) {
 
 export function Profile() {
   const { t, i18n } = useTranslation();
-  const { s, setS, xp, profile, done, legendary, enrollment, go, openSheet } = useApp();
+  const { s, setS, xp, profile, done, legendary, enrollment, course, go, openSheet } = useApp();
   const [words, setWords] = useState(0);
   const [wordDays, setWordDays] = useState<Record<string, number>>({});
   const [profileWords, setProfileWords] = useState<Record<string, number>>({});
   const [speech, setSpeech] = useState<Record<string, number>>({});
   const [speechMs, setSpeechMs] = useState<Record<string, number>>({});
+  const [scores, setScores] = useState<ScoredTurn[]>([]);
   useEffect(() => {
     db.speechWeeks(profile!.id).then(setSpeech);
     db.speechMsDays(profile!.id).then(setSpeechMs);
     db.profileWordDays(profile!.id).then(setProfileWords);
   }, [profile!.id]);
+  useEffect(() => {
+    // The level card (#224) is per course: another course's turns must not mix in, and no course means no turns.
+    if (!enrollment) { setScores([]); return; }
+    db.listTurnScores(profile!.id, enrollment.id, CEFR_WINDOW).then(setScores);
+  }, [profile!.id, enrollment?.id]);
   useEffect(() => {
     if (!enrollment) return;
     db.listWords(enrollment.id).then((w) => setWords(w.length));
@@ -510,7 +517,9 @@ export function Profile() {
         onChange={(period, goal) => setS((x) => ({ ...x, goals: { ...goalsOf(x), [period]: goal } }))} />
       <h2 className="section-title">{t("progress.title")}</h2>
       {/* today from todayXp too: profiles from before #31 have no xpDays yet */}
-      <ProgressCharts xpDays={{ [s.day]: s.todayXp, ...s.xpDays }} wordDays={wordDays} accuracy={s.accuracy} speech={speech} />
+      <ProgressCharts xpDays={{ [s.day]: s.todayXp, ...s.xpDays }} wordDays={wordDays} accuracy={s.accuracy} speech={speech}
+        scores={scores} level={enrollment?.level} lang={enrollment?.course_iso ?? course?.iso}
+        profileId={profile!.id} enrollmentId={enrollment?.id} />
       <h2 className="section-title">{t("profile.forYou")}</h2>
       <div className="od-grid profile-cards" style={{ "--od-cols": 2, "--od-gap": "var(--s-4)" } as React.CSSProperties}>
         <CoachCard />

@@ -293,7 +293,24 @@
       "match": "Parejas",
       "speak": "Hablar"
     },
-    "table": "Ver como tabla"
+    "table": "Ver como tabla",
+    "levelTitle": "Nivel al hablar",
+    "levelSummary": "Estimado a partir de tus últimas {{n}} frases evaluadas",
+    "levelNeedMore": "Habla un poco más: con {{n}} frases evaluadas verás tu nivel",
+    "levelUnsupported": "Las estimaciones de nivel para este idioma llegarán pronto",
+    "levelTrend": {
+      "up": "Mejorando",
+      "steady": "Estable",
+      "down": "Bajando"
+    },
+    "levelConfidence": {
+      "low": "Estimación aproximada",
+      "medium": "Estimación razonable",
+      "high": "Estimación sólida"
+    },
+    "levelUp": "Tu forma de hablar parece {{band}}; el curso {{target}} podría encajar mejor",
+    "levelDown": "Tu forma de hablar parece {{band}}; el curso {{target}} más suave podría encajar mejor",
+    "levelDismiss": "Ahora no"
   },
   "goals": {
     "title": "Objetivos",
@@ -593,6 +610,17 @@
     "chest": "Tienes una cesta de cosecha sin abrir",
     "chestDesc": "Ábrela en el camino de Aprender."
   },
+  "score": {
+    "good": "Bien",
+    "needsWork": "A mejorar",
+    "details": "Detalles de la puntuación",
+    "corrected": "Sugerencia",
+    "summary": "{{good}}/{{total}} bien",
+    "corrections": "Correcciones",
+    "grammar": "Gramática",
+    "vocab": "Vocabulario",
+    "fluency": "Fluidez"
+  },
   "settings": {
     "title": "Ajustes",
     "on": "Activado",
@@ -607,6 +635,8 @@
     "memoryDesc": "Sprigo guarda lo duradero que le cuentas a tu tutor (intereses, planes, lo que te cuesta) y lo usa en las lecciones. Nada sale de este dispositivo salvo que tu proveedor de IA esté en la nube.",
     "speech": "Análisis de voz",
     "speechDesc": "Mide el ritmo y los tiempos mientras hablas con un tutor (qué tan rápido respondes, pausas, longitud de las frases) para adaptar la lección y mostrar tu progreso. No se graba el audio.",
+    "score": "Puntuación de frases",
+    "scoreDesc": "Puntúa en segundo plano cada frase que dices en un chat o llamada y la guarda para tu progreso. Desactivado significa que no se hacen llamadas de puntuación.",
     "phone": "Usar en tu móvil",
     "phoneDesc": "Abre Sprigo a tus propios dispositivos mediante Tailscale; tus datos se quedan en este ordenador.",
     "phoneMissing": "Tailscale no está instalado en este ordenador.",
@@ -685,6 +715,7 @@
         "writing": "Escritura",
         "practice": "Práctica",
         "tutor": "Tutor y rol",
+        "score": "Puntuación de frases",
         "lookup": "Búsquedas de palabras",
         "memory": "Memoria",
         "garden": "Notas del jardín",
@@ -916,6 +947,7 @@
     "whisperDesc": "Funciona en este Mac. Tu voz nunca sale del equipo.",
     "deepgramDesc": "Funciona en la nube. Tu grabación se envía a Deepgram.",
     "deepgramKey": "Clave de API de Deepgram",
+    "deepgramOnComputer": "Configura la clave de Deepgram en el ordenador.",
     "connected": "Conexión correcta",
     "saved": "Ajustes de voz guardados",
     "systemGood": "La más rápida, pero suena robótica.",
