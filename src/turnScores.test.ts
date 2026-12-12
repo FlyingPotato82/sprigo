@@ -33,13 +33,19 @@ test("a saved score is stored whole and read back", async () => {
   assert.match(r.created_at, /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/);
 });
 
-test("a profile's history is newest first and honours the limit", async () => {
+test("a profile's history is newest first, honours the limit, and stays within one enrollment", async () => {
   const db = await seeded();
   for (let i = 0; i < 3; i++) await saveTurnScore(db, row({ talkId: `talk:${i}`, turnIndex: i, text: `line ${i}` }));
   // saved in the same second, so insertion order (rowid) decides: the last one written is the newest
-  assert.deepEqual((await listTurnScores(db, 1)).map((r) => r.text), ["line 2", "line 1", "line 0"]);
-  assert.deepEqual((await listTurnScores(db, 1, 2)).map((r) => r.text), ["line 2", "line 1"]);
-  assert.deepEqual(await listTurnScores(db, 2), [], "another profile has nothing");
+  assert.deepEqual((await listTurnScores(db, 1, 10)).map((r) => r.text), ["line 2", "line 1", "line 0"]);
+  assert.deepEqual((await listTurnScores(db, 1, 10, 2)).map((r) => r.text), ["line 2", "line 1"]);
+  assert.deepEqual(await listTurnScores(db, 2, 10), [], "another profile has nothing");
+
+  // Two courses on one profile: the level card must see only the course it belongs to (#224, C1).
+  await db.execute("INSERT INTO enrollments(id, profile_id, course_iso, level) VALUES (11, 1, 'fr', 'A1')");
+  await saveTurnScore(db, row({ enrollmentId: 11, talkId: "talk:fr", text: "bonjour" }));
+  assert.deepEqual((await listTurnScores(db, 1, 10)).map((r) => r.text), ["line 2", "line 1", "line 0"]);
+  assert.deepEqual((await listTurnScores(db, 1, 11)).map((r) => r.text), ["bonjour"]);
 });
 
 test("one talk reads back in turn order, whatever order it was saved", async () => {
@@ -49,10 +55,11 @@ test("one talk reads back in turn order, whatever order it was saved", async () 
   assert.deepEqual(await listTalkScores(db, "talk:missing"), []);
 });
 
-test("a score keeps a missing enrollment and goes with its profile", async () => {
+test("a score with no enrollment is kept but belongs to no course list", async () => {
   const db = await seeded();
   await saveTurnScore(db, row({ enrollmentId: null, source: "tutor" }));
-  assert.equal((await listTurnScores(db, 1))[0].enrollment_id, null);
+  assert.equal((await listTalkScores(db, "talk:1"))[0].enrollment_id, null);
+  assert.deepEqual(await listTurnScores(db, 1, 10), [], "a tutor turn is not one course's turn");
   await db.execute("DELETE FROM profiles WHERE id = 1");
-  assert.deepEqual(await listTurnScores(db, 1), [], "cascade");
+  assert.deepEqual(await listTurnScores(db, 1, 10), [], "cascade");
 });

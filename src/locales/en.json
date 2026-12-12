@@ -280,7 +280,24 @@
       "match": "Pairs",
       "speak": "Speaking"
     },
-    "table": "Show as table"
+    "table": "Show as table",
+    "levelTitle": "Speaking level",
+    "levelSummary": "Estimated from your last {{n}} scored sentences",
+    "levelNeedMore": "Talk a bit more — {{n}} scored sentences show your level",
+    "levelUnsupported": "Level estimates for this language are coming soon",
+    "levelTrend": {
+      "up": "Improving",
+      "steady": "Holding steady",
+      "down": "Slipping"
+    },
+    "levelConfidence": {
+      "low": "Rough estimate",
+      "medium": "Fair estimate",
+      "high": "Solid estimate"
+    },
+    "levelUp": "Your speaking looks like {{band}} — the {{target}} course may fit better",
+    "levelDown": "Your speaking looks like {{band}} — the {{target}} course may be a gentler fit",
+    "levelDismiss": "Not now"
   },
   "goals": {
     "title": "Goals",

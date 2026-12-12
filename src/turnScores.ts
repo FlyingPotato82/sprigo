@@ -25,10 +25,12 @@ export async function saveTurnScore(d: SqlDb, x: NewTurnScore) {
       x.score.corrected, x.score.note, x.score.grammar, x.score.vocab, x.score.fluency]);
   return id;
 }
-/** The profile's latest scores, newest first: a profile-level history (#224 reads these for CEFR later). */
-export async function listTurnScores(d: SqlDb, profileId: number, limit = 20): Promise<TurnScoreRow[]> {
-  // created_at has one-second resolution, so rowid breaks a tie between scores saved in the same second.
-  return d.select<TurnScoreRow>(`SELECT ${TURN_SCORE_COLS} FROM turn_scores WHERE profile_id = $1 ORDER BY created_at DESC, rowid DESC LIMIT $2`, [profileId, limit]);
+/**
+ * One enrollment's latest scores, newest first: the level card reads these (#224), and a course change must not mix
+ * the other course's turns in. created_at has one-second resolution, so rowid breaks a tie within the same second.
+ */
+export async function listTurnScores(d: SqlDb, profileId: number, enrollmentId: number, limit = 20): Promise<TurnScoreRow[]> {
+  return d.select<TurnScoreRow>(`SELECT ${TURN_SCORE_COLS} FROM turn_scores WHERE profile_id = $1 AND enrollment_id = $2 ORDER BY created_at DESC, rowid DESC LIMIT $3`, [profileId, enrollmentId, limit]);
 }
 /** One talk's scores in turn order: the end-of-talk summary and tests read these. */
 export async function listTalkScores(d: SqlDb, talkId: string): Promise<TurnScoreRow[]> {

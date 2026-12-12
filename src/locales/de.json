@@ -280,7 +280,24 @@
       "match": "Paare",
       "speak": "Sprechen"
     },
-    "table": "Als Tabelle zeigen"
+    "table": "Als Tabelle zeigen",
+    "levelTitle": "Sprechniveau",
+    "levelSummary": "Geschätzt aus deinen letzten {{n}} bewerteten Sätzen",
+    "levelNeedMore": "Sprich noch etwas mehr – {{n}} bewertete Sätze zeigen dein Niveau",
+    "levelUnsupported": "Niveausschätzungen für diese Sprache folgen bald",
+    "levelTrend": {
+      "up": "Besser werdend",
+      "steady": "Stabil",
+      "down": "Nachlassend"
+    },
+    "levelConfidence": {
+      "low": "Grobe Schätzung",
+      "medium": "Gute Schätzung",
+      "high": "Sichere Schätzung"
+    },
+    "levelUp": "Dein Sprechen wirkt wie {{band}} – der Kurs {{target}} könnte besser passen",
+    "levelDown": "Dein Sprechen wirkt wie {{band}} – der sanftere Kurs {{target}} könnte besser passen",
+    "levelDismiss": "Jetzt nicht"
   },
   "goals": {
     "title": "Ziele",

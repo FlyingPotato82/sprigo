@@ -278,7 +278,24 @@
       "match": "Eşleştirme",
       "speak": "Konuşma"
     },
-    "table": "Tablo olarak göster"
+    "table": "Tablo olarak göster",
+    "levelTitle": "Konuşma seviyesi",
+    "levelSummary": "Son {{n}} puanlanmış cümleden tahmin edildi",
+    "levelNeedMore": "Biraz daha konuş — {{n}} puanlanmış cümle seviyeni gösterir",
+    "levelUnsupported": "Bu dil için seviye tahminleri yakında geliyor",
+    "levelTrend": {
+      "up": "Yükseliyor",
+      "steady": "Sabit",
+      "down": "Düşüyor"
+    },
+    "levelConfidence": {
+      "low": "Kaba tahmin",
+      "medium": "Makul tahmin",
+      "high": "Sağlam tahmin"
+    },
+    "levelUp": "Konuşman {{band}} gibi görünüyor — {{target}} kursu daha iyi uyabilir",
+    "levelDown": "Konuşman {{band}} gibi görünüyor — daha kolay {{target}} kursu daha iyi uyabilir",
+    "levelDismiss": "Şimdi değil"
   },
   "goals": {
     "title": "Hedefler",

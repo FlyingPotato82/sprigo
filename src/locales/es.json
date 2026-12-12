@@ -293,7 +293,24 @@
       "match": "Parejas",
       "speak": "Hablar"
     },
-    "table": "Ver como tabla"
+    "table": "Ver como tabla",
+    "levelTitle": "Nivel al hablar",
+    "levelSummary": "Estimado a partir de tus últimas {{n}} frases evaluadas",
+    "levelNeedMore": "Habla un poco más: con {{n}} frases evaluadas verás tu nivel",
+    "levelUnsupported": "Las estimaciones de nivel para este idioma llegarán pronto",
+    "levelTrend": {
+      "up": "Mejorando",
+      "steady": "Estable",
+      "down": "Bajando"
+    },
+    "levelConfidence": {
+      "low": "Estimación aproximada",
+      "medium": "Estimación razonable",
+      "high": "Estimación sólida"
+    },
+    "levelUp": "Tu forma de hablar parece {{band}}; el curso {{target}} podría encajar mejor",
+    "levelDown": "Tu forma de hablar parece {{band}}; el curso {{target}} más suave podría encajar mejor",
+    "levelDismiss": "Ahora no"
   },
   "goals": {
     "title": "Objetivos",

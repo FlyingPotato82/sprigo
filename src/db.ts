@@ -506,7 +506,7 @@ export async function speechBaseline(profileId: number): Promise<Baseline | null
 /** The SQL and its Node test live in src/turnScores.ts; these bind the app's database. */
 export type { NewTurnScore, TurnScoreRow, TurnScoreSource } from "./turnScores";
 export const saveTurnScore = async (x: NewTurnScore) => saveTurnScoreDb(await db(), x);
-export const listTurnScores = async (profileId: number, limit = 20) => listTurnScoresDb(await db(), profileId, limit);
+export const listTurnScores = async (profileId: number, enrollmentId: number, limit = 20) => listTurnScoresDb(await db(), profileId, enrollmentId, limit);
 export const listTalkScores = async (talkId: string) => listTalkScoresDb(await db(), talkId);
 
 // ---- PIN (DECISIONS E4: a privacy lock between people sharing a device, not real security) ----

@@ -293,7 +293,24 @@
       "match": "Paires",
       "speak": "Oral"
     },
-    "table": "Afficher en tableau"
+    "table": "Afficher en tableau",
+    "levelTitle": "Niveau à l'oral",
+    "levelSummary": "Estimé d'après tes {{n}} dernières phrases évaluées",
+    "levelNeedMore": "Parle encore un peu : {{n}} phrases évaluées révèlent ton niveau",
+    "levelUnsupported": "Les estimations de niveau pour cette langue arrivent bientôt",
+    "levelTrend": {
+      "up": "En progrès",
+      "steady": "Stable",
+      "down": "En baisse"
+    },
+    "levelConfidence": {
+      "low": "Estimation approximative",
+      "medium": "Estimation correcte",
+      "high": "Estimation solide"
+    },
+    "levelUp": "Ton oral ressemble à {{band}} ; le cours {{target}} te conviendrait peut-être mieux",
+    "levelDown": "Ton oral ressemble à {{band}} ; le cours {{target}}, plus doux, te conviendrait peut-être mieux",
+    "levelDismiss": "Pas maintenant"
   },
   "goals": {
     "title": "Objectifs",

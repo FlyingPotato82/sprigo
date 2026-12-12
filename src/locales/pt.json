@@ -293,7 +293,24 @@
       "match": "Pares",
       "speak": "Fala"
     },
-    "table": "Ver como tabela"
+    "table": "Ver como tabela",
+    "levelTitle": "Nível de fala",
+    "levelSummary": "Estimado a partir das tuas últimas {{n}} frases avaliadas",
+    "levelNeedMore": "Fala mais um pouco — {{n}} frases avaliadas mostram o teu nível",
+    "levelUnsupported": "As estimativas de nível para este idioma chegam em breve",
+    "levelTrend": {
+      "up": "A melhorar",
+      "steady": "Estável",
+      "down": "A piorar"
+    },
+    "levelConfidence": {
+      "low": "Estimativa aproximada",
+      "medium": "Estimativa razoável",
+      "high": "Estimativa sólida"
+    },
+    "levelUp": "A tua fala parece {{band}} — o curso {{target}} pode assentar melhor",
+    "levelDown": "A tua fala parece {{band}} — o curso {{target}} mais suave pode assentar melhor",
+    "levelDismiss": "Agora não"
   },
   "goals": {
     "title": "Objetivos",

@@ -280,7 +280,24 @@
       "match": "Párok",
       "speak": "Beszéd"
     },
-    "table": "Megjelenítés táblázatként"
+    "table": "Megjelenítés táblázatként",
+    "levelTitle": "Beszédszint",
+    "levelSummary": "Becsülve az utolsó {{n}} értékelt mondatodból",
+    "levelNeedMore": "Beszélj még egy kicsit – {{n}} értékelt mondatból látszik a szinted",
+    "levelUnsupported": "Az ehhez a nyelvhez tartozó szintbecslés hamarosan érkezik",
+    "levelTrend": {
+      "up": "Javuló",
+      "steady": "Stabil",
+      "down": "Hanyatló"
+    },
+    "levelConfidence": {
+      "low": "Durva becslés",
+      "medium": "Valószínű becslés",
+      "high": "Biztos becslés"
+    },
+    "levelUp": "A beszéded {{band}} szintűnek tűnik – a(z) {{target}} kurzus jobban illene",
+    "levelDown": "A beszéded {{band}} szintűnek tűnik – a(z) {{target}} könnyebb kurzus jobban illene",
+    "levelDismiss": "Most nem"
   },
   "goals": {
     "title": "Célok",
