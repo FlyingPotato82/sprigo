@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { appLogName, devModeOn, LOG_LINE_MAX, log, logLine, redact, RETENTION_MS, sweepCutoff, talkLogName } from "./devlog.ts";
+import { appLogName, devModeOn, LOG_LINE_MAX, log, logLine, redact, RETENTION_MS, scrub, sweepCutoff, talkLogName } from "./devlog.ts";
 
 test("file names use the local date and stay on one path segment", () => {
   assert.equal(appLogName(new Date(2026, 11, 13, 8, 4)), "app/2026-12-13.jsonl");
@@ -36,6 +36,38 @@ test("redaction replaces secret fields at every depth and reads errors", () => {
   assert.match(text, /"error":\{"name":"Error","message":"boom","stack":"[^"]+"/);
   assert.match(text, /"at":"1970-01-01T00:00:00.000Z"/); // a Date keeps its JSON shape
   assert.equal(input.apiKey, "sk-live-1"); // the value it was given is untouched
+});
+
+test("redaction covers the header names the AI code actually sends", () => {
+  const input = {
+    headers: { "x-api-key": "sk-ant-1", "X-Api-Key": "sk-ant-2", "anthropic-version": "2023-06-01" },
+    token: "t",
+    access_token: "a",
+    refreshToken: "r",
+    client_secret: "s",
+    password: "p",
+  };
+  const text = JSON.stringify(redact(input));
+  assert.equal(text.includes("sk-ant"), false);
+  assert.equal(text.includes('"t"'), false);
+  assert.match(text, /"x-api-key":"\[redacted\]"/);
+  assert.match(text, /"X-Api-Key":"\[redacted\]"/);
+  assert.match(text, /"token":"\[redacted\]"/);
+  assert.match(text, /"access_token":"\[redacted\]"/);
+  assert.match(text, /"refreshToken":"\[redacted\]"/);
+  assert.match(text, /"client_secret":"\[redacted\]"/);
+  assert.match(text, /"password":"\[redacted\]"/);
+  assert.match(text, /"anthropic-version":"2023-06-01"/); // a header that is not a secret stays
+});
+
+test("a key value is scrubbed wherever it sits in a string", () => {
+  assert.equal(scrub("anthropic 401 for sk-ant-api03-AbC123xyz_9"), "anthropic 401 for [redacted]");
+  assert.equal(scrub("sent Bearer eyJhbGciOiJIUzI1NiJ9.abc.def"), "sent [redacted]");
+  assert.equal(scrub("risk-assessment and task-management are fine"), "risk-assessment and task-management are fine");
+  // A message is not `data`: the line formatter has to scrub it too.
+  assert.equal(logLine({ t: "T", lvl: "error", scope: "ai", msg: "rejected sk-ant-api03-AbC123xyz_9" }),
+    '{"t":"T","lvl":"error","scope":"ai","msg":"rejected [redacted]"}');
+  assert.match(JSON.stringify(redact(new Error("bad key sk-ant-api03-AbC123xyz_9"))), /"message":"bad key \[redacted\]"/);
 });
 
 test("redaction marks a cycle instead of looping", () => {

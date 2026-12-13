@@ -34,8 +34,6 @@ export const LOG_LINE_MAX = 32 * 1024;
 export const RETENTION_MS = 14 * 24 * 60 * 60 * 1000;
 /** A live call or a chat keeps flushing while it runs, so a crash loses at most this much. */
 const FLUSH_MS = 3_000;
-/** How long a closing window waits for the last flush before it goes anyway. */
-const CLOSE_WAIT_MS = 500;
 
 // ---- Pure parts (tested by src/devlog.test.ts) ----
 
@@ -56,19 +54,38 @@ export function talkLogName(talkId: string, source: TalkSource, now = new Date()
 /** Retention boundary: files modified before this epoch-ms instant are swept at startup. */
 export const sweepCutoff = (now = Date.now()) => now - RETENTION_MS;
 
-const SECRET = /^(key|api[-_]?key|authorization)$/i;
+const SECRET_FIELDS = new Set(["key", "apikey", "authorization", "token", "accesstoken", "refreshtoken", "secret", "password"]);
+const SECRET_WORDS = new Set(["key", "token", "secret", "password", "authorization"]);
 
-/** A copy of `data` that is safe to write: an `Error` becomes `{ name, message, stack }`, a cycle is marked, and
- *  any `key`, `apiKey` or `authorization` field is replaced at every depth. Never mutates the value it is given. */
+/** A field name whose value is never written: `key`, `apiKey`, `x-api-key`, `Authorization`, `token`, `access_token`,
+ *  `refreshToken`, `secret`, `password`, `client_secret`. Case and `-`/`_` separators do not matter, `x-` is
+ *  ignored, and a secret word as the last part of a longer name counts (`aws_secret_access_key`). */
+function secretField(name: string): boolean {
+  const plain = name.toLowerCase().replace(/[-_\s]/g, "");
+  if (SECRET_FIELDS.has(plain) || SECRET_FIELDS.has(plain.replace(/^x/, ""))) return true;
+  const last = name.toLowerCase().split(/[-_\s]+/).pop() ?? "";
+  return SECRET_WORDS.has(last); // not a suffix test: `monkey` and `keyboard` stay
+}
+
+/** A key pasted into a message is still a key: `sk-ant-…` anywhere, and a `Bearer …` token. */
+const SECRET_VALUE = /\bsk-[A-Za-z0-9_-]{8,}|\bBearer\s+[A-Za-z0-9._~+/=-]{8,}/g;
+
+/** Replaces key-shaped substrings in a string; text without one comes back unchanged. */
+export const scrub = (text: string) => text.replace(SECRET_VALUE, "[redacted]");
+
+/** A copy of `data` that is safe to write: an `Error` becomes `{ name, message, stack }`, a cycle is marked, any
+ *  field named like a secret is replaced at every depth, and every remaining string is scrubbed of key values.
+ *  Never mutates the value it is given. */
 export function redact(value: unknown, seen = new WeakSet<object>()): unknown {
-  if (value instanceof Error) return { name: value.name, message: value.message, stack: value.stack };
+  if (value instanceof Error) return { name: value.name, message: scrub(value.message), stack: value.stack && scrub(value.stack) };
   if (value instanceof Date) return value; // JSON.stringify already writes the ISO string
+  if (typeof value === "string") return scrub(value);
   if (!value || typeof value !== "object") return value;
   if (seen.has(value)) return "[circular]"; // only the path being walked, so a shared value is still written
   seen.add(value);
   const out: unknown = Array.isArray(value)
     ? value.map((v) => redact(v, seen))
-    : Object.fromEntries(Object.entries(value).map(([k, v]) => [k, SECRET.test(k) ? "[redacted]" : redact(v, seen)]));
+    : Object.fromEntries(Object.entries(value).map(([k, v]) => [k, secretField(k) ? "[redacted]" : redact(v, seen)]));
   seen.delete(value);
   return out;
 }
@@ -76,16 +93,18 @@ export function redact(value: unknown, seen = new WeakSet<object>()): unknown {
 /** One JSONL line, at most `max` bytes of UTF-8, always one line. An oversized `data` is dropped for its byte
  *  count, so the header (time, level, scope, message) survives and the loss is visible in the file. Never throws. */
 export function logLine(entry: LogEntry, max = LOG_LINE_MAX): string {
+  // The message is not `data`, so `redact` never sees it; a key quoted in it would otherwise reach the file.
+  const line: LogEntry = typeof entry.msg === "string" ? { ...entry, msg: scrub(entry.msg) } : entry;
   try {
-    const full = JSON.stringify(entry);
+    const full = JSON.stringify(line);
     const size = encoder.encode(full).length;
     if (size <= max) return full;
-    const head = JSON.stringify({ ...entry, data: undefined, truncated: size });
+    const head = JSON.stringify({ ...line, data: undefined, truncated: size });
     if (encoder.encode(head).length <= max) return head;
-    const short = JSON.stringify({ ...entry, data: undefined, truncated: size, msg: typeof entry.msg === "string" ? entry.msg.slice(0, 512) : undefined });
-    return encoder.encode(short).length <= max ? short : JSON.stringify({ t: entry.t, truncated: size });
+    const short = JSON.stringify({ ...line, data: undefined, truncated: size, msg: typeof line.msg === "string" ? line.msg.slice(0, 512) : undefined });
+    return encoder.encode(short).length <= max ? short : JSON.stringify({ t: line.t, truncated: size });
   } catch {
-    return JSON.stringify({ t: entry.t, unserializable: true }); // a cycle or a throwing getter in `data`
+    return JSON.stringify({ t: line.t, unserializable: true }); // a cycle or a throwing getter in `data`
   }
 }
 
@@ -93,10 +112,12 @@ export function logLine(entry: LogEntry, max = LOG_LINE_MAX): string {
 
 /** Developer mode is on; nothing is queued or swept while it is off. */
 let enabled = false;
+/** Bumped by every `setDevMode`, so a slow startup read cannot overwrite the toggle's newer decision. */
+let generation = 0;
 /** Queued lines per file, in order. A flush takes the map's arrays and clears the map, so later lines start fresh. */
 const queue = new Map<string, string[]>();
 let timer: ReturnType<typeof setInterval> | undefined;
-/** Serialises flushes, so `close` never interleaves with the 3 s timer. */
+/** Serialises flushes, so `close` never interleaves with the 3 s timer. Never rejects. */
 let tail: Promise<void> = Promise.resolve();
 let warned = false;
 let dirPromise: Promise<string> | null = null;
@@ -166,7 +187,11 @@ export function talkLog(talkId: string, meta: TalkMeta): TalkLog {
 export async function startDevLogs(): Promise<void> {
   const { isTauri, getSetting } = await import("./db");
   if (!isTauri) return;
-  enabled = (await getSetting(DEV_MODE)) === "1";
+  const mine = generation;
+  const on = (await getSetting(DEV_MODE)) === "1";
+  // The toggle may have been clicked while the read was in flight; its decision is newer, so leave `enabled` alone.
+  if (mine !== generation) return;
+  enabled = on;
   if (!enabled) return;
   watchUnload();
   await sweepLogs();
@@ -174,11 +199,14 @@ export async function startDevLogs(): Promise<void> {
 
 /** Turns developer mode on or off (step 3's toggle). What got persisted is what counts: a failed write leaves it off. */
 export async function setDevMode(on: boolean): Promise<void> {
+  const mine = ++generation;
   const { isTauri, setSetting } = await import("./db");
   const want = on && isTauri;
   await setSetting(DEV_MODE, want ? "1" : null);
+  if (mine !== generation) return; // a newer toggle won while this one was writing
   enabled = want;
   if (enabled) watchUnload();
+  else stopQueue(); // nothing is written while it is off, including what was still waiting
 }
 
 /** Deletes talk and app files older than the retention window; returns how many went. */
@@ -194,32 +222,27 @@ export async function sweepLogs(): Promise<number> {
 export function flush(): Promise<void> {
   if (!queue.size) return tail;
   const run = tail.then(writeBatch);
-  tail = run;
-  return run;
+  tail = run.catch(() => {}); // writeBatch catches its own failures; the chain itself must never stay rejected
+  return tail;
 }
 
 async function writeBatch() {
   if (!queue.size) return;
   const batch = [...queue];
   queue.clear();
-  if (timer !== undefined) {
-    clearInterval(timer);
-    timer = undefined;
-  }
-  let dir: string;
+  stopTimer();
   try {
-    dir = await dataDir();
-  } catch (e) {
-    warnOnce(e); // the data folder is unreachable; the whole batch goes with it
-    return;
-  }
-  for (const [name, lines] of batch) {
-    try {
-      const { invoke } = await import("@tauri-apps/api/core");
-      await invoke("log_append", { dir, name, text: lines.join("") });
-    } catch (e) {
-      warnOnce(e); // one file failed: its batch is dropped, the other files still get theirs
+    const dir = await dataDir();
+    const { invoke } = await import("@tauri-apps/api/core");
+    for (const [name, lines] of batch) {
+      try {
+        await invoke("log_append", { dir, name, text: lines.join("") });
+      } catch (e) {
+        warnOnce(e); // one file failed: its batch is dropped, the other files still get theirs
+      }
     }
+  } catch (e) {
+    warnOnce(e); // the data folder is unreachable or there is no Tauri bridge; the whole batch goes with it
   }
 }
 
@@ -228,6 +251,18 @@ function enqueue(name: string, entry: LogEntry) {
   lines.push(logLine(entry) + "\n");
   queue.set(name, lines);
   timer ??= setInterval(() => void flush(), FLUSH_MS);
+}
+
+function stopTimer() {
+  if (timer === undefined) return;
+  clearInterval(timer);
+  timer = undefined;
+}
+
+/** Developer mode went off: drop what is queued and stop the timer. */
+function stopQueue() {
+  queue.clear();
+  stopTimer();
 }
 
 function warnOnce(error: unknown) {
@@ -249,7 +284,9 @@ function dataDir(): Promise<string> {
   return dirPromise;
 }
 
-/** Writes the queue when the window hides or closes: a timer that never fires would lose the last lines. */
+/** Writes the queue when the window hides or goes away: a timer that never fires would lose the last lines.
+ *  Closing is Tauri's own window hook (src-tauri/src/lib.rs), which can hide the window instead of ending the app,
+ *  so there is nothing to intercept here. */
 function watchUnload() {
   if (unloadWatched) return;
   unloadWatched = true;
@@ -259,17 +296,4 @@ function watchUnload() {
     });
   }
   if (typeof window !== "undefined") window.addEventListener("pagehide", () => void flush());
-  void import("@tauri-apps/api/window")
-    .then(({ getCurrentWindow }) => getCurrentWindow().onCloseRequested(async (event) => {
-      // Nothing buffered means the window closes as it always did. Otherwise the wait is capped, so a stuck folder
-      // cannot hold the window open.
-      if (!queue.size) return;
-      event.preventDefault();
-      try {
-        await Promise.race([flush(), new Promise<void>((r) => setTimeout(r, CLOSE_WAIT_MS))]);
-      } finally {
-        await getCurrentWindow().destroy();
-      }
-    }))
-    .catch(() => {});
 }
