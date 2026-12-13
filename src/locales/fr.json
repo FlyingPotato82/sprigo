@@ -574,7 +574,7 @@
     "briefReference": "Texte de référence (facultatif)",
     "briefReferencePlaceholder": "Colle une offre d'emploi, un ordre du jour ou un plan — les détails qu'il devrait connaître.",
     "referenceTrimmed": "Réduit à {{max}} caractères.",
-    "referenceRemove": "Retirer",
+    "referenceRemove": "Retirer le texte de référence",
     "briefFormality": "Comment vous parlez-vous ?",
     "formalityCasual": "Familier",
     "formalityNeutral": "Neutre",

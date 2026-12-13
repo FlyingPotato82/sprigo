@@ -636,6 +636,7 @@ function RehearseSheet() {
   const [who, setWho] = useState("");
   const [about, setAbout] = useState("");
   const [reference, setReference] = useState("");
+  const referenceBox = useRef<HTMLTextAreaElement>(null);
   const [formality, setFormality] = useState<Formality>("neutral");
   const [cast, setCast] = useState<CharacterId>("tom");
   // The count is what the prompt gets; once the source runs past the cap the counter stays at the cap and says so.
@@ -663,15 +664,15 @@ function RehearseSheet() {
       </label>
       <div className="od-field" style={field}>
         <b id="rh-reference">{t("roleplay.briefReference")}</b>
-        <textarea className="input" rows={4} value={reference} maxLength={REFERENCE_MAX * 5} aria-labelledby="rh-reference"
-          aria-describedby="rh-reference-note" placeholder={t("roleplay.briefReferencePlaceholder")}
+        <textarea ref={referenceBox} className="input" rows={4} value={reference} maxLength={REFERENCE_MAX * 5} aria-labelledby="rh-reference"
+          aria-describedby={referenceTrimmed ? "rh-reference-note rh-reference-trimmed" : "rh-reference-note"}
+          placeholder={t("roleplay.briefReferencePlaceholder")}
           style={{ resize: "vertical", minHeight: 88 }} onChange={(e) => setReference(e.target.value)} />
         <span className="od-row muted small" style={{ ...field, flexWrap: "wrap" }}>
-          <span id="rh-reference-note">
-            {Math.min(referenceChars, REFERENCE_MAX)} / {REFERENCE_MAX}
-            {referenceTrimmed && ` · ${t("roleplay.referenceTrimmed", { max: REFERENCE_MAX })}`}
-          </span>
-          {reference && <button className="btn btn-ghost" onClick={() => setReference("")}>{t("roleplay.referenceRemove")}</button>}
+          <span id="rh-reference-note">{Math.min(referenceChars, REFERENCE_MAX)} / {REFERENCE_MAX}</span>
+          {referenceTrimmed && <span id="rh-reference-trimmed" role="status">{t("roleplay.referenceTrimmed", { max: REFERENCE_MAX })}</span>}
+          {reference && <button type="button" className="btn btn-ghost"
+            onClick={() => { setReference(""); referenceBox.current?.focus(); }}>{t("roleplay.referenceRemove")}</button>}
         </span>
       </div>
       <div className="od-field" style={field}>

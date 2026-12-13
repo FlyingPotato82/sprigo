@@ -598,7 +598,7 @@
     "briefReference": "Справочный текст (необязательно)",
     "briefReferencePlaceholder": "Вставь вакансию, повестку или план — детали, которые ему стоит знать.",
     "referenceTrimmed": "Сокращено до {{max}} символов.",
-    "referenceRemove": "Удалить",
+    "referenceRemove": "Удалить справочный текст",
     "briefFormality": "Как вы общаетесь?",
     "formalityCasual": "Неформально",
     "formalityNeutral": "Нейтрально",

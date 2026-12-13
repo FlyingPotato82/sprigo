@@ -574,7 +574,7 @@
     "briefReference": "Material de referência (opcional)",
     "briefReferencePlaceholder": "Cola uma oferta de emprego, uma ordem de trabalhos ou um plano — os detalhes que ele deveria conhecer.",
     "referenceTrimmed": "Reduzido a {{max}} caracteres.",
-    "referenceRemove": "Remover",
+    "referenceRemove": "Remover o material de referência",
     "briefFormality": "Como falam entre vocês?",
     "formalityCasual": "Informal",
     "formalityNeutral": "Neutro",

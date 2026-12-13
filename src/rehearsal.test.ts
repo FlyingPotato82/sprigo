@@ -50,6 +50,26 @@ test("trimReference strips delimiters and control characters, collapses whitespa
   assert.equal(trimReference("   "), "");
 });
 
+test("trimReference strips delimiter lookalikes, zero-width joiners and fullwidth forms; keeps an em dash", () => {
+  for (const lookalike of ["REFERENCE.DATA", "reference_data", "Reference - Data", "reference\u200bdata", "ＲＥＦＥＲＥＮＣＥ＿ＤＡＴＡ", "<<<ＲＥＦＥＲＥＮＣＥ＿ＤＡＴＡ"]) {
+    assert.equal(trimReference(`before ${lookalike} after`), "before after", lookalike);
+  }
+  // One separator is gone, a real word between them is not.
+  assert.equal(trimReference("reference sheet data"), "reference sheet data");
+  // Zero-width spaces become spaces, so they can neither join a delimiter nor glue two words.
+  assert.equal(trimReference("An\u200ba\u200bPlan"), "An a Plan");
+  assert.equal(trimReference("Boiler — visit Tuesday"), "Boiler — visit Tuesday"); // NFKC leaves the dash alone
+});
+
+test("trimReference caps by code point, never splitting an emoji", () => {
+  const emojiAtCap = "a".repeat(REFERENCE_MAX - 1) + "😀";
+  assert.equal(trimReference(emojiAtCap), emojiAtCap); // a lone surrogate pair fits exactly in the cap
+  const past = trimReference("a".repeat(REFERENCE_MAX) + "😀");
+  assert.equal(past, "a".repeat(REFERENCE_MAX));
+  assert.ok(past.isWellFormed());
+  assert.equal(trimReference("😀😀😀", 2), "😀😀");
+});
+
 test("referenceData is a delimited block with its own rule line", () => {
   const block = referenceData("  Shift lead: Ana\nStarts Monday.  ");
   assert.ok(block.startsWith("The following block is reference material"));

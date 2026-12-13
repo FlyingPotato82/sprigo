@@ -574,7 +574,7 @@
     "briefReference": "Material de referencia (opcional)",
     "briefReferencePlaceholder": "Pega una oferta de trabajo, un orden del día o un plan: los detalles que debería conocer.",
     "referenceTrimmed": "Recortado a {{max}} caracteres.",
-    "referenceRemove": "Quitar",
+    "referenceRemove": "Quitar el material de referencia",
     "briefFormality": "¿Cómo os habláis?",
     "formalityCasual": "Informal",
     "formalityNeutral": "Neutral",

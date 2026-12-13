@@ -25,18 +25,21 @@ const aboutOf = (b: RehearsalBrief) => b.about?.trim() || "something you need to
 const REF_OPEN = "<<<REFERENCE_DATA", REF_CLOSE = "REFERENCE_DATA>>>";
 
 /**
- * One safe line of learner-attached text: no delimiters, no control characters or line breaks, capped.
+ * One safe line of learner-attached text: no delimiters or lookalikes, no control or zero-width characters, capped
+ * by code point so a cut never splits an emoji.
  * Deliberately duplicated from `sanitizeTutorText` (tutors.ts:188): `tutors.ts` → `characters.ts` → `rehearsal.ts`
  * is already an import edge, so importing it here at runtime would close a cycle.
  */
 export function trimReference(text: string, max = REFERENCE_MAX): string {
-  return text
-    .replace(/<<<|>>>|reference[\s_-]*data/gi, " ")
-    .replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, " ")
+  const clean = text
+    .normalize("NFKC") // fullwidth `ＲＥＦＥＲＥＮＣＥ＿ＤＡＴＡ` becomes the block's own delimiter, then goes below
+    .replace(/<<<|>>>/g, " ")
+    .replace(/reference[\s\S]{0,3}data/gi, " ") // `REFERENCE.DATA`, `reference data`, a stray separator
+    .replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028\u2029\u2060\ufeff]/g, " ")
     .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, max)
     .trim();
+  const points = Array.from(clean); // code points, not UTF-16 units
+  return points.length > max ? points.slice(0, max).join("").trim() : clean;
 }
 
 /** Attached text as a delimited block with its rule line, for the prompt to read as data rather than instructions. */

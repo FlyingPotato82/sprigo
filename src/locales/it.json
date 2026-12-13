@@ -565,7 +565,7 @@
     "briefReference": "Materiale di riferimento (facoltativo)",
     "briefReferencePlaceholder": "Incolla un annuncio di lavoro, un ordine del giorno o un piano: i dettagli che dovrebbe conoscere.",
     "referenceTrimmed": "Ridotto a {{max}} caratteri.",
-    "referenceRemove": "Rimuovi",
+    "referenceRemove": "Rimuovi il materiale di riferimento",
     "briefFormality": "Come vi rivolgete l'uno all'altro?",
     "formalityCasual": "Informale",
     "formalityNeutral": "Neutrale",

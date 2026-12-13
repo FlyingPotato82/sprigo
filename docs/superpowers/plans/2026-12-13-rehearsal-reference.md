@@ -96,8 +96,12 @@ node_modules` is empty). A native Rust PDF extractor (`lopdf`, `pdf-extract`) is
 
 ## Risks / notes
 - Reference material is the learner's own text going into a local/cloud prompt. It is trimmed and delimited as data;
-  documented as untrusted in the same place tutor personas are (DECISIONS). No reference text is ever stored beyond
-  the talk id, which is session-local and not written to disk (dev logs write only `talk/<…>.jsonl` metadata fields).
+  the DECISIONS entry documenting it as untrusted lands in step 3 (nothing there claims otherwise today). It gets no
+  table, but it does not stay only in the talk id either: with developer mode on, the full system prompt — this block
+  included — is written to `logs/talk/<…>.jsonl` prompt traces (14-day retention), and a tutor reply that repeats one of
+  its details can be summarised into per-profile long-term memory by `rememberSession`. Clearing the reference before
+  starting is the only way to keep a detail out of both. *(Corrected 2026-12-13: an earlier draft said reference text is
+  never stored beyond the talk id, which the dev-log prompt trace and memory review made false.)*
 - The encoded id grows with `reference` (~3× chars via `encodeURIComponent`); a 2000-char cap keeps it ~6 KB, fine
   for an internal route string and for `parseTalkId` round-trips, but it shows in dev-log `talkId` fields.
 - `unpdf`'s serverless PDF.js requires the global `Iterator` (Safari 18.4+); older WKWebView builds could throw on

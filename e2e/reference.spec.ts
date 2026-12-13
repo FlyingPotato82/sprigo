@@ -66,11 +66,12 @@ test("a pasted reference is counted, trimmed to the cap, and removable", async (
 
   await box.fill("a".repeat(2400));
   await expect(note).toContainText("2000 / 2000");
-  await expect(note).toContainText("Trimmed to 2000 characters.");
+  await expect(sheet.getByRole("status")).toHaveText("Trimmed to 2000 characters.");
 
-  await sheet.getByRole("button", { name: "Remove" }).click();
+  await sheet.getByRole("button", { name: "Remove reference material" }).click();
   await expect(box).toHaveValue("");
   await expect(note).toContainText("0 / 2000");
-  await expect(note).not.toContainText("Trimmed");
-  await expect(sheet.getByRole("button", { name: "Remove" })).toBeHidden();
+  await expect(sheet.getByRole("status")).toBeHidden();
+  await expect(box).toBeFocused(); // focus comes back, so a replacement can be typed at once
+  await expect(sheet.getByRole("button", { name: "Remove reference material" })).toBeHidden();
 });

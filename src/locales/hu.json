@@ -550,7 +550,7 @@
     "briefReference": "Hivatkozási szöveg (nem kötelező)",
     "briefReferencePlaceholder": "Illessz be egy álláshirdetést, napirendet vagy tervet — a részleteket, amiket tudnia kell.",
     "referenceTrimmed": "{{max}} karakterre vágva.",
-    "referenceRemove": "Eltávolítás",
+    "referenceRemove": "A hivatkozási szöveg eltávolítása",
     "briefFormality": "Hogyan beszéltek egymással?",
     "formalityCasual": "Közvetlenül",
     "formalityNeutral": "Semlegesen",
