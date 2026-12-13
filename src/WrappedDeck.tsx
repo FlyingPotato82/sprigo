@@ -14,6 +14,7 @@ import {
 import { canCopyPng, copyPng, savePng, svgToPng } from "./wrappedExport";
 import { characterOf } from "./tutors";
 import type { CharacterId } from "./characters";
+import { log } from "./devlog";
 import { Icon } from "./icons";
 import * as music from "./wrappedMusic";
 
@@ -172,7 +173,7 @@ export function Wrapped({ year, onClose }: { year: number; onClose: () => void }
         setDeck({ recap, slides: buildSlides(recap) });
         markWrappedSeen(year); // seen only once the deck loaded: a failed read leaves the next launch its chance
       })
-      .catch((e) => { console.error("wrapped", e); if (live) setFailed(true); });
+      .catch((e) => { log.error("wrapped", "failed to load", e); if (live) setFailed(true); });
     return () => { live = false; };
   }, [profile?.id, year]);
 
@@ -263,7 +264,7 @@ export function Wrapped({ year, onClose }: { year: number; onClose: () => void }
         toast(`${done} · ${t("sheet.chestGems", { count: SHARE_GEMS })}`);
       } else toast(done);
     } catch (e) {
-      console.error("wrapped export", e);
+      log.error("wrapped export", "failed", e);
       toast(t(kind === "copy" ? "wrapped.copyFailed" : "wrapped.saveFailed"));
     } finally {
       setBusy(null);

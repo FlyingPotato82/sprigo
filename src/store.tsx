@@ -4,6 +4,7 @@ import i18n from "./i18n";
 import { useTheme, type ThemePref } from "./theme";
 import { parseCourse, levelsOf, chestId, checkpointId, type Cefr, type Course } from "./course";
 import * as db from "./db";
+import { log } from "./devlog";
 import { activateConfig, loadAiBackup, loadAiConfig, onBackupUsed, PROVIDERS, saveAiBackup, saveAiConfig, type AiConfig } from "./ai";
 import type { Enrollment, Profile, Stats } from "./db";
 import { rollDay, today } from "./progress";
@@ -130,7 +131,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         wrappedDeck.current = { year: w.year, ...deck };
         setWrappedEntry({ year: w.year, has: deck.has });
       })
-      .catch((e) => console.warn("wrapped", e));
+      .catch((e) => log.warn("wrapped", "failed to load the recap", e));
     return () => { live = false; };
   }, [ready, profile?.id]);
 
@@ -159,14 +160,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setAiState(cfg); setAiBackupState(bk);
         const { courses, errors } = await loadCourses();
         setCourses(courses); setCourseErrors(errors);
-        errors.forEach((e) => console.error(e));
+        errors.forEach((e) => log.error("courses", "could not load a course", e));
         // Auto sign-in to the last profile unless it is PIN-locked.
         const last = Number(await db.getSetting(LAST_PROFILE));
         const p = last ? await db.getProfile(last) : null;
         if (p && !p.pin_hash) await login(p);
         setReady(true);
       } catch (e) {
-        console.error(e);
+        log.error("boot", "failed", e);
         setBootError(bootErrorOf(e));
       }
     })();
@@ -279,7 +280,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     markWrappedSeen: (year) => {
       if (!profile || profile.stats.wrappedShown === String(year)) return;
       const stats = { ...profile.stats, wrappedShown: String(year) };
-      void db.updateProfile(profile.id, { stats }).catch((e) => console.warn("wrapped", e));
+      void db.updateProfile(profile.id, { stats }).catch((e) => log.warn("wrapped", "failed to mark it seen", e));
       setProfile((p) => (p ? { ...p, stats: { ...p.stats, wrappedShown: String(year) } } : p));
     },
     takeWrappedDeck: (year) => {

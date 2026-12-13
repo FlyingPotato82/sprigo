@@ -5,6 +5,8 @@
 // start() on open and stop() on close; this module owns the graph, the scheduler and the visibility/gesture
 // listeners. Every Web Audio call is guarded, so a webview without sound cannot break the deck.
 
+import { log } from "./devlog";
+
 const BPM = 118;
 const BEAT = 60 / BPM; // 0.508s
 const STEP = BEAT / 2; // one eighth note
@@ -179,7 +181,7 @@ function pump(e: Engine) {
       e.until += LOOP;
     }
   } catch (err) {
-    console.warn("wrapped music", err);
+    log.warn("wrapped music", "could not schedule the next bar", err);
   }
   e.timer = setTimeout(() => pump(e), 1000);
 }
@@ -244,7 +246,7 @@ export function start() {
     pump(e);
   } catch (err) {
     started = false;
-    console.warn("wrapped music", err);
+    log.warn("wrapped music", "could not start", err);
   }
 }
 

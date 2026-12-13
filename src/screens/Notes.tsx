@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { Icon } from "../icons";
 import { useApp } from "../store";
 import * as db from "../db";
+import { log } from "../devlog";
 import { today } from "../progress";
 import { JOURNAL_MAX, NOTE_MAX, cleanEntry, snippet } from "../notes";
 import { levelsOf, unitRef, type Cefr, type CourseLevel } from "../course";
@@ -63,13 +64,13 @@ function Journal() {
     loadedDay.current = day;
     if (rolled || cleanEntry(text) === saved) { setText(stored); setSaved(stored); }
   });
-  useEffect(() => { if (!sheet) load().catch((e) => console.error("journal", e)); }, [profile!.id, day, !sheet]);
+  useEffect(() => { if (!sheet) load().catch((e) => log.error("journal", "load failed", e)); }, [profile!.id, day, !sheet]);
 
   const clean = cleanEntry(text);
   const save = async () => {
     setBusy(true);
     try { await db.saveJournalEntry(profile!.id, day, text); setSaved(clean); toast(t("notes.saved")); await load(); }
-    catch (e) { toast(t("notes.saveFailed")); console.error("journal", e); }
+    catch (e) { toast(t("notes.saveFailed")); log.error("journal", "save failed", e); }
     finally { setBusy(false); }
   };
   const check = async () => {
@@ -78,7 +79,7 @@ function Journal() {
     try {
       const fb = await checkWriting({ course, level: enrollment.level, native: profile!.native_lang }, t("notes.entryLabel"), clean);
       openSheet(<CheckSheet fb={fb} lang={course.iso} />);
-    } catch (e) { console.warn("check", e); setErr(t("notes.checkFailed")); }
+    } catch (e) { log.warn("check", "failed", e); setErr(t("notes.checkFailed")); }
     finally { setBusy(false); }
   };
   const past = entries.filter((e) => e.day !== day);
@@ -146,7 +147,7 @@ function UnitNotes() {
   const [notes, setNotes] = useState<Record<string, string>>({});
   const load = () => enrollment ? db.listUnitNotes(enrollment.id).then((list) => setNotes(Object.fromEntries(list.map((n) => [n.unit_ref, n.text])))) : Promise.resolve();
   // Same as the journal: a sheet may have changed a note, so read again once it closes.
-  useEffect(() => { if (!sheet) load().catch((e) => console.error("notes", e)); }, [enrollment?.id, !sheet]);
+  useEffect(() => { if (!sheet) load().catch((e) => log.error("notes", "load failed", e)); }, [enrollment?.id, !sheet]);
 
   if (!course || !enrollment) return <p className="muted small">{t("notes.noCourse")}</p>;
   const rows = levelsOf(course).flatMap((level) => (course.levels[level] as CourseLevel).units.map((unit) => ({ level, unit })));

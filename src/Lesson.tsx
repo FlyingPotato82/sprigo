@@ -4,6 +4,7 @@ import { Icon } from "./icons";
 import { useApp } from "./store";
 import { useBuy } from "./screens/Screens";
 import * as db from "./db";
+import { log } from "./devlog";
 import { SPEECH_PASS, hideAnswer, listenItems, madnessItems, matchesAnswer, normalize, sameWords, speakItems, speechMisses, speechScore, type Item } from "./activities";
 import { MicButton } from "./Mic";
 import { answerLang } from "./evalRules";
@@ -242,7 +243,7 @@ export function Lesson({ id }: { id: string }) {
     setChecking(true); // C4: string match failed, let the AI judge meaning
     // A failed AI call is not a wrong answer: no heart lost, the learner just checks again.
     try { const r = await judge(ctx, questionOf(it), expected, given); grade(r.correct, expected, given, r.feedback, true); }
-    catch (e) { console.warn("judge", e); toast(t("lesson.checkFailed")); }
+    catch (e) { log.warn("judge", "failed", e); toast(t("lesson.checkFailed")); }
     finally { setChecking(false); }
   };
 
@@ -535,7 +536,7 @@ function AppealSheet({ onSend }: { onSend: (reason: string) => Promise<void> }) 
   const send = async () => {
     setBusy(true); setErr("");
     try { await onSend(reason.trim()); }
-    catch (e) { console.warn("appeal", e); setErr(t("lesson.appealFailed")); setBusy(false); }
+    catch (e) { log.warn("appeal", "failed", e); setErr(t("lesson.appealFailed")); setBusy(false); }
   };
   return <>
     <h3>{t("lesson.appealTitle")}</h3>

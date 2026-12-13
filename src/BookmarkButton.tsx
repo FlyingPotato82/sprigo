@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Icon } from "./icons";
 import { useApp } from "./store";
 import * as db from "./db";
+import { log } from "./devlog";
 
 export const BOOKMARKS_CHANGED = "sprigo:bookmarks";
 
@@ -13,7 +14,7 @@ export function BookmarkButton({ kind, target, title }: { kind: db.BookmarkKind;
   const [on, setOn] = useState(false);
   useEffect(() => {
     if (!enrollment) return;
-    const read = () => db.isBookmarked(enrollment.id, kind, target).then(setOn).catch((err) => console.error("bookmark", err));
+    const read = () => db.isBookmarked(enrollment.id, kind, target).then(setOn).catch((err) => log.error("bookmark", "read failed", err));
     read();
     addEventListener(BOOKMARKS_CHANGED, read); // the same item can be on screen twice (guidebook sheet over the Saved list)
     return () => removeEventListener(BOOKMARKS_CHANGED, read);
@@ -25,7 +26,7 @@ export function BookmarkButton({ kind, target, title }: { kind: db.BookmarkKind;
       e.stopPropagation();
       db.toggleBookmark(enrollment.id, kind, target)
         .then((now) => { setOn(now); dispatchEvent(new Event(BOOKMARKS_CHANGED)); toast(t(now ? "bookmark.saved" : "bookmark.removed")); })
-        .catch((err) => { console.error("bookmark", err); toast(t("bookmark.failed")); });
+        .catch((err) => { log.error("bookmark", "toggle failed", err); toast(t("bookmark.failed")); });
     }}>
       <Icon name={on ? "bookmarkOn" : "bookmark"} />
     </button>

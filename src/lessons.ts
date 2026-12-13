@@ -2,6 +2,7 @@
 import { crossChecked, formsPrompt, formsSchema, fromTable, pickAsks } from "./conjugation";
 import { z } from "zod";
 import { generate, generatePlain, generateStream } from "./ai";
+import { log } from "./devlog";
 import { applyMemoryOps, cachedGuides, enrollmentProfile, getCached, listMemories, listMistakes, markMemoriesUsed, memoryOn, putCached } from "./db";
 import { REGISTRY, givesAway, langEn, lessonPrompt, mistakeLine, lessonSchema, plannedActivities, checkPrompt, checkSchema, rejected, reviewSystem, shuffleAnswer, solvePrompt, solveSchema, solveSystem, systemPrompt, toItems, type Item, type LessonContext, isEchoCorrection } from "./activities";
 import { CHAT_MAX_TURNS, CHAT_MIN_TURNS, FREE_GOAL, type Character } from "./characters";
@@ -103,7 +104,7 @@ async function generateItems(c: LessonContext, mistakes: string[], about: string
   try {
     const items = toItems(acts, await generate(lessonSchema(acts), system, lessonPrompt(c, acts, mistakes, about), "lesson") as Record<string, unknown[]>, langs);
     if (items.length) return reviewed(c, items);
-  } catch (e) { console.warn("Whole-lesson generation failed, falling back to per-activity calls", e); }
+  } catch (e) { log.warn("lesson", "whole-lesson generation failed, falling back to per-activity calls", e); }
   // Fallback for small local models that struggle with the full schema.
   const items: Item[] = [];
   let lastError: unknown;
@@ -122,7 +123,7 @@ const SECOND_LOOK_S = 30;
 
 /** Indexes of the exercises a second look calls wrong (both checks run at once); a check that fails, or rejects over half, flags nothing. */
 async function flagged(c: Parameters<typeof checkPrompt>[0], items: Item[], text = ""): Promise<Set<number>> {
-  const quiet = <T>(p: Promise<T>) => p.catch((e) => { console.warn("Second look failed, keeping the exercises as written", e); return null; });
+  const quiet = <T>(p: Promise<T>) => p.catch((e) => { log.warn("lesson", "second look failed, keeping the exercises as written", e); return null; });
   const solve = solvePrompt(c, items, text);
   const [checked, solved] = await Promise.all([
     quiet(generate(checkSchema, reviewSystem, checkPrompt(c, items, text), "check", undefined, undefined, SECOND_LOOK_S)),
@@ -406,7 +407,7 @@ export async function learnerFacts(profileId: number): Promise<string[]> {
     const picked = pickMemories(await listMemories(profileId));
     await markMemoriesUsed(picked.map((m) => m.id));
     return picked.map((m) => m.text);
-  } catch (e) { console.error("memory", e); return []; }
+  } catch (e) { log.error("memory", "failed", e); return []; }
 }
 
 /** Background work after a finished call or chat; resolves to the number of new facts (for a toast).
@@ -419,7 +420,7 @@ export async function rememberSession(profileId: number, native: string, source:
     const ops = cleanOps(saved, raw);
     await applyMemoryOps(profileId, source, ops);
     return ops.add.length;
-  } catch (e) { console.error("memory", e); return 0; }
+  } catch (e) { log.error("memory", "failed", e); return 0; }
 }
 
 // ---- Practice together: one call per unit, cached ----

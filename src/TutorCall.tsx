@@ -7,7 +7,7 @@ import { useApp } from "./store";
 import { biomeVars } from "./biomes";
 import { mark } from "./latency";
 import { openTalk, noTalk } from "./talklog";
-import type { TalkLog } from "./devlog";
+import { log, type TalkLog } from "./devlog";
 import { sfx } from "./Lesson";
 import { speak, speakingWith, stopSpeaking } from "./tts";
 import { listen, sttReady, type Listener } from "./stt";
@@ -300,7 +300,7 @@ export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
       c.judging = true;
       // A failed AI call is not a wrong answer: nothing is graded, the learner just answers again.
       try { judged = (await judge({ course, level: prTopic.current?.level ?? enrollment?.level ?? "A1", native: profile.native_lang }, it.prompt, expected(it), given)).correct; }
-      catch (e) { console.warn("judge", e); toast(t("lesson.checkFailed")); return; }
+      catch (e) { log.warn("judge", "failed", e); toast(t("lesson.checkFailed")); return; }
       finally { c.judging = false; }
       if (c.pr !== st) return; // the panel moved on meanwhile
     }
