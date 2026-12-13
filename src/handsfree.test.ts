@@ -56,6 +56,14 @@ test("what does X mean extracts the word, in either word order", () => {
   assert.deepEqual(cmd("what does give up mean"), { kind: "what_means", word: "give up" }); // a short phrase is fine
 });
 
+test("what does X mean returns the word as the learner said it, not normalized", () => {
+  assert.deepEqual(cmd("what does Glück mean"), { kind: "what_means", word: "Glück" });
+  assert.deepEqual(cmd("What does café mean?"), { kind: "what_means", word: "café" });
+  assert.deepEqual(cmd("what does 'Straße' mean"), { kind: "what_means", word: "Straße" });
+  assert.deepEqual(cmd("Kitap ne demek?"), { kind: "what_means", word: "Kitap" });
+  assert.deepEqual(cmd("what does GIVE UP mean"), { kind: "what_means", word: "GIVE UP" });
+});
+
 test("what does X mean with no word to explain is not a command", () => {
   for (const t of ["what does mean", "what does it mean", "what do you mean", "what does that mean", "what's this mean", "ne demek"]) {
     assert.equal(cmd(t), null, t);
@@ -75,7 +83,7 @@ test("phrases come from the caller, so locales can add a language without touchi
   assert.deepEqual(cmd("Noch einmal!", de), { kind: "repeat" });
   assert.deepEqual(cmd("langsamer bitte", de), { kind: "slower" });
   assert.deepEqual(cmd("Tschüss", de), { kind: "stop" });
-  assert.deepEqual(cmd("was bedeutet Glück", de), { kind: "what_means", word: "gluck" });
+  assert.deepEqual(cmd("was bedeutet Glück", de), { kind: "what_means", word: "Glück" });
   assert.equal(cmd("repeat", de), null, "a language without the phrase listens normally");
 });
 

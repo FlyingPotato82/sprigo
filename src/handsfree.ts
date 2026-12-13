@@ -3,7 +3,7 @@
 // Commands are whole utterances: a learner saying "stop" inside a sentence keeps the conversation going.
 
 export type CommandKind = "repeat" | "slower" | "stop" | "what_means";
-/** `word` only on `what_means`: the word the learner asked about (bounded, see MEANING_MAX). */
+/** `word` only on `what_means`: what the learner asked about, spelled as they said it (bounded, see MEANING_MAX). */
 export type Command = { kind: CommandKind; word?: string };
 
 /** "what does X mean" comes in two word orders (English prefix + suffix, Turkish word + suffix), so the phrases are
@@ -43,17 +43,32 @@ export function normalizeCommand(t: string): string {
     .replace(/[’'`]/g, "").replace(/[^\p{L}\p{N}\s-]/gu, " ").replace(/\s+/g, " ").trim();
 }
 
+/** A normalized token with its span in the original text, so a matched word keeps the learner's spelling. */
+type Token = { text: string; start: number; end: number };
+
+function tokenize(text: string): Token[] {
+  const out: Token[] = [];
+  for (const m of text.matchAll(/\S+/g)) {
+    const at = m.index ?? 0;
+    // Normalization may split one written token ("a/b" -> "a b"); both parts keep the original span.
+    for (const part of normalizeCommand(m[0]).split(" ")) if (part) out.push({ text: part, start: at, end: at + m[0].length });
+  }
+  return out;
+}
+
 // ASR appends courtesies; they don't change the command, so "Please stop." is still stop.
 const POLITE = new Set(["please", "lutfen"]); // normalized forms
-const tidy = (text: string) => {
-  const w = normalizeCommand(text).split(" ").filter(Boolean);
-  while (w.length && POLITE.has(w[0])) w.shift();
-  while (w.length && POLITE.has(w[w.length - 1])) w.pop();
-  return w.join(" ");
+const stripPolite = (tokens: Token[]) => {
+  let a = 0, b = tokens.length;
+  while (a < b && POLITE.has(tokens[a].text)) a++;
+  while (b > a && POLITE.has(tokens[b - 1].text)) b--;
+  return tokens.slice(a, b);
 };
 
-const list = (phrases: string[]) => phrases.flatMap((p) => p.split("|")).map(normalizeCommand).filter(Boolean);
-const longestFirst = (phrases: string[]) => list(phrases).sort((a, b) => b.length - a.length);
+const alternativeTokens = (phrases: string[]) => phrases.flatMap((p) => p.split("|")).map(normalizeCommand).filter(Boolean);
+const phraseTokens = (phrases: string[]) => alternativeTokens(phrases).map((p) => p.split(" ")).filter((p) => p.length);
+/** Longest phrase first, so "what does" wins over "what" when both fit. */
+const longestFirst = (p: string[][]) => [...p].sort((x, y) => y.join(" ").length - x.join(" ").length);
 
 // A word that is only grammar ("what does it mean", "what do you mean") names nothing to explain.
 const FUNCTION_WORDS = new Set([
@@ -63,21 +78,29 @@ const FUNCTION_WORDS = new Set([
   "bunu", "sunu", "onu", "bir",
 ]);
 
+/** The span from the first to the last matched token, trimmed of quotes and punctuation, as the learner wrote it. */
+const originalWord = (text: string, tokens: Token[]) =>
+  text.slice(tokens[0].start, tokens[tokens.length - 1].end)
+    .replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "")
+    .slice(0, MEANING_MAX).trim();
+
 /** The word in a "what does X mean" utterance, or null when the phrase carries no word to explain. */
-function meaningWord(said: string, p: WhatMeansPhrases): string | null {
-  const before = longestFirst(p.before ?? []), after = p.after?.length ? longestFirst(p.after) : [];
+function meaningWord(text: string, said: Token[], p: WhatMeansPhrases): string | null {
+  const words = said.map((t) => t.text);
+  const before = longestFirst(phraseTokens(p.before ?? [])), after = longestFirst(phraseTokens(p.after ?? []));
   // With a suffix the question can be word + suffix (no prefix at all); without one the prefix must carry it.
-  const prefixes = after.length ? [...before, ""] : before;
-  for (const prefix of prefixes) {
-    const rest = prefix === "" ? said : said.startsWith(`${prefix} `) ? said.slice(prefix.length + 1) : "";
-    if (!rest) continue;
-    for (const suffix of after.length ? after : [""]) {
-      if (suffix && !rest.endsWith(` ${suffix}`)) continue;
-      const word = suffix ? rest.slice(0, rest.length - suffix.length - 1).trim() : rest;
+  for (const prefix of after.length ? [...before, []] : before) {
+    if (!prefix.every((w, i) => words[i] === w)) continue;
+    const rest = words.slice(prefix.length), restTokens = said.slice(prefix.length);
+    if (!rest.length) continue;
+    for (const suffix of after.length ? after : [[]]) {
+      if (suffix.length >= rest.length) continue; // a suffix longer than the words left leaves no word
+      if (!suffix.every((w, i) => rest[rest.length - suffix.length + i] === w)) continue;
+      const wordTokens = suffix.length ? restTokens.slice(0, rest.length - suffix.length) : restTokens;
       // No word, or only grammar ("what does it mean", "that's what I mean"): the tutor asks which word.
-      if (!word || word.split(" ").some((t) => FUNCTION_WORDS.has(t))) continue;
-      const capped = word.slice(0, MEANING_MAX).trim();
-      if (capped) return capped;
+      if (wordTokens.some((t) => FUNCTION_WORDS.has(t.text))) continue;
+      const word = originalWord(text, wordTokens);
+      if (word) return word;
     }
   }
   return null;
@@ -85,12 +108,13 @@ function meaningWord(said: string, p: WhatMeansPhrases): string | null {
 
 /** The command a transcript is, or null for a normal conversation turn. */
 export function commandOf(text: string, phrases: CommandPhrases): Command | null {
-  const said = tidy(text);
-  if (!said) return null;
-  const is = (p: string[]) => list(p).includes(said);
+  const said = stripPolite(tokenize(text));
+  if (!said.length) return null;
+  const joined = said.map((t) => t.text).join(" ");
+  const is = (p: string[]) => alternativeTokens(p).includes(joined);
   if (is(phrases.repeat)) return { kind: "repeat" };
   if (is(phrases.slower)) return { kind: "slower" };
   if (is(phrases.stop)) return { kind: "stop" };
-  const word = meaningWord(said, phrases.whatMeans);
+  const word = meaningWord(text, said, phrases.whatMeans);
   return word ? { kind: "what_means", word } : null;
 }
