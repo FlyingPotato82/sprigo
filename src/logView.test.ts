@@ -68,3 +68,11 @@ test("the viewer caps its own rows, not the parse", () => {
   const many = Array.from({ length: MAX_ROWS + 1 }, (_, i) => JSON.stringify({ t: "2026-12-12T09:05:00.000Z", type: "turn", data: { text: String(i) } }));
   assert.equal(parseLogText(many.join("\n")).rows.length, MAX_ROWS + 1); // parsing is complete; the sheet slices
 });
+
+test("a prompt, its raw reply and a filler show their own text", () => {
+  const text = [
+    JSON.stringify({ t: "2026-12-12T09:05:01.000Z", type: "prompt", data: { feature: "tutor", system: "SYS", prompt: "learner: hi", raw: '{"say":"hello"}' } }),
+    JSON.stringify({ t: "2026-12-12T09:05:02.000Z", type: "slow", data: { kind: "user_said", afterMs: 1200, filler: "Mm-hm" } }),
+  ].join("\n");
+  assert.deepEqual(parseLogText(text).rows.map((r) => r.text), ["learner: hi", "Mm-hm"]);
+});

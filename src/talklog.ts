@@ -19,8 +19,9 @@ export function openTalk(talkId: string, meta: TalkMeta): TalkLog {
   const talk = talkLog(talkId, meta);
   if (!devModeOn()) return talk;
   let systemHash: string | undefined; // the system prompt this talk last wrote in full
-  onSummary((m) => talk.event("latency", Object.fromEntries(steps(m))));
-  onTrace((t) => {
+  // Each disposer clears its slot only while this talk still owns it, so an old close cannot mute a newer talk.
+  const stopMarks = onSummary((m) => talk.event("latency", Object.fromEntries(steps(m))));
+  const stopTrace = onTrace((t) => {
     if (TALK_FEATURES.has(t.feature)) {
       const shaped = promptData(t, systemHash);
       systemHash = shaped.systemHash;
@@ -32,8 +33,8 @@ export function openTalk(talkId: string, meta: TalkMeta): TalkLog {
   return {
     event: (type, data) => talk.event(type, data),
     close() {
-      onSummary(null);
-      onTrace(null);
+      stopMarks();
+      stopTrace();
       talk.close();
     },
   };

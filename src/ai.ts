@@ -32,9 +32,13 @@ export type Trace = {
 };
 
 /** Called after every app call; the explicit configs (bench, eval, tests) pass `track` false and never report.
- *  Null stops it. */
+ *  Setting one returns a disposer that clears it only while it is still the installed listener, so an old talk's
+ *  close cannot silence a newer talk's trace. */
 let onTraceListener: ((t: Trace) => void) | null = null;
-export const onTrace = (f: ((t: Trace) => void) | null) => { onTraceListener = f; };
+export const onTrace = (f: ((t: Trace) => void) | null) => {
+  onTraceListener = f;
+  return () => { if (onTraceListener === f) onTraceListener = null; };
+};
 
 // Tauri's HTTP plugin sidesteps CORS for local servers and cloud APIs; the dev browser preview uses window.fetch.
 const http = (isTauri ? tauriFetch : window.fetch.bind(window)) as typeof fetch;
@@ -172,10 +176,15 @@ async function generateWith<S extends z.ZodType>(schema: S, system: string, prom
   const trace = track ? onTraceListener : null;
   const started = trace ? performance.now() : 0;
   let raw: string | undefined, usage: Trace["usage"];
-  const report = (ok: boolean, error?: unknown) => trace?.({
-    feature, provider: cfg.cfg.provider, model: cfg.cfg.model, system, prompt, raw, usage,
-    ms: Math.round(performance.now() - started), ok, ...(ok ? {} : { error }),
-  });
+  // A throwing listener (a log that lost its disk) must never lose the reply or replace the real error.
+  const report = (ok: boolean, error?: unknown) => {
+    try {
+      trace?.({
+        feature, provider: cfg.cfg.provider, model: cfg.cfg.model, system, prompt, raw, usage,
+        ms: Math.round(performance.now() - started), ok, ...(ok ? {} : { error }),
+      });
+    } catch { /* the call's own result is what matters */ }
+  };
   const once = async () => {
     try {
       const r = await generateText({
@@ -220,10 +229,15 @@ async function streamWith<S extends z.ZodType>(schema: S, system: string, prompt
   const trace = track ? onTraceListener : null;
   const started = trace ? performance.now() : 0;
   let raw: string | undefined, usage: Trace["usage"];
-  const report = (ok: boolean, error?: unknown) => trace?.({
-    feature, provider: cfg.cfg.provider, model: cfg.cfg.model, system, prompt, raw, usage,
-    ms: Math.round(performance.now() - started), ok, ...(ok ? {} : { error }),
-  });
+  // A throwing listener (a log that lost its disk) must never lose the reply or replace the real error.
+  const report = (ok: boolean, error?: unknown) => {
+    try {
+      trace?.({
+        feature, provider: cfg.cfg.provider, model: cfg.cfg.model, system, prompt, raw, usage,
+        ms: Math.round(performance.now() - started), ok, ...(ok ? {} : { error }),
+      });
+    } catch { /* the call's own result is what matters */ }
+  };
   let used = false;
   const once = async () => {
     let failed: unknown, text = "";

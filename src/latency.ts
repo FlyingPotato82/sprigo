@@ -9,9 +9,13 @@ let t: Marks = {};
 const enabled = () => !!import.meta.env?.DEV || globalThis.localStorage?.getItem("latency") === "1";
 
 /** A listener for every finished turn, whether or not the console line is on: the developer logs (#232, step 4) read
- *  the same numbers. `null` stops it; only one listener at a time (one call or chat is open at a time). */
+ *  the same numbers. Only one listener at a time (one call or chat is open at a time); setting one returns a disposer
+ *  that clears it only while it is still the installed one. */
 let listener: ((m: Marks) => void) | null = null;
-export const onSummary = (f: ((m: Marks) => void) | null) => { listener = f; };
+export const onSummary = (f: ((m: Marks) => void) | null) => {
+  listener = f;
+  return () => { if (listener === f) listener = null; };
+};
 
 /** `at` lets the TTS mark when a buffer is scheduled to start, not when it was queued. */
 export function mark(k: Mark, at = performance.now()) {
@@ -21,7 +25,8 @@ export function mark(k: Mark, at = performance.now()) {
   if (t.req === undefined || t.llm === undefined || t.audio === undefined) return;
   const done = t;
   t = {};
-  listener?.(done);
+  // A throwing listener (a log that lost its disk) must not cost the console line.
+  try { listener?.(done); } catch { /* the line below still prints */ }
   if (enabled()) console.info(summary(done));
 }
 
