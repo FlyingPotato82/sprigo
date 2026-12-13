@@ -24,6 +24,7 @@ import { LEGEND_PRICE, unitGrammar } from "../lessons";
 import { CHARACTERS, talkId, type BuiltinId, type Character, type CharacterId } from "../characters";
 import { isTutorId, toCharacter, type CustomTutor } from "../tutors";
 import { REFERENCE_MAX, rehearseId, trimReference, type Formality } from "../rehearsal";
+import { extractPdfText, pdfExtractionSupported } from "../pdftotext";
 import { currentUnit } from "../tutor";
 import { DRILL_MINUTES, FOUR_THREE_TWO_MINUTES, type Drill, drillId, goalToName, ladderDrill, nextPlanningSec, planningHistory, structureDrill } from "../drills";
 import { Face } from "../face/Face";
@@ -636,7 +637,23 @@ function RehearseSheet() {
   const [who, setWho] = useState("");
   const [about, setAbout] = useState("");
   const [reference, setReference] = useState("");
+  const [pdfErr, setPdfErr] = useState("");
+  const [pdfBusy, setPdfBusy] = useState(false);
   const referenceBox = useRef<HTMLTextAreaElement>(null);
+  const pdfPick = useRef<HTMLInputElement>(null);
+  const pdfSupported = pdfExtractionSupported();
+  // A picked PDF is just another way to fill the box: its text goes through the same trim and bound path on `go`.
+  const addPdf = async (file: File) => {
+    setPdfErr("");
+    setPdfBusy(true);
+    try {
+      setReference(await extractPdfText(file));
+      referenceBox.current?.focus();
+    } catch (e) {
+      log.warn("rehearsal pdf", "failed", e);
+      setPdfErr(e instanceof Error ? e.message : String(e));
+    } finally { setPdfBusy(false); }
+  };
   const [formality, setFormality] = useState<Formality>("neutral");
   const [cast, setCast] = useState<CharacterId>("tom");
   // The count is what the prompt gets; once the source runs past the cap the counter stays at the cap and says so.
@@ -672,7 +689,14 @@ function RehearseSheet() {
           <span id="rh-reference-note">{Math.min(referenceChars, REFERENCE_MAX)} / {REFERENCE_MAX}</span>
           {referenceTrimmed && <span id="rh-reference-trimmed" role="status">{t("roleplay.referenceTrimmed", { max: REFERENCE_MAX })}</span>}
           {reference && <button type="button" className="btn btn-ghost"
-            onClick={() => { setReference(""); referenceBox.current?.focus(); }}>{t("roleplay.referenceRemove")}</button>}
+            onClick={() => { setReference(""); setPdfErr(""); referenceBox.current?.focus(); }}>{t("roleplay.referenceRemove")}</button>}
+          {pdfSupported && <>
+            <button type="button" className="link-btn small" disabled={pdfBusy} onClick={() => pdfPick.current?.click()}>
+              {t("roleplay.referencePdf")}</button>
+            <input ref={pdfPick} type="file" accept=".pdf,application/pdf" hidden
+              onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void addPdf(f); }} />
+          </>}
+          {pdfErr && <span role="alert" style={{ color: "var(--red)" }}>{pdfErr}</span>}
         </span>
       </div>
       <div className="od-field" style={field}>

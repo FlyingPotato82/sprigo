@@ -575,6 +575,7 @@
     "briefReferencePlaceholder": "Cola uma oferta de emprego, uma ordem de trabalhos ou um plano — os detalhes que ele deveria conhecer.",
     "referenceTrimmed": "Reduzido a {{max}} caracteres.",
     "referenceRemove": "Remover o material de referência",
+    "referencePdf": "Escolher um PDF",
     "briefFormality": "Como falam entre vocês?",
     "formalityCasual": "Informal",
     "formalityNeutral": "Neutro",

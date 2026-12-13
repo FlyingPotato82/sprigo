@@ -575,6 +575,7 @@
     "briefReferencePlaceholder": "Pega una oferta de trabajo, un orden del día o un plan: los detalles que debería conocer.",
     "referenceTrimmed": "Recortado a {{max}} caracteres.",
     "referenceRemove": "Quitar el material de referencia",
+    "referencePdf": "Elegir un PDF",
     "briefFormality": "¿Cómo os habláis?",
     "formalityCasual": "Informal",
     "formalityNeutral": "Neutral",

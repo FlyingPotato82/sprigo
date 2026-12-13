@@ -21,9 +21,9 @@ keep key parity (`src/locales.test.ts`).
 - Rehearsal is the only consumer; debrief, chat and drills are untouched.
 
 ## Steps
-- [ ] 1. Pure model + prompt wiring (`reference` field, trim, bounded block) — `feat/reference-model`
-- [ ] 2. RehearseSheet textarea (paste, character count, remove) + e2e — `feat/reference-ui`
-- [ ] 3. PDF pick + text extraction (`unpdf`), same trim/bound path — `feat/reference-pdf` (Closes #226)
+- [x] 1. Pure model + prompt wiring (`reference` field, trim, bounded block) — `feat/reference-model`
+- [x] 2. RehearseSheet textarea (paste, character count, remove) + e2e — `feat/reference-ui`
+- [x] 3. PDF pick + text extraction (`unpdf`), same trim/bound path — `feat/reference-pdf` (Closes #226)
 
 ## 1. Pure model + prompt wiring — `feat/reference-model`
 `src/rehearsal.ts`

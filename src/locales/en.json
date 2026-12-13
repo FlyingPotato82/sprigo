@@ -551,6 +551,7 @@
     "briefReferencePlaceholder": "Paste a job ad, an agenda or a plan — the details they should know.",
     "referenceTrimmed": "Trimmed to {{max}} characters.",
     "referenceRemove": "Remove reference material",
+    "referencePdf": "Choose a PDF",
     "briefFormality": "How do you two talk?",
     "formalityCasual": "Casual",
     "formalityNeutral": "Neutral",

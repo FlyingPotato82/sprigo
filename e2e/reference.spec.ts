@@ -75,3 +75,20 @@ test("a pasted reference is counted, trimmed to the cap, and removable", async (
   await expect(box).toBeFocused(); // focus comes back, so a replacement can be typed at once
   await expect(sheet.getByRole("button", { name: "Remove reference material" })).toBeHidden();
 });
+
+test("a picked PDF fills the reference box, and a non-PDF gets a readable note", async ({ page }) => {
+  const sheet = await openBrief(page);
+  await sheet.getByLabel("Who will you talk to?").fill("my landlord");
+  const box = sheet.getByLabel("Reference material (optional)");
+  const picker = sheet.locator('input[type="file"]');
+
+  await picker.setInputFiles("e2e/fixtures/reference.pdf");
+  await expect(box).toContainText("Vaillant ecoTEC");
+  await expect(box).toContainText("Ana starts Tuesday at 9:00.");
+  await expect(box).toBeFocused();
+
+  // The same input refuses a file that is not a PDF, without clearing what the box already holds.
+  await picker.setInputFiles({ name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("hi") });
+  await expect(sheet.getByRole("alert")).toContainText("Choose a PDF file");
+  await expect(box).toContainText("Vaillant ecoTEC");
+});

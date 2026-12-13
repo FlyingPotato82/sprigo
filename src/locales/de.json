@@ -551,6 +551,7 @@
     "briefReferencePlaceholder": "Füge eine Stellenanzeige, eine Agenda oder einen Plan ein — die Details, die er kennen sollte.",
     "referenceTrimmed": "Auf {{max}} Zeichen gekürzt.",
     "referenceRemove": "Referenzmaterial entfernen",
+    "referencePdf": "PDF auswählen",
     "briefFormality": "Wie sprecht ihr miteinander?",
     "formalityCasual": "Locker",
     "formalityNeutral": "Neutral",

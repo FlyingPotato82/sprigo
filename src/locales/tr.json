@@ -548,6 +548,7 @@
     "briefReferencePlaceholder": "Bir iş ilanı, gündem veya plan yapıştırın — bilmesi gereken ayrıntılar.",
     "referenceTrimmed": "{{max}} karaktere kısaltıldı.",
     "referenceRemove": "Referans metnini kaldır",
+    "referencePdf": "PDF seç",
     "briefFormality": "Nasıl konuşuyorsunuz?",
     "formalityCasual": "Samimi",
     "formalityNeutral": "Nötr",
