@@ -389,10 +389,11 @@ export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
     const clean = Math.max(0, mine - c.fixes.length);
     const xp = (mine * 5 + clean * 5 + c.pxp + (Date.now() - started.current >= BONUS_MS ? 20 : 0)) * xpMult(s);
     if (xp) { setS((s) => recordSession(s, { xp, gems: 0, kind: "practice" }, today())); gainXp(xp); }
+    if (profile && xp) void db.addCharacterXp(profile.id, who, xp).catch(() => {}); // #225: background, never delays the end screen
     sfx("done");
     setResult({ xp, gems: 0, fixes: [...c.fixes] });
     if (profile && c.speech.length) void db.saveSpeechSession(profile.id, enrollment?.id ?? null, summarize(c.speech, c.silences), { ...FREE_CONTEXT, mode: "tutor", topicFamiliarity: "prepared" }, null, who).catch(() => {});
-    if (profile && remembersLearner(ch)) void rememberSession(profile.id, profile.native_lang, "tutor", inlineName(ch), c.hist.map((m) => ({ from: m.from === "me" ? "me" : "other", text: m.text })))
+    if (profile && remembersLearner(ch)) void rememberSession(profile.id, profile.native_lang, "tutor", inlineName(ch), c.hist.map((m) => ({ from: m.from === "me" ? "me" : "other", text: m.text })), who)
       .then((n) => { if (n) toast(t("memory.saved", { count: n })); });
   };
   const end = () => (c.hist.some((m) => m.from === "me") || c.pxp ? finish() : quit());

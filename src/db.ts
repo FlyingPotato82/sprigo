@@ -19,6 +19,7 @@ import { evictIds, type Memory, type MemoryOps, type MemorySource } from "./memo
 import { grade, newCard, review, strengthOf, type Grade, type WordCard } from "./srs";
 import { USAGE_SQL, type AiFeature, type UsageRow } from "./usage";
 import { newTutorId, parseTutorPackage, type CustomTutor, type TutorPackage, type TutorProfile, type TutorSource } from "./tutors";
+import { addCharacterXp as addCharacterXpDb, listRelationships as listRelationshipsDb, relationshipFor as relationshipForDb, type AwardedXp, type CharacterRelationship } from "./relationshipStore";
 import { cleanEntry, cleanNote, isDayKey } from "./notes";
 export { NEW_STATS, type Stats };
 
@@ -511,6 +512,14 @@ export type { NewTurnScore, TurnScoreRow, TurnScoreSource } from "./turnScores";
 export const saveTurnScore = async (x: NewTurnScore) => saveTurnScoreDb(await db(), x);
 export const listTurnScores = async (profileId: number, enrollmentId: number, limit = 20) => listTurnScoresDb(await db(), profileId, enrollmentId, limit);
 export const listTalkScores = async (talkId: string) => listTalkScoresDb(await db(), talkId);
+
+// ---- Character relationships (#225, src/relationshipStore.ts; per profile, independent of enrollments.xp) ----
+
+/** The SQL and its Node test live in src/relationshipStore.ts; these bind the app's database. */
+export type { AwardedXp, CharacterRelationship } from "./relationshipStore";
+export const addCharacterXp = async (profileId: number, characterId: string, xp: number): Promise<AwardedXp | null> => addCharacterXpDb(await db(), profileId, characterId, xp);
+export const listRelationships = async (profileId: number): Promise<CharacterRelationship[]> => listRelationshipsDb(await db(), profileId);
+export const relationshipFor = async (profileId: number, characterId: string): Promise<CharacterRelationship | null> => relationshipForDb(await db(), profileId, characterId);
 
 // ---- PIN (DECISIONS E4: a privacy lock between people sharing a device, not real security) ----
 
