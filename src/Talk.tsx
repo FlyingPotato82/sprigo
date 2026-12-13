@@ -330,7 +330,7 @@ function Rounds({ stats }: { stats: RoundStat[] }) {
 export function Chat({ talk, ch }: { talk: Talk; ch: Character }) {
   const { who, topic, voice, rehearse, drill } = talk;
   const { t } = useTranslation();
-  const { course, enrollment, profile, s, setS, gainXp, toast, ai } = useApp();
+  const { course, enrollment, profile, s, setS, gainXp, toast, ai, reloadRelationships } = useApp();
   const name = rehearse ? rehearse.who : ch.name;
   const lang = course?.iso ?? "en";
   const [voicing, setVoicing] = useState<number | null>(null); // AI message being spoken (or its voice being made)
@@ -468,7 +468,12 @@ export function Chat({ talk, ch }: { talk: Talk; ch: Character }) {
   /** The character's own XP (#225): the session's XP once the talk finishes, never a drill (practice, not a relationship). */
   const awardCharacter = (xp: number) => {
     if (drill || !profile || !xp) return;
-    void db.addCharacterXp(profile.id, who, xp).catch(() => {}); // background: a lost award must not break the end screen
+    void db.addCharacterXp(profile.id, who, xp)
+      .then((rel) => {
+        if (rel?.leveledUp) toast(t("roleplay.levelUp", { name: ch.name, level: rel.level }));
+        return reloadRelationships(); // the card's ring and "New" mark read this
+      })
+      .catch(() => {}); // background: a lost award must not break the end screen
   };
   const remember = () => {
     // ponytail: only free-topic chats and rehearsals, never drills; in a scene the learner plays a role, so "I'm a doctor" is not about them.

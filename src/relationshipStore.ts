@@ -35,3 +35,11 @@ export async function addCharacterXp(d: SqlDb, profileId: number, characterId: s
   const level = levelOf(after.xp);
   return { xp: after.xp, level, leveledUp: level > levelOf(before?.xp ?? 0) };
 }
+
+/** Advances the seen cursor to at least `seen` (never backwards) after the learner has been shown that many moments. */
+export async function markMomentsSeen(d: SqlDb, profileId: number, characterId: string, seen: number) {
+  if (!Number.isFinite(seen) || seen <= 0) return;
+  await d.execute(
+    "UPDATE character_relationship SET seen = MAX(seen, $3), updated_at = CURRENT_TIMESTAMP WHERE profile_id = $1 AND character_id = $2",
+    [profileId, characterId, seen]);
+}

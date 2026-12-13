@@ -517,6 +517,12 @@
       }
     },
     "pickTopic": "Miről beszélgessen veled {{name}}?",
+    "levelRing": "{{name}}, {{level}}. szint",
+    "levelRingProgress": "{{xp}}/{{need}} XP a következő szintig",
+    "levelUp": "{{name}} elérte a {{level}}. szintet!",
+    "storyTitle": "A történeted {{name}} karakterrel",
+    "storyEmpty": "Még nincs semmi. Beszélgess {{name}} karakterrel, hogy elkezdődjön a történeted.",
+    "storyNew": "Új",
     "ownTopic": "Vagy add meg a saját témádat",
     "ownTopicPlaceholder": "pl. egy születésnapi buli megszervezése",
     "start": "Kezdés",

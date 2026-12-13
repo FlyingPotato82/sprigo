@@ -28,10 +28,10 @@ Every PR: `pnpm test`, `pnpm build` (tsc), `pnpm test:e2e` when UI changes; loca
   built-ins and local tutors.
 
 ## Steps
-- [ ] 1. Migration v15 + DB accessors + `src/relationship.ts` (XP/level/unlock math) — `feat/rel-core`
-- [ ] 2. Award character XP at finish in `Talk.tsx` and `TutorCall.tsx`; tag memory by character — `feat/rel-award`
-- [ ] 3. Story moments data (`characters.ts` + `tutorPackage` schema) and persona-prompt feed — `feat/rel-story`
-- [ ] 4. UI: level ring, unlock toast, "your story with X" list — `feat/rel-ui` (Closes #225)
+- [x] 1. Migration v15 + DB accessors + `src/relationship.ts` (XP/level/unlock math) — `feat/rel-core`
+- [x] 2. Award character XP at finish in `Talk.tsx` and `TutorCall.tsx`; tag memory by character — `feat/rel-award`
+- [x] 3. Story moments data (`characters.ts` + `tutorPackage` schema) and persona-prompt feed — `feat/rel-story`
+- [x] 4. UI: level ring, unlock toast, "your story with X" list — `feat/rel-ui` (Closes #225)
 
 ## 1. Core: migration, accessors, relationship math — `feat/rel-core`
 `src/migrations.ts` (append after v14, `:176-196`)

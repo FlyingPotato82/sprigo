@@ -26,6 +26,7 @@ import { isTutorId, toCharacter, type CustomTutor } from "../tutors";
 import { rehearseId, type Formality } from "../rehearsal";
 import { currentUnit } from "../tutor";
 import { DRILL_MINUTES, FOUR_THREE_TWO_MINUTES, type Drill, drillId, goalToName, ladderDrill, nextPlanningSec, planningHistory, structureDrill } from "../drills";
+import { levelOf, nextMoment, unlockedMoments, xpForLevel } from "../relationship";
 import { Face } from "../face/Face";
 import { MemoryCard } from "./Memory";
 import { CoachCard } from "./Coach";
@@ -750,9 +751,60 @@ function DrillsSheet() {
   );
 }
 
+/** #225: XP progress within the character's current level, as a ring on the card; hidden until the first finished talk. */
+function LevelRing({ rel, color, name }: { rel?: db.CharacterRelationship; color: string; name: string }) {
+  const { t } = useTranslation();
+  if (!rel || rel.xp <= 0) return null;
+  const level = levelOf(rel.xp), floor = xpForLevel(level), span = xpForLevel(level + 1) - floor;
+  const into = Math.min(span, Math.max(0, rel.xp - floor));
+  const pct = span > 0 ? into / span : 1;
+  const C = 2 * Math.PI * 15.5;
+  return (
+    <svg className="rp-ring" viewBox="0 0 40 40" role="progressbar"
+      aria-label={t("roleplay.levelRing", { name, level })}
+      aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct * 100)}
+      aria-valuetext={t("roleplay.levelRingProgress", { xp: into, need: span })}>
+      <circle className="rp-ring-track" cx="20" cy="20" r="15.5" />
+      <circle className="rp-ring-fill" cx="20" cy="20" r="15.5" stroke={color}
+        strokeDasharray={`${Math.max(0.001, pct) * C} ${C}`} transform="rotate(-90 20 20)" />
+      <text className="rp-ring-num" x="20" y="24" textAnchor="middle">{level}</text>
+    </svg>
+  );
+}
+
+/** #225: the moments a character has unlocked. Opening it marks them seen, so the card's "New" goes away. */
+function StoryList({ id, ch }: { id: CharacterId; ch: Character }) {
+  const { t } = useTranslation();
+  const { profile, relationships, reloadRelationships, closeSheet } = useApp();
+  const rel = relationships[id];
+  const moments = unlockedMoments(levelOf(rel?.xp ?? 0), ch.story);
+  // Frozen for this open: marking them seen below must not wipe the "New" marks the learner is reading.
+  const [seen] = useState(() => Math.min(rel?.seen ?? 0, moments.length));
+  useEffect(() => {
+    if (!profile || seen >= moments.length) return;
+    void db.markMomentsSeen(profile.id, id, moments.length).then(reloadRelationships)
+      .catch((e) => log.error("relationship", "could not mark the moments seen", e));
+  }, [profile?.id, id, moments.length]);
+  return (
+    <div className="od-stack" style={{ "--od-gap": "var(--s-4)" } as React.CSSProperties}>
+      <h3 style={{ textAlign: "center" }}>{t("roleplay.storyTitle", { name: ch.name })}</h3>
+      {moments.length
+        ? <ol className="story-list">
+            {moments.map((m, i) => (
+              <li key={m.level} className="story-moment">
+                <span>{m.text}</span>{i >= seen && <span className="rp-story-new">{t("roleplay.storyNew")}</span>}
+              </li>
+            ))}
+          </ol>
+        : <p className="muted">{t("roleplay.storyEmpty", { name: ch.name })}</p>}
+      <button className="btn btn-ghost btn-block" onClick={closeSheet}>{t("sheet.close")}</button>
+    </div>
+  );
+}
+
 export function Roleplay() {
   const { t } = useTranslation();
-  const { toast, openSheet, tutors } = useApp();
+  const { toast, openSheet, tutors, relationships } = useApp();
   const speakBlock = useSpeakBlock();
   return (
     <>
@@ -764,16 +816,27 @@ export function Roleplay() {
         <span className="btn btn-blue pe-none">{t("roleplay.start")}</span>
       </button>
       <div className="rp-grid">
-        {castOf(tutors).map(({ id, ch, tutor }) => (
-          <div className="card rp-card" key={id}>
-            <div className="rp-face"><Face spec={ch.face} color={ch.color} label={ch.name} scene={id} image={ch.avatar} sceneImage={ch.scene} /></div>
-            <span className="od-field"><b>{ch.name}</b><span className="muted">{tutor ? ch.topics[0]?.goal : t(`roleplay.roles.${id}`)}</span></span>
-            <span className="rp-actions">
-              <button className="btn btn-ghost" onClick={() => openSheet(<TopicSheet who={id} voice={false} />)}>{t("roleplay.chat")}</button>
-              <button className="btn btn-blue" onClick={() => speakBlock ? toast(t(speakBlock)) : openSheet(<TopicSheet who={id} voice />)}><Icon name="video" /> {t("roleplay.call")}</button>
-            </span>
-          </div>
-        ))}
+        {castOf(tutors).map(({ id, ch, tutor }) => {
+          const rel = relationships[id];
+          const fresh = rel && nextMoment(levelOf(rel.xp), rel.seen, ch.story);
+          return (
+            <div className="card rp-card" key={id}>
+              <div className="rp-face">
+                <Face spec={ch.face} color={ch.color} label={ch.name} scene={id} image={ch.avatar} sceneImage={ch.scene} />
+                <LevelRing rel={rel} color={ch.color} name={ch.name} />
+              </div>
+              <span className="od-field"><b>{ch.name}</b><span className="muted">{tutor ? ch.topics[0]?.goal : t(`roleplay.roles.${id}`)}</span></span>
+              <span className="rp-actions">
+                <button className="btn btn-ghost" onClick={() => openSheet(<TopicSheet who={id} voice={false} />)}>{t("roleplay.chat")}</button>
+                <button className="btn btn-blue" onClick={() => speakBlock ? toast(t(speakBlock)) : openSheet(<TopicSheet who={id} voice />)}><Icon name="video" /> {t("roleplay.call")}</button>
+                <button className="btn btn-ghost rp-story" onClick={() => openSheet(<StoryList id={id} ch={ch} />)}>
+                  <Icon name="story" /> {t("roleplay.storyTitle", { name: ch.name })}
+                  {fresh && <span className="rp-story-new">{t("roleplay.storyNew")}</span>}
+                </button>
+              </span>
+            </div>
+          );
+        })}
         {/* Add / manage tutors lives at the end of the cast, opening the same sheet the old "Manage" card did. */}
         <button className="card rp-card rp-add" onClick={() => openSheet(<TutorsSheet />)}>
           <span className="rp-face rp-add-face"><Icon name="user" /><b>+</b></span>

@@ -47,7 +47,7 @@ type Call = {
 
 export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
   const { t } = useTranslation();
-  const { course, enrollment, profile, done, s, setS, gainXp, toast, ai } = useApp();
+  const { course, enrollment, profile, done, s, setS, gainXp, toast, ai, reloadRelationships } = useApp();
   const lang = course?.iso ?? "en";
   const levelDef = course && enrollment ? course.levels[enrollment.level] : undefined;
   const unit = levelDef ? currentUnit(levelDef, done) : undefined;
@@ -390,7 +390,12 @@ export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
     const clean = Math.max(0, mine - c.fixes.length);
     const xp = (mine * 5 + clean * 5 + c.pxp + (Date.now() - started.current >= BONUS_MS ? 20 : 0)) * xpMult(s);
     if (xp) { setS((s) => recordSession(s, { xp, gems: 0, kind: "practice" }, today())); gainXp(xp); }
-    if (profile && xp) void db.addCharacterXp(profile.id, who, xp).catch(() => {}); // #225: background, never delays the end screen
+    if (profile && xp) void db.addCharacterXp(profile.id, who, xp)
+      .then((rel) => {
+        if (rel?.leveledUp) toast(t("roleplay.levelUp", { name: ch.name, level: rel.level }));
+        return reloadRelationships(); // the card's ring and "New" mark read this
+      })
+      .catch(() => {}); // #225: background, never delays the end screen
     sfx("done");
     setResult({ xp, gems: 0, fixes: [...c.fixes] });
     if (profile && c.speech.length) void db.saveSpeechSession(profile.id, enrollment?.id ?? null, summarize(c.speech, c.silences), { ...FREE_CONTEXT, mode: "tutor", topicFamiliarity: "prepared" }, null, who).catch(() => {});

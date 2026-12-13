@@ -5,7 +5,7 @@ import initSqlJs from "sql.js";
 import { runMigrations } from "./migrate.ts";
 import { MIGRATIONS } from "./migrations.ts";
 import { wrapSqlJs } from "./sqljs.ts";
-import { addCharacterXp, listRelationships, relationshipFor } from "./relationshipStore.ts";
+import { addCharacterXp, listRelationships, markMomentsSeen, relationshipFor } from "./relationshipStore.ts";
 import { xpForLevel } from "./relationship.ts";
 
 const SQL = await initSqlJs();
@@ -55,4 +55,17 @@ test("relationships are per profile and per character", async () => {
   assert.equal((await relationshipFor(db, 2, "mia"))?.xp, 70);
   assert.equal(await relationshipFor(db, 1, "nora"), null);
   assert.deepEqual((await listRelationships(db, 3)).length, 0);
+});
+
+test("the seen cursor moves forward only", async () => {
+  const db = await seeded();
+  await addCharacterXp(db, 1, "mia", 60);
+  await markMomentsSeen(db, 1, "mia", 2);
+  assert.equal((await relationshipFor(db, 1, "mia"))?.seen, 2);
+  await markMomentsSeen(db, 1, "mia", 1);
+  assert.equal((await relationshipFor(db, 1, "mia"))?.seen, 2, "never backwards");
+  await markMomentsSeen(db, 1, "mia", 0);
+  assert.equal((await relationshipFor(db, 1, "mia"))?.seen, 2);
+  await markMomentsSeen(db, 1, "nora", 3);
+  assert.equal(await relationshipFor(db, 1, "nora"), null, "no row, nothing to mark");
 });
