@@ -10,6 +10,7 @@ import { runMigrations, type SqlDb } from "./migrate";
 import { MIGRATIONS } from "./migrations";
 import { wrapSqlJs } from "./sqljs";
 import { dailyBackup, openTauriDb, snapshot } from "./datadir";
+import { startDevLogs } from "./devlog";
 import { deleteProfileSql } from "./profileDelete";
 import { listTalkScores as listTalkScoresDb, listTurnScores as listTurnScoresDb, saveTurnScore as saveTurnScoreDb, type NewTurnScore } from "./turnScores";
 import type { Baseline, Conditions, SessionRow, SpeechSummary } from "./speech";
@@ -83,6 +84,8 @@ function db() {
       await d.execute("INSERT INTO device_settings(key, value) VALUES ($1, $2) ON CONFLICT(key) DO UPDATE SET value = $2 WHERE device_settings.value IS NOT $2", ["ai", ai]);
     }
     if (isTauri) await dailyBackup(d).catch((e) => console.error("daily backup", e));
+    // Not awaited: the logger reads its setting through getSetting, which waits for this same open to finish.
+    if (isTauri) void startDevLogs().catch((e) => console.error("dev logs", e));
     if (isTauri) void serveCompanion(d).catch((e) => console.error("companion", e));
     return d;
   })());

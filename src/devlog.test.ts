@@ -1,0 +1,88 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { appLogName, devModeOn, LOG_LINE_MAX, log, logLine, redact, RETENTION_MS, sweepCutoff, talkLogName } from "./devlog.ts";
+
+test("file names use the local date and stay on one path segment", () => {
+  assert.equal(appLogName(new Date(2026, 11, 13, 8, 4)), "app/2026-12-13.jsonl");
+  assert.equal(talkLogName("3f2a9c1e-77bd-4a0e-9d3b-2f1c0a9e5d11", "tutor", new Date(2026, 11, 12, 9, 5)),
+    "talk/2026-12-12_0905_tutor_3f2a9c1e.jsonl");
+  // An id with separators cannot escape talk/: the Rust side would reject the name anyway.
+  assert.equal(talkLogName("../../etc/passwd", "chat", new Date(2026, 0, 2, 23, 59)), "talk/2026-01-02_2359_chat_etcpassw.jsonl");
+  assert.equal(talkLogName("", "rehearsal", new Date(2026, 0, 2, 0, 0)), "talk/2026-01-02_0000_rehearsal_talk.jsonl");
+});
+
+test("retention cuts off fourteen days before now", () => {
+  const now = Date.UTC(2026, 11, 13);
+  assert.equal(RETENTION_MS, 14 * 24 * 60 * 60 * 1000);
+  assert.equal(sweepCutoff(now), now - 14 * 24 * 60 * 60 * 1000);
+});
+
+test("redaction replaces secret fields at every depth and reads errors", () => {
+  const input = {
+    provider: "openai",
+    apiKey: "sk-live-1",
+    nested: { API_KEY: "sk-live-2", authorization: "Bearer x", list: [{ key: "k" }, { model: "gpt" }] },
+    error: new Error("boom"),
+    at: new Date(0),
+  };
+  const text = JSON.stringify(redact(input));
+  assert.equal(text.includes("sk-live"), false);
+  assert.equal(text.includes("Bearer x"), false);
+  assert.match(text, /"apiKey":"\[redacted\]"/);
+  assert.match(text, /"API_KEY":"\[redacted\]"/);
+  assert.match(text, /"authorization":"\[redacted\]"/);
+  assert.match(text, /"key":"\[redacted\]"/);
+  assert.match(text, /"model":"gpt"/);
+  assert.match(text, /"error":\{"name":"Error","message":"boom","stack":"[^"]+"/);
+  assert.match(text, /"at":"1970-01-01T00:00:00.000Z"/); // a Date keeps its JSON shape
+  assert.equal(input.apiKey, "sk-live-1"); // the value it was given is untouched
+});
+
+test("redaction marks a cycle instead of looping", () => {
+  const value: Record<string, unknown> = { key: "k" };
+  value.self = value;
+  assert.equal(JSON.stringify(redact(value)), '{"key":"[redacted]","self":"[circular]"}');
+});
+
+test("a value shared by two fields is written twice, not marked circular", () => {
+  const shared = { apiKey: "k", model: "m" };
+  assert.equal(JSON.stringify(redact({ a: shared, b: shared })),
+    '{"a":{"apiKey":"[redacted]","model":"m"},"b":{"apiKey":"[redacted]","model":"m"}}');
+});
+
+test("a line is plain JSON with the fields it was given", () => {
+  assert.equal(logLine({ t: "T", lvl: "warn", scope: "judge", msg: "no answer" }), '{"t":"T","lvl":"warn","scope":"judge","msg":"no answer"}');
+  assert.equal(logLine({ t: "T", ms: 12, seq: 3, type: "turn", data: { who: "learner" } }),
+    '{"t":"T","ms":12,"seq":3,"type":"turn","data":{"who":"learner"}}');
+});
+
+test("an oversized payload is dropped for its byte count and the header survives", () => {
+  const line = logLine({ t: "2026-12-13T10:00:00.000Z", lvl: "info", scope: "ai", msg: "prompt", data: { system: "x".repeat(LOG_LINE_MAX) } });
+  assert.ok(new TextEncoder().encode(line).length <= LOG_LINE_MAX, "line stayed under the cap");
+  assert.equal(line.includes("\n"), false);
+  const parsed = JSON.parse(line) as { t: string; lvl: string; scope: string; msg: string; data?: unknown; truncated: number };
+  assert.equal(parsed.scope, "ai");
+  assert.equal(parsed.msg, "prompt");
+  assert.equal(parsed.data, undefined);
+  assert.ok(parsed.truncated > LOG_LINE_MAX);
+});
+
+test("a line that cannot be serialized still comes back as JSON", () => {
+  const value: Record<string, unknown> = { t: "T" };
+  value.self = value;
+  assert.equal(logLine(value), '{"t":"T","unserializable":true}');
+});
+
+test("the app log always reaches the console, and stays off before developer mode is on", () => {
+  const seen: unknown[][] = [];
+  const saved = console.info;
+  console.info = (...args: unknown[]) => { seen.push(args); };
+  try {
+    log.info("ai", "hello", { n: 1 });
+    log.info("ai", "no data");
+  } finally {
+    console.info = saved;
+  }
+  assert.deepEqual(seen, [["[ai] hello", { n: 1 }], ["[ai] no data"]]);
+  assert.equal(devModeOn(), false);
+});
