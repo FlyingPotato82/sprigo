@@ -703,7 +703,7 @@
     "empty": "Burada henüz günlük yok. Geliştirici modu açıkken bir görüşme ya da sohbet buraya bir dosya yazar.",
     "emptyFile": "Bu dosyada olay yok.",
     "failed": "Bu işe yaramadı: {{error}}",
-    "openFolder": "Klasörü aç",
+    "openFolder": "Klasörde göster",
     "copy": "Dosyayı kopyala",
     "copied": "Panoya kopyalandı",
     "copyFailed": "Dosya kopyalanamadı",

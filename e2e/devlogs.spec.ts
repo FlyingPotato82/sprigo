@@ -22,6 +22,7 @@ async function onboard(page: Page) {
   await sheet.getByRole("radio", { name: /Ollama/ }).click();
   await expect(sheet.getByLabel(/Model/)).toHaveValue("mock:latest");
   await sheet.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(sheet.getByRole("radio", { name: /Ollama/ })).toHaveAttribute("aria-checked", "true");
   await sheet.getByRole("button", { name: "Cancel" }).click();
 }
 

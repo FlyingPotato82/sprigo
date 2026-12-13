@@ -69,7 +69,9 @@ export function DevLogsSheet() {
   const removeAll = async () => {
     setBusy(true);
     try {
-      await removeLogs((files ?? []).map((f) => f.name)); // every name the list knows, both folders
+      // A fresh read, not the list the sheet opened with: a call that wrote a file since then is deleted too.
+      const names = (await listLogs()).map((f) => f.name);
+      await removeLogs(names);
       setAsk(false);
       setOpened(null);
       await reload();
@@ -160,7 +162,7 @@ export function DevLogsSheet() {
               ))}
             </div>}
       <div className="od-stack sheet-actions" style={gap("var(--s-3)")}>
-        <button className="btn btn-ghost btn-block" disabled={busy || !shown.length} onClick={() => void reveal()}>{t("devLogs.openFolder")}</button>
+        <button className="btn btn-ghost btn-block" disabled={busy || !files?.length} onClick={() => void reveal()}>{t("devLogs.openFolder")}</button>
         <button className="btn btn-ghost btn-block" onClick={closeSheet}>{t("sheet.close")}</button>
       </div>
     </div>
