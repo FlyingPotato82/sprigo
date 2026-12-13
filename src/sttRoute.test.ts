@@ -5,8 +5,8 @@ import { companionTranscribeUrl, transcribeRoute } from "./sttRoute.ts";
 test("the phone always transcribes on the desktop, whichever provider is selected", () => {
   assert.equal(transcribeRoute("deepgram", "phone"), "desktop");
   assert.equal(transcribeRoute("whisper", "phone"), "desktop");
-  // A custom endpoint (#220) is forwarded to the desktop too. Until #220 reaches the desktop, /transcribe answers
-  // 501 Unsupported provider; it is never silently transcribed as whisper.
+  // A custom endpoint (#220) is forwarded to the desktop too, which reads its own stt.custom setting and keychain
+  // key (src-tauri/src/companion.rs): the phone still never sees a key.
   assert.equal(transcribeRoute("custom", "phone"), "desktop");
 });
 

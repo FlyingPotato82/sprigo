@@ -206,6 +206,20 @@ fn sql(app: &tauri::AppHandle, req: &mut Request) -> Res {
     }
 }
 
+/// The desktop's own `device_settings` value for `key`. The database has one writer — the webview — so ask it over the
+/// same `companion-sql` event `/sql` answers from; the value never travels back to the phone.
+fn setting(app: &tauri::AppHandle, key: &str) -> Result<Option<String>, String> {
+    let id = NEXT.fetch_add(1, Ordering::Relaxed);
+    let (tx, rx) = mpsc::channel();
+    PENDING.lock().map_err(|e| e.to_string())?.insert(id, tx);
+    let sql = "SELECT value FROM device_settings WHERE key = $1";
+    let sent = app.emit_to("main", "companion-sql", serde_json::json!({ "id": id, "kind": "select", "sql": sql, "args": [key] }));
+    let got = sent.map_err(|e| e.to_string()).and_then(|_| rx.recv_timeout(SQL_TIMEOUT).map_err(|_| "The desktop app did not answer".to_string()));
+    PENDING.lock().map_err(|e| e.to_string())?.remove(&id);
+    let rows = got??; // the SQL round trip, then the query itself
+    Ok(rows.as_array().and_then(|a| a.first()).and_then(|r| r["value"].as_str()).map(str::to_string))
+}
+
 /// Body: mono f32 little-endian PCM at 16 kHz; `?lang=` the course language, `?provider=` the recognizer the desktop
 /// is set to (src/stt.ts reads it from the shared database and names it here). A missing provider is whisper (older
 /// phones); an unknown one is an error, never a silent fallback.
@@ -224,6 +238,7 @@ fn transcribe(app: &tauri::AppHandle, req: &mut Request, url: &str) -> Res {
                 crate::whisper_text(&model, &samples, &lang).map_err(|e| (500, e))
             }
             Stt::Deepgram => deepgram_text(&samples, &lang),
+            Stt::Custom => custom_text(app, &samples, &lang),
         }
     };
     match run() {
@@ -244,18 +259,20 @@ fn query(url: &str, name: &str) -> Option<String> {
 enum Stt {
     Whisper,
     Deepgram,
+    Custom,
 }
 
 fn stt_provider(url: &str) -> Result<Stt, String> {
     match query(url, "provider").as_deref() {
         None | Some("whisper") => Ok(Stt::Whisper),
         Some("deepgram") => Ok(Stt::Deepgram),
+        Some("custom") => Ok(Stt::Custom),
         Some(p) => Err(format!("Unsupported provider: {p}")),
     }
 }
 
 const DEEPGRAM_URL: &str = "https://api.deepgram.com/v1/listen";
-static DEEPGRAM_CLIENT: LazyLock<reqwest::blocking::Client> =
+static CLOUD_CLIENT: LazyLock<reqwest::blocking::Client> =
     LazyLock::new(|| reqwest::blocking::Client::builder().timeout(Duration::from_secs(30)).build().unwrap_or_default());
 
 /// Deepgram nova-3 transcript of mono f32 at 16 kHz. The key is read here, in the desktop keychain: the phone never
@@ -267,7 +284,7 @@ fn deepgram_text(samples: &[f32], lang: &str) -> Result<String, (u16, String)> {
         Err(e) => return Err((500, e)),
     };
     let url = format!("{DEEPGRAM_URL}?model=nova-3&smart_format=true&language={}", language(lang));
-    let res = DEEPGRAM_CLIENT.post(url).header("Authorization", format!("Token {key}")).header("Content-Type", "audio/wav")
+    let res = CLOUD_CLIENT.post(url).header("Authorization", format!("Token {key}")).header("Content-Type", "audio/wav")
         .body(wav16(samples)).send().map_err(|e| (if e.is_timeout() { 504 } else { 502 }, e.to_string()))?;
     let status = res.status();
     let reply = res.text().map_err(|e| (502, e.to_string()))?;
@@ -282,6 +299,95 @@ fn deepgram_transcript(reply: &str) -> String {
     serde_json::from_str::<serde_json::Value>(reply).ok()
         .and_then(|v| v["results"]["channels"][0]["alternatives"][0]["transcript"].as_str().map(str::to_string))
         .unwrap_or_default()
+}
+
+const CUSTOM_URL_PATH: &str = "/v1/audio/transcriptions";
+const CUSTOM_BOUNDARY: &str = "----sprigo-stt"; // the boundary src/sttCloud.ts uses, so the body is byte-identical
+
+/// Settings > AI and voice saves an OpenAI-compatible endpoint as JSON under `stt.custom` (src/sttCloud.ts).
+#[derive(PartialEq, Debug)]
+struct CustomStt {
+    base_url: String,
+    model: String,
+}
+
+impl Default for CustomStt {
+    fn default() -> Self {
+        Self { base_url: String::new(), model: "whisper-1".into() }
+    }
+}
+
+/// `stt.custom` → the endpoint, with the browser's defaults for a missing or corrupt setting (`{...CUSTOM_STT, ...}`).
+fn custom_config(setting: Option<&str>) -> CustomStt {
+    let default = CustomStt::default();
+    let Ok(j) = serde_json::from_str::<serde_json::Value>(setting.unwrap_or("{}")) else {
+        return default;
+    };
+    let text = |k: &str, d: String| j[k].as_str().map(str::to_string).unwrap_or(d);
+    CustomStt { base_url: text("baseURL", default.base_url), model: text("model", default.model) }
+}
+
+/// `base[/v1]` → the endpoint, like `transcribeUrl`: a pasted `/v1` is kept once, a missing scheme becomes https, and
+/// nothing saved stays empty.
+fn custom_url(base: &str) -> String {
+    let base = base.trim().trim_end_matches('/');
+    let base = base.strip_suffix("/v1").unwrap_or(base);
+    if base.is_empty() {
+        return String::new();
+    }
+    let scheme = base.split_once("://").is_some_and(|(s, _)| {
+        let mut cs = s.chars();
+        cs.next().is_some_and(|c| c.is_ascii_alphabetic()) && cs.all(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '.' | '-'))
+    });
+    format!("{}{CUSTOM_URL_PATH}", if scheme { base.to_string() } else { format!("https://{base}") })
+}
+
+/// The multipart body `POST /v1/audio/transcriptions` expects: model, language, a JSON reply and the WAV
+/// (`transcribeMultipart` in src/sttCloud.ts, field for field).
+fn custom_multipart(wav: &[u8], model: &str, lang: &str, boundary: &str) -> (Vec<u8>, String) {
+    let field = |name: &str, value: &str| format!("--{boundary}\r\nContent-Disposition: form-data; name=\"{name}\"\r\n\r\n{value}\r\n");
+    let mut body = Vec::with_capacity(wav.len() + 320);
+    body.extend_from_slice(field("model", model.trim()).as_bytes());
+    body.extend_from_slice(field("language", &lang.chars().take(2).collect::<String>().to_lowercase()).as_bytes());
+    body.extend_from_slice(field("response_format", "json").as_bytes());
+    body.extend_from_slice(format!("--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"speech.wav\"\r\nContent-Type: audio/wav\r\n\r\n").as_bytes());
+    body.extend_from_slice(wav);
+    body.extend_from_slice(format!("\r\n--{boundary}--\r\n").as_bytes());
+    (body, format!("multipart/form-data; boundary={boundary}"))
+}
+
+/// The transcript out of the usual `{"text": "…"}` reply; empty when the server answered something else.
+fn custom_text_from_reply(reply: &str) -> String {
+    serde_json::from_str::<serde_json::Value>(reply).ok()
+        .and_then(|v| v["text"].as_str().map(str::to_string))
+        .unwrap_or_default()
+}
+
+/// OpenAI-compatible transcript of mono f32 at 16 kHz. The address and the key stay on this computer: the phone only
+/// names the recognizer (src/stt.ts), never where it points or what it expects.
+fn custom_text(app: &tauri::AppHandle, samples: &[f32], lang: &str) -> Result<String, (u16, String)> {
+    let cfg = custom_config(setting(app, "stt.custom").map_err(|e| (500, e))?.as_deref());
+    let url = custom_url(&cfg.base_url);
+    if url.is_empty() || cfg.model.trim().is_empty() {
+        return Err((400, "No custom speech endpoint on this computer".into()));
+    }
+    // A local server usually needs no key, so a missing one is not an error: no header, just like src/stt.ts.
+    let key = match crate::secret_get("stt-key.custom".into()) {
+        Ok(k) => k.filter(|k| !k.is_empty()),
+        Err(e) => return Err((500, e)),
+    };
+    let (body, ctype) = custom_multipart(&wav16(samples), &cfg.model, lang, CUSTOM_BOUNDARY);
+    let mut req = CLOUD_CLIENT.post(url).header("Content-Type", ctype).body(body);
+    if let Some(k) = key {
+        req = req.header("Authorization", format!("Bearer {k}"));
+    }
+    let res = req.send().map_err(|e| (if e.is_timeout() { 504 } else { 502 }, e.to_string()))?;
+    let status = res.status();
+    let reply = res.text().map_err(|e| (502, e.to_string()))?;
+    if !status.is_success() {
+        return Err((502, format!("{} {}", status.as_u16(), reply.chars().take(200).collect::<String>())));
+    }
+    Ok(custom_text_from_reply(&reply))
 }
 
 /// Deepgram takes a two-letter language (`en`, `tr`); anything else falls back to English.
@@ -379,7 +485,7 @@ mod tests {
         assert_eq!(stt_provider("/transcribe?lang=en"), Ok(Stt::Whisper));
         assert_eq!(stt_provider("/transcribe?provider=whisper"), Ok(Stt::Whisper));
         assert_eq!(stt_provider("/transcribe?provider=deepgram&lang=en"), Ok(Stt::Deepgram));
-        assert_eq!(stt_provider("/transcribe?provider=custom"), Err("Unsupported provider: custom".to_string()));
+        assert_eq!(stt_provider("/transcribe?provider=custom"), Ok(Stt::Custom));
         assert_eq!(stt_provider("/transcribe?provider="), Err("Unsupported provider: ".to_string()));
         assert_eq!(stt_provider("/transcribe?provider"), Err("Unsupported provider: ".to_string()));
     }
@@ -425,5 +531,48 @@ mod tests {
         assert_eq!(deepgram_transcript(reply), "hello there");
         assert_eq!(deepgram_transcript("{}"), "");
         assert_eq!(deepgram_transcript("not json"), "");
+    }
+
+    #[test]
+    fn custom_endpoint_url_matches_the_browser() {
+        assert_eq!(custom_url("https://api.openai.com/v1"), "https://api.openai.com/v1/audio/transcriptions");
+        assert_eq!(custom_url("https://api.groq.com/openai"), "https://api.groq.com/openai/v1/audio/transcriptions");
+        assert_eq!(custom_url(" http://localhost:8000/ "), "http://localhost:8000/v1/audio/transcriptions");
+        assert_eq!(custom_url("api.example.com/v1/"), "https://api.example.com/v1/audio/transcriptions");
+        assert_eq!(custom_url("   "), "");
+    }
+
+    #[test]
+    fn custom_settings_fall_back_like_the_browser() {
+        assert_eq!(custom_config(None), CustomStt::default());
+        assert_eq!(custom_config(Some("not json")), CustomStt::default());
+        assert_eq!(custom_config(Some("{}")), CustomStt::default());
+        let saved = custom_config(Some(r#"{"baseURL":"https://api.openai.com/v1","model":"gpt-4o-transcribe"}"#));
+        assert_eq!(saved, CustomStt { base_url: "https://api.openai.com/v1".into(), model: "gpt-4o-transcribe".into() });
+        assert_eq!(custom_config(Some(r#"{"baseURL":3}"#)).base_url, ""); // not a string: the default
+    }
+
+    #[test]
+    fn custom_multipart_matches_the_browser_body() {
+        let wav = [0x52u8, 0x49, 0x46, 0x46, 0, 1, 2, 3];
+        let (body, ctype) = custom_multipart(&wav, " whisper-1 ", "fr-FR", "X");
+        assert_eq!(ctype, "multipart/form-data; boundary=X");
+        let head = concat!(
+            "--X\r\nContent-Disposition: form-data; name=\"model\"\r\n\r\nwhisper-1\r\n",
+            "--X\r\nContent-Disposition: form-data; name=\"language\"\r\n\r\nfr\r\n",
+            "--X\r\nContent-Disposition: form-data; name=\"response_format\"\r\n\r\njson\r\n",
+            "--X\r\nContent-Disposition: form-data; name=\"file\"; filename=\"speech.wav\"\r\nContent-Type: audio/wav\r\n\r\n",
+        );
+        assert_eq!(&body[..head.len()], head.as_bytes());
+        assert_eq!(&body[head.len()..head.len() + wav.len()], &wav);
+        assert_eq!(&body[head.len() + wav.len()..], b"\r\n--X--\r\n");
+    }
+
+    #[test]
+    fn custom_reply_yields_the_text() {
+        assert_eq!(custom_text_from_reply(r#"{"text":"bonjour"}"#), "bonjour");
+        assert_eq!(custom_text_from_reply("{}"), "");
+        assert_eq!(custom_text_from_reply("not json"), "");
+        assert_eq!(custom_text_from_reply(r#"{"text":3}"#), "");
     }
 }

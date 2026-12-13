@@ -14,13 +14,13 @@ The desktop app is the server; the phone's browser is the screen, microphone and
 Phone browser ──HTTPS──▶ tailscale serve ──▶ 127.0.0.1:1430 (Sprigo desktop)
                                              ├─ GET  /*          bundled UI
                                              ├─ POST /sql        execute / select, through the webview
-                                             ├─ POST /transcribe whisper or Deepgram (f32 samples)
+                                             ├─ POST /transcribe whisper, Deepgram or your own endpoint (f32 samples)
                                              └─ /ollama/*        → the configured Ollama address
 ```
 
 - **HTTPS and access: Tailscale.** A phone microphone needs a secure context, so plain HTTP on the LAN does not work. `tailscale serve` provides a valid certificate and limits access to the learner's own tailnet. The server binds to `127.0.0.1` only. No QR pairing, tokens, rate limits, device list or self-signed certificates.
 - **Rust:** [`src-tauri/src/companion.rs`](../src-tauri/src/companion.rs), a small HTTP server. Turned on in Settings, off by default.
-- **Cloud speech stays on the desktop.** With Deepgram selected, `/transcribe` reads `stt-key.deepgram` from the desktop keychain and calls Deepgram there; no key is sent to or stored on the phone. Missing provider is whisper (older phones), unknown providers get 501.
+- **Cloud speech stays on the desktop.** With Deepgram or a custom OpenAI-compatible endpoint selected, `/transcribe` reads the key (`stt-key.deepgram`, `stt-key.custom`) and the endpoint's saved address and model from the desktop, and calls it there; no key is sent to or stored on the phone. Missing provider is whisper (older phones), unknown providers get 501.
 - **UI:** `isCompanion` next to `isTauri`. Three things change: [`db.ts`](../src/db.ts) uses a remote `SqlDb` adapter, [`stt.ts`](../src/stt.ts) sends `transcribeSamples` to `/transcribe`, and [`ai.ts`](../src/ai.ts) points the Ollama `baseURL` at `location.origin + "/ollama"`. Desktop-only screens (updates, data folder, autostart, notifications) are hidden.
 - **One device at a time:** while the phone is connected, the desktop shows "Continuing on your phone"; "Continue here" reloads the data. No merging or conflict resolution.
 
