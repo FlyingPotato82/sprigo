@@ -7,6 +7,7 @@ import { backupNow, isTauri } from "../db";
 import { closeTauriDb, dataLocation, dbFile, lockHolder, restart, type Location } from "../datadir";
 import { today } from "../progress";
 import { HelpButton } from "../Help";
+import { log } from "../devlog";
 
 const gap = (g: string) => ({ "--od-gap": g }) as React.CSSProperties;
 const dialog = () => import("@tauri-apps/plugin-dialog");
@@ -76,7 +77,7 @@ function DataSheet({ loc }: { loc: Location }) {
   const importDb = async (file: string) => {
     await closeTauriDb();
     try { await invoke("install_db", { src: file, dir: loc.dataDir }); }
-    catch (e) { console.error("import", e); } // the pool is closed either way, a restart reopens whatever is in place
+    catch (e) { log.error("import", "failed to install the database", e); } // the pool is closed either way, a restart reopens whatever is in place
     await restart();
   };
   const reveal = async () => (await import("@tauri-apps/plugin-opener")).revealItemInDir(dbFile(loc.dataDir));

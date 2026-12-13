@@ -11,6 +11,7 @@ import { isTauri, isCompanion, addAiUsage, getSetting, setSetting } from "./db";
 import { extractJson } from "./json";
 import { retry, withBackup } from "./retry";
 import type { AiFeature } from "./usage";
+import { log } from "./devlog";
 
 export type ProviderId = "ollama" | "lmstudio" | "openai" | "anthropic" | "gemini" | "openrouter";
 export const PROVIDERS: Record<ProviderId, { label: string; baseURL: string; needsKey: boolean }> = {
@@ -159,7 +160,7 @@ export { extractJson };
 /** Records one call for Settings (#48). Callers don't await it: storage (a network hop on the phone) must not slow or break the AI call. */
 async function recordUsage(cfg: AiConfig, feature: AiFeature, usage?: { inputTokens?: number | null; outputTokens?: number | null }) {
   try { await addAiUsage(cfg.provider, cfg.model, feature, usage?.inputTokens ?? 0, usage?.outputTokens ?? 0); }
-  catch (e) { console.warn("AI usage not recorded", e); }
+  catch (e) { log.warn("usage", "AI usage not recorded", e); }
 }
 
 /** Structured generation with the active provider. `loose` parses replies the strict `schema` rejected

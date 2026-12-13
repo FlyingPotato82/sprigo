@@ -5,6 +5,7 @@ import { Icon } from "../icons";
 import { useApp } from "../store";
 import { languages } from "../i18n";
 import * as db from "../db";
+import { log } from "../devlog";
 import type { Profile } from "../db";
 import { levelRange, type Course } from "../course";
 
@@ -137,7 +138,7 @@ function DeleteSheet({ p, onDeleted }: { p: Profile; onDeleted: () => void }) {
   const remove = async () => {
     setBusy(true);
     try { await db.deleteProfile(p.id); closeSheet(); onDeleted(); toast(t("profiles.deleted", { name: p.name })); }
-    catch (e) { console.error(e); toast(t("profiles.deleteFailed")); }
+    catch (e) { log.error("profiles", "delete failed", e); toast(t("profiles.deleteFailed")); }
     finally { setBusy(false); }
   };
   return <>

@@ -3,6 +3,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { SqlDb } from "./migrate";
 import { backupsToPrune, dailyName, lockVerdict, sqliteUrl, sqlString, type Lock } from "./datarules";
+import { log } from "./devlog";
 
 export type Location = { dataDir: string; defaultDir: string; device: string };
 
@@ -47,8 +48,8 @@ export async function openTauriDb(): Promise<SqlDb> {
 async function checkForeignKeys(d: SqlDb) {
   try {
     const [r] = await d.select<{ foreign_keys: number }>("PRAGMA foreign_keys");
-    if (r?.foreign_keys !== 1) console.warn("SQLite foreign keys are OFF on the desktop database", r);
-  } catch (e) { console.warn("Could not read PRAGMA foreign_keys", e); }
+    if (r?.foreign_keys !== 1) log.warn("db", "SQLite foreign keys are OFF on the desktop database", r);
+  } catch (e) { log.warn("db", "could not read PRAGMA foreign_keys", e); }
 }
 
 /** Consistent copy of the live database into `<dataDir>/backups/<name>` (VACUUM INTO works under WAL). Returns its path. */
@@ -78,7 +79,7 @@ export function startHeartbeat(onLost: (device: string) => void) {
     const { dataDir, device } = await dataLocation();
     const lock = await invoke<Lock | null>("lock_read", { dir: dataDir }).catch(() => null);
     if (lock && lock.device !== device) { clearInterval(beat); onLost(lock.device); return; }
-    invoke("lock_write", { dir: dataDir }).catch((e) => console.error("lock", e));
+    invoke("lock_write", { dir: dataDir }).catch((e) => log.error("lock", "failed", e));
   }, 60_000);
 }
 
@@ -96,7 +97,7 @@ export async function resetDataDir() {
 /** Before the database file is replaced: stops the heartbeat and closes the pool (checkpoints the WAL). Restart next. */
 export async function closeTauriDb() {
   clearInterval(beat);
-  await opened?.close().catch((e) => console.error("close", e));
+  await opened?.close().catch((e) => log.error("close", "failed", e));
 }
 
 /** Releases the lock and restarts the app (after the database file or folder changed). */

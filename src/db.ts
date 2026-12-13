@@ -10,7 +10,7 @@ import { runMigrations, type SqlDb } from "./migrate";
 import { MIGRATIONS } from "./migrations";
 import { wrapSqlJs } from "./sqljs";
 import { dailyBackup, openTauriDb, snapshot } from "./datadir";
-import { startDevLogs } from "./devlog";
+import { log, startDevLogs } from "./devlog";
 import { deleteProfileSql } from "./profileDelete";
 import { listTalkScores as listTalkScoresDb, listTurnScores as listTurnScoresDb, saveTurnScore as saveTurnScoreDb, type NewTurnScore } from "./turnScores";
 import type { Baseline, Conditions, SessionRow, SpeechSummary } from "./speech";
@@ -46,7 +46,7 @@ async function browserDb(): Promise<Db> {
       const bytes = db.export();
       const tx = store.transaction("state", "readwrite");
       tx.objectStore("state").put(bytes.buffer, "db");
-      tx.onerror = () => console.error("Sprigo database save failed", tx.error);
+      tx.onerror = () => log.error("db", "Sprigo database save failed", tx.error);
     });
   }
   const KEY = "sprigo.devdb";
@@ -78,15 +78,15 @@ function db() {
         if (typeof config.model !== "string" || !config.model.trim()) throw new Error("Missing model");
         model = config.model;
       } catch (error) {
-        console.warn("Could not load the web server configuration; using the default model", error);
+        log.warn("web server config", "could not load the configuration; using the default model", error);
       }
       const ai = JSON.stringify({ provider: "ollama", baseURL: `${location.origin}/ollama`, model });
       await d.execute("INSERT INTO device_settings(key, value) VALUES ($1, $2) ON CONFLICT(key) DO UPDATE SET value = $2 WHERE device_settings.value IS NOT $2", ["ai", ai]);
     }
-    if (isTauri) await dailyBackup(d).catch((e) => console.error("daily backup", e));
+    if (isTauri) await dailyBackup(d).catch((e) => log.error("daily backup", "failed", e));
     // Not awaited: the logger reads its setting through getSetting, which waits for this same open to finish.
-    if (isTauri) void startDevLogs().catch((e) => console.error("dev logs", e));
-    if (isTauri) void serveCompanion(d).catch((e) => console.error("companion", e));
+    if (isTauri) void startDevLogs().catch((e) => log.error("dev logs", "failed to start", e));
+    if (isTauri) void serveCompanion(d).catch((e) => log.error("companion", "failed to serve", e));
     return d;
   })());
 }
@@ -297,7 +297,7 @@ export async function cachedGuidebooks<T>(enrollmentId: number) {
     try {
       return [{ ...at, guide: JSON.parse(x.content) as T }];
     } catch (e) {
-      console.warn("guidebook parse", x.step_id, e); // one corrupt cache row must not hide the rest
+      log.warn("guidebook parse", `skipped a corrupt cached row (${x.step_id})`, e); // one corrupt cache row must not hide the rest
       return [];
     }
   });

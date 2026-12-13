@@ -10,7 +10,7 @@ import { PROVIDERS, RECOMMENDED_OLLAMA, detectLocal, getKey, listModels, pullOll
 import { cancelOpenRouter, signInOpenRouter } from "../oauth";
 import { createPkce } from "../pkce";
 import { aiUsage, aiUsageMonths, getSetting, isCompanion, isTauri, isWeb, setSetting } from "../db";
-import { DEV_MODE, devModeOn, setDevMode } from "../devlog";
+import { DEV_MODE, devModeOn, log, setDevMode } from "../devlog";
 import { DevLogsSheet } from "./DevLogs";
 import { monthOf, summarize, type UsageMonth, type UsageRow } from "../usage";
 import { setCompanion, tailscaleStatus, type TailscaleStatus } from "../companion";
@@ -224,7 +224,7 @@ function UsageSummary() {
       setRows(r);
       const now = monthOf();
       setMonths([now, ...ms.filter((m) => m !== now)]);
-    }).catch((e) => console.warn("usage", e)); // a missing reading must not break Settings
+    }).catch((e) => log.warn("usage", "failed", e)); // a missing reading must not break Settings
   }, []);
   const lang = i18n.resolvedLanguage ?? "en";
   const num = (v: number) => new Intl.NumberFormat(lang).format(v);

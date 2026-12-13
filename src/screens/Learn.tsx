@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Icon, type IconName } from "../icons";
 import { useApp } from "../store";
+import { log } from "../devlog";
 import { useStartLesson } from "../Lesson";
 import { LEGEND_PASS, LEGEND_PRICE, UNIT_TEST_PASS, loadGuide, unitGrammar, unitWords, type Guide } from "../lessons";
 import { prewarm } from "../tts";
@@ -301,7 +302,7 @@ function SearchBox({ levelName, subs, native }: { levelName: (l: Cefr) => string
   useEffect(() => {
     if (!enrollment || !active) return;
     // Loaded when the search starts, so a guidebook written since the screen opened is searched too.
-    db.cachedGuidebooks<Guide>(enrollment.id).then(setGuides).catch((e) => console.warn("guide search", e));
+    db.cachedGuidebooks<Guide>(enrollment.id).then(setGuides).catch((e) => log.warn("guide search", "failed", e));
   }, [enrollment?.id, active]);
   const hits = useMemo(() => course ? searchCourse(course, query, guides, subs) : [], [course, query, guides, subs]);
   if (!course || !enrollment) return null;

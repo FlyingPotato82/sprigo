@@ -13,6 +13,7 @@
 - **Gamification:** XP, coins, drops, daily quests, a shop, friends and a local league.
 - **Use it on your phone:** turn on **Settings → Use on your phone** and scan the code to open Sprigo in your phone's browser over [Tailscale](https://tailscale.com). Your data, speech recognition and Ollama stay on the computer. Details in [MOBILE.md](MOBILE.md).
 - **Private by default:** your progress stays in a local SQLite database with daily backups, and API keys are kept in the system keychain. You can move the data folder (for example to a synced folder), or export and import it. Several profiles can share one computer, optionally with a PIN. With a cloud AI provider, Settings shows the tokens used per month.
+- **Developer mode (desktop only):** tap the version in **Settings → Profile** seven times to reveal a hidden switch. Turned on, it writes local logs to `<dataDir>/logs`: one talk log per live lesson or chat (what was said, the prompt the model saw, where the time went) and a daily app log of warnings and errors, as JSONL you can read in the app, copy, or open in the data folder. No audio is ever written, API keys and token-shaped strings are redacted before a line is written, files are deleted after 14 days, and nothing leaves the computer. Turns taken through the phone companion are not logged.
 - Reminders, light and dark themes, and an interface in English, Turkish, German, French, Spanish, Hungarian or Russian.
 - Automatic in-app updates.
 

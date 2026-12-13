@@ -1,6 +1,7 @@
 // Phone companion (docs/MOBILE.md). Desktop: the server in src-tauri/src/companion.rs hands SQL to this webview,
 // which runs it on its own connection. Phone: the same SqlDb shape over HTTP.
 import type { SqlDb } from "./migrate";
+import { log } from "./devlog";
 
 // One device at a time (MOBILE.md, "tek cihaz kuralı"): opening the phone takes the data over, and the desktop
 // waits behind a screen until "Continue here" reloads it, which in turn turns the phone away. No merging.
@@ -26,7 +27,7 @@ export async function serveCompanion(d: SqlDb) {
     }
   });
   const [on] = await d.select<{ value: string }>("SELECT value FROM device_settings WHERE key = 'companion'");
-  if (on?.value === "on") await setCompanion(true).catch((e) => console.error("companion", e));
+  if (on?.value === "on") await setCompanion(true).catch((e) => log.error("companion", "failed to start", e));
 }
 
 export type TailscaleStatus = { installed: boolean; running: boolean; host: string | null };
@@ -43,7 +44,7 @@ export async function setCompanion(on: boolean) {
 
 /** Phone: registers public/sw.js, which shows an offline page when the desktop can't be reached. */
 export function registerOfflinePage() {
-  navigator.serviceWorker?.register("/sw.js").catch((e) => console.error("sw", e));
+  navigator.serviceWorker?.register("/sw.js").catch((e) => log.error("sw", "failed to register", e));
 }
 
 /** Phone: the desktop's database through /sql. Opening it takes the data over from the desktop. */

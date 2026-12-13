@@ -6,6 +6,7 @@ import { useApp } from "../store";
 import { useStartLesson } from "../Lesson";
 import { loadGuide, type Guide } from "../lessons";
 import { cachedGuides } from "../db";
+import { log } from "../devlog";
 import { CEFR } from "../course";
 import { SpeakButton } from "../SpeakButton";
 import { filterGrammar, grammarIndex, type GrammarEntry } from "../grammar";
@@ -66,7 +67,7 @@ function GrammarSheet({ entry }: { entry: GrammarEntry }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const pick = (guides: Guide[]) => guides.flatMap((x) => x.grammar).find((x) => x.pattern === entry.pattern && x.explanation) ?? null;
-  useEffect(() => { cachedGuides<Guide>(enrollment!.id, first.level).then((gs) => setG(pick(gs))).catch(console.warn); }, [entry.pattern, first.level, enrollment?.id]);
+  useEffect(() => { cachedGuides<Guide>(enrollment!.id, first.level).then((gs) => setG(pick(gs))).catch((e) => log.warn("grammar guide", "load failed", e)); }, [entry.pattern, first.level, enrollment?.id]);
   const generate = () => {
     const unit = course!.levels[first.level]!.units.find((u) => u.id === first.id)!;
     setBusy(true); setErr("");

@@ -7,6 +7,7 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Icon, type IconName } from "../icons";
 import { useApp } from "../store";
+import { log } from "../devlog";
 import { useStartLesson } from "../Lesson";
 import { CardsSheet } from "../Flashcards";
 import { WriteSheet } from "../Write";
@@ -299,10 +300,10 @@ function WordsFile({ enrollment, words, onImported }: { enrollment: db.Enrollmen
   return (
     <div className="words-toolbar">
       <span className="muted small od-fill">{t("practice.wordsHint")}</span>
-      <button className="link-btn small" disabled={!words.length} title={t("practice.wordsExport")} onClick={() => exportCsv().catch((e) => { console.error("export words", e); toast(t("practice.wordsFileFailed")); })}>{t("practice.wordsExportShort")}</button>
+      <button className="link-btn small" disabled={!words.length} title={t("practice.wordsExport")} onClick={() => exportCsv().catch((e) => { log.error("export words", "failed", e); toast(t("practice.wordsFileFailed")); })}>{t("practice.wordsExportShort")}</button>
       <button className="link-btn small" title={t("practice.wordsImport")} onClick={() => pick.current?.click()}>{t("practice.wordsImportShort")}</button>
       <input ref={pick} type="file" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain" hidden
-        onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) importFile(f).catch((err) => { console.error("import words", err); toast(t("practice.wordsFileFailed")); }); }} />
+        onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) importFile(f).catch((err) => { log.error("import words", "failed", err); toast(t("practice.wordsFileFailed")); }); }} />
     </div>
   );
 }

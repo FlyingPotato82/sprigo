@@ -9,6 +9,7 @@ import { STAGE_LESSONS, treeState, treeSvg } from "../tree";
 import { loadGardenNote } from "../lessons";
 import { moodOf, type NoteInfo } from "../gardenNote";
 import { today } from "../progress";
+import { log } from "../devlog";
 
 const STAGE_EN = ["seed", "sprout", "sapling", "young tree", "full-grown tree"];
 
@@ -20,7 +21,7 @@ function GardenNote({ info }: { info: NoteInfo }) {
   useEffect(() => {
     if (!ai || !enrollment || !profile) return setText(null);
     loadGardenNote(enrollment.id, profile.id, i18n.resolvedLanguage ?? "en", info, today())
-      .then(setText, (e) => { console.error("garden note", e); setText(null); });
+      .then(setText, (e) => { log.error("garden note", "failed", e); setText(null); });
   }, [ai, enrollment?.id]);
   if (text === null) return null;
   return (

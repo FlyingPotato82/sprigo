@@ -5,6 +5,7 @@ import type { Update } from "@tauri-apps/plugin-updater";
 import { getSetting, isTauri, listProfiles, setSetting } from "./db";
 import { useApp } from "./store";
 import { cleanNotes } from "./releaseNotes";
+import { log } from "./devlog";
 
 const REPO = "ozerozdas/sprigo";
 // The boot screen for data from a newer version can't read settings, so it checks the stable channel.
@@ -19,7 +20,7 @@ export async function findUpdate(): Promise<Update | null> {
     if (!(await betaOn())) return await u.check();
     const meta = await (await import("@tauri-apps/api/core")).invoke<ConstructorParameters<typeof u.Update>[0] | null>("check_beta");
     return meta && new u.Update(meta);
-  } catch (e) { console.warn("update check", e); return null; }
+  } catch (e) { log.warn("update check", "failed", e); return null; }
 }
 
 /** Release notes for this version, once: on the first launch after an update (#41). Not on a fresh install. */
@@ -35,7 +36,7 @@ export async function whatsNew(): Promise<{ version: string; notes: string } | n
     await setSetting("app.version", version); // offline: asked again next launch
     const notes = r.ok ? cleanNotes(((await r.json()) as { body?: string }).body ?? "") : "";
     return notes ? { version, notes } : null;
-  } catch (e) { console.warn("release notes", e); return null; }
+  } catch (e) { log.warn("release notes", "failed", e); return null; }
 }
 
 export function WhatsNewSheet({ version, notes }: { version: string; notes: string }) {
