@@ -15,6 +15,7 @@ import { buildPath, checkpointId, levelsOf, unitRef, type Cefr, type PathNode, t
 import { cachedTitleTranslations, missingTitles, translateTitles } from "../titleTranslations";
 import { searchCourse, type Guidebook, type SearchHit, type SearchKind } from "../search";
 import { WrappedCard } from "../WrappedCard";
+import { SurveyCard } from "../Feedback";
 import * as db from "../db";
 
 const CHEST_GEMS = 20;
@@ -399,6 +400,7 @@ export function Learn() {
     <>
       <LiveButton className="mobile-only" />
       {setup}{errors}
+      <SurveyCard />
       <WrappedCard className="no-rail-only" />
       <SearchBox levelName={levelName} subs={shown} native={native} />
       <button className="btn btn-ghost" style={{ marginTop: "var(--s-6)" }} onClick={() => openSheet(<LevelSheet />)} aria-haspopup="dialog">

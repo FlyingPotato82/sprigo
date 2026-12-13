@@ -696,7 +696,11 @@
         "garden": "Kertjegyzetek",
         "title": "Címek"
       }
-    }
+    },
+    "surveys": "Kérdőívek keresése",
+    "surveysDesc": "Amikor megnyitod a Tanulás képernyőt, a Sprigo legfeljebb egy rövid kérdést kér, és ott megjeleníti. Kapcsold ki, ha soha ne induljon ez a kérés.",
+    "sendFeedback": "Visszajelzés",
+    "sendFeedbackDesc": "Ötlet, hiba, valami hiányzó. Névtelen, és csak a Küldés gombra kattintva megy el."
   },
   "devLogs": {
     "title": "Logs",
@@ -1435,5 +1439,33 @@
         "desc": "Sosem fogy ki belőled a szó."
       }
     }
+  },
+  "feedback": {
+    "open": "Írás",
+    "title": "Visszajelzés küldése",
+    "kind": "Milyen fajta?",
+    "feature": "Ötlet",
+    "bug": "Hiba",
+    "other": "Egyéb",
+    "placeholder": "Mitől lenne jobb a Sprigo? Mi romlott el?",
+    "counter": "{{n}}/{{max}}",
+    "anonymous": "Névtelen. Csak ez a szöveg, az alkalmazás verziója, a platform és a nyelv megy el.",
+    "send": "Küldés",
+    "sending": "Küldés…",
+    "sent": "Köszönjük!",
+    "sentDesc": "A visszajelzésed úton van. Segít jobbá tenni a Sprigót.",
+    "close": "Bezárás",
+    "error": "Nem sikerült elküldeni. Ellenőrizd a kapcsolatot, és próbáld újra.",
+    "empty": "Előbb írj néhány szót.",
+    "tooLong": "Maradj {{max}} karakter alatt.",
+    "github": "Inkább GitHub? Nyiss egy hibajegyet",
+    "survey": {
+      "title": "Egy rövid kérdés",
+      "dismiss": "Most nem",
+      "send": "Válasz küldése",
+      "comment": "Van hozzáfűznivalód? (Nem kötelező)",
+      "rejected": "A szerver nem fogadta el ezt a választ. Próbáld később."
+    },
+    "rejected": "A szerver nem fogadta el ezt az üzenetet. Rövidítsd le, vagy nyiss hibajegyet a GitHubon."
   }
 }

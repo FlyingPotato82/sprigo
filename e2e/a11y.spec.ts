@@ -1,5 +1,5 @@
 // Accessibility (#34): axe on the main screens, and keyboard focus around sheets and lessons.
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures/test";
 import AxeBuilder from "@axe-core/playwright";
 import { mockOllama } from "./mockAi";
 

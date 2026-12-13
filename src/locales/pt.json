@@ -724,7 +724,11 @@
         "garden": "Notas do jardim",
         "title": "Títulos"
       }
-    }
+    },
+    "surveys": "Procurar inquéritos",
+    "surveysDesc": "Ao abrir o ecrã Aprender, o Sprigo pede no máximo uma pergunta curta e mostra-a aí. Desliga para nunca fazer esse pedido.",
+    "sendFeedback": "Comentários",
+    "sendFeedbackDesc": "Uma ideia, um erro, algo em falta. É anónimo e só é enviado quando carregas em Enviar."
   },
   "devLogs": {
     "title": "Logs",
@@ -1472,5 +1476,33 @@
         "desc": "Nunca ficas sem palavras."
       }
     }
+  },
+  "feedback": {
+    "open": "Escrever",
+    "title": "Enviar comentários",
+    "kind": "Que tipo?",
+    "feature": "Ideia",
+    "bug": "Erro",
+    "other": "Outro",
+    "placeholder": "O que tornaria o Sprigo melhor? O que correu mal?",
+    "counter": "{{n}}/{{max}}",
+    "anonymous": "Anónimo. Só este texto, a versão da app, a plataforma e o idioma são enviados.",
+    "send": "Enviar",
+    "sending": "A enviar…",
+    "sent": "Obrigado!",
+    "sentDesc": "Os teus comentários estão a caminho. Ajudam a melhorar o Sprigo.",
+    "close": "Fechar",
+    "error": "Não foi possível enviar. Verifica a ligação e tenta outra vez.",
+    "empty": "Escreve primeiro algumas palavras.",
+    "tooLong": "Fica abaixo de {{max}} caracteres.",
+    "github": "Preferes o GitHub? Abre um problema",
+    "survey": {
+      "title": "Uma pergunta rápida",
+      "dismiss": "Agora não",
+      "send": "Enviar resposta",
+      "comment": "Algo a acrescentar? (Opcional)",
+      "rejected": "O servidor não aceitou esta resposta. Tenta mais tarde."
+    },
+    "rejected": "O servidor não aceitou esta mensagem. Encurta-a ou abre um problema no GitHub."
   }
 }

@@ -1,5 +1,5 @@
 // Personal notes and journal (#46): a daily entry and a unit note are kept across a reload, and can be removed.
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures/test";
 import { mockOllama } from "./mockAi";
 
 test.beforeEach(async ({ page }) => {

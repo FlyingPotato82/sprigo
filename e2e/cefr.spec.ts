@@ -1,7 +1,7 @@
 // Speaking level (#224): scored turns become an estimated CEFR band on the progress screen, and a profile without
 // enough turns is asked to talk a little more. Turns are seeded through the app's own db module, as mic.spec.ts
 // imports src/stt.ts, so the test exercises the real query rather than a fixture.
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures/test";
 import { mockOllama } from "./mockAi";
 
 test.beforeEach(async ({ page }) => {

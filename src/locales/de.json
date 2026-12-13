@@ -696,7 +696,11 @@
         "garden": "Garten-Notizen",
         "title": "Titel"
       }
-    }
+    },
+    "surveys": "Nach Umfragen sehen",
+    "surveysDesc": "Wenn du den Lernbildschirm öffnest, fragt Sprigo nach höchstens einer kurzen Frage und zeigt sie dort. Ausschalten, damit diese Anfrage nie rausgeht.",
+    "sendFeedback": "Feedback",
+    "sendFeedbackDesc": "Eine Idee, ein Fehler, etwas Fehlendes. Anonym, und nur gesendet, wenn du auf Senden drückst."
   },
   "devLogs": {
     "title": "Logs",
@@ -1435,5 +1439,33 @@
         "desc": "Dir gehen nie die Worte aus."
       }
     }
+  },
+  "feedback": {
+    "open": "Schreiben",
+    "title": "Feedback senden",
+    "kind": "Was für eine Art?",
+    "feature": "Idee",
+    "bug": "Fehler",
+    "other": "Anderes",
+    "placeholder": "Was würde Sprigo besser machen? Was ist schiefgelaufen?",
+    "counter": "{{n}}/{{max}}",
+    "anonymous": "Anonym. Gesendet werden nur dieser Text, App-Version, Plattform und Sprache.",
+    "send": "Senden",
+    "sending": "Wird gesendet…",
+    "sent": "Danke!",
+    "sentDesc": "Dein Feedback ist unterwegs. Es hilft, Sprigo besser zu machen.",
+    "close": "Schließen",
+    "error": "Senden fehlgeschlagen. Prüfe deine Verbindung und versuche es erneut.",
+    "empty": "Schreib zuerst ein paar Worte.",
+    "tooLong": "Bleib unter {{max}} Zeichen.",
+    "github": "Lieber GitHub? Issue eröffnen",
+    "survey": {
+      "title": "Eine kurze Frage",
+      "dismiss": "Jetzt nicht",
+      "send": "Antwort senden",
+      "comment": "Noch etwas ergänzen? (Optional)",
+      "rejected": "Der Server hat diese Antwort nicht angenommen. Versuch es später erneut."
+    },
+    "rejected": "Der Server hat diese Nachricht nicht angenommen. Kürze sie, oder eröffne ein Issue auf GitHub."
   }
 }
