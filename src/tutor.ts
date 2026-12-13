@@ -20,7 +20,12 @@ export type TutorEvent =
   | { kind: "practice_read" }
   | { kind: "practice_answer"; correct: boolean; given: string; expected: string }
   | { kind: "practice_stuck" }
-  | { kind: "practice_done"; score: number; total: number };
+  | { kind: "practice_done"; score: number; total: number }
+  // Hands-free voice commands (#32), recognized locally by src/handsfree.ts.
+  | { kind: "repeat" }
+  | { kind: "slower" }
+  | { kind: "what_means"; word: string }
+  | { kind: "voice_stop" };
 
 export type TutorMsg = { from: "tutor" | "me"; text: string; via: "voice" | "text"; cut?: boolean }; // cut: the learner spoke over it (SPR-17)
 
@@ -73,7 +78,7 @@ export function tutorSystem(c: TutorCtx): string {
   ].filter(Boolean).join("\n");
 }
 
-export function describeEvent(e: TutorEvent): string {
+export function describeEvent(e: TutorEvent, native = "the learner's native language"): string {
   switch (e.kind) {
     case "start": return "The call just connected. Greet the learner warmly and start the warm-up.";
     case "user_said": return `The learner said: "${e.text}"`;
@@ -89,18 +94,22 @@ export function describeEvent(e: TutorEvent): string {
       : `The learner answered "${e.given}" on the screen, which is wrong; the correct answer is "${e.expected}". Say directly why it is wrong, then why the correct answer is right.`;
     case "practice_stuck": return "The learner seems stuck on the current exercise. Give a hint that helps them find it themselves: never say the answer.";
     case "practice_done": return `The practice is over: ${e.score} of ${e.total} answers correct. The panel is closed; give a short, warm evaluation and carry on with the lesson.`;
+    case "repeat": return "The learner asked you to repeat what you just said (the app already replayed it; just acknowledge briefly if you like).";
+    case "slower": return "The learner asked you to speak more slowly (the app already replayed your last line at a slower speed; just acknowledge briefly if you like).";
+    case "what_means": return `The learner asked what "${e.word}" means. Explain it simply in the target language, with a short ${native} translation, as a tutor would.`;
+    case "voice_stop": return "The learner said they want to stop; say a warm goodbye and use action end.";
   }
 }
 
 /** `coach`: a hint from how the learner sounds (SPR-26, src/speech.ts), only on the turns it is new or due again. */
-export function tutorPrompt(name: string, history: TutorMsg[], notes: string, e: TutorEvent, screen = "", coach = ""): string {
+export function tutorPrompt(name: string, history: TutorMsg[], notes: string, e: TutorEvent, screen = "", coach = "", native = "the learner's native language"): string {
   const lines = history.slice(-HISTORY_IN_PROMPT).map((m) => `${m.from === "tutor" ? name : "Learner"}${m.via === "text" ? " (typed)" : ""}: ${m.text}${m.cut ? " (interrupted)" : ""}`);
   return [
     `Your notes: ${notes || "(none yet)"}`,
     `Conversation so far:\n${lines.join("\n") || "(nothing yet)"}`,
     screen ? `Practice screen:\n${screen}` : "",
     coach ? `Coach note (from how the learner sounds; act on it quietly, never mention it): ${coach}` : "",
-    `Event: ${describeEvent(e)}`,
+    `Event: ${describeEvent(e, native)}`,
     `Choose your action and write ${name}'s turn.`,
   ].filter(Boolean).join("\n\n");
 }
