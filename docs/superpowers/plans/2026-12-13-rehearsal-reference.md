@@ -102,8 +102,11 @@ node_modules` is empty). A native Rust PDF extractor (`lopdf`, `pdf-extract`) is
   its details can be summarised into per-profile long-term memory by `rememberSession`. Clearing the reference before
   starting is the only way to keep a detail out of both. *(Corrected 2026-12-13: an earlier draft said reference text is
   never stored beyond the talk id, which the dev-log prompt trace and memory review made false.)*
-- The encoded id grows with `reference` (~3× chars via `encodeURIComponent`); a 2000-char cap keeps it ~6 KB, fine
-  for an internal route string and for `parseTalkId` round-trips, but it shows in dev-log `talkId` fields.
+- The encoded id grows with `reference` — up to 2000 code points and at most 6000 UTF-8 bytes, and `encodeURIComponent`
+  writes a non-ASCII byte as `%XX` (3 characters). Measured worst case with a full brief (`who` 80 + `about` 120
+  characters) is an 18,325-character id for 3-byte script (2000 `€` = 6000 bytes, 18,000 encoded characters); the same
+  brief with 2000 ASCII characters is 2,325. Fine for an internal route string and for `parseTalkId` round-trips, but it
+  shows in dev-log `talkId` fields.
 - `unpdf`'s serverless PDF.js requires the global `Iterator` (Safari 18.4+); older WKWebView builds could throw on
   import. Gate the pick behind a feature detect and fall back to the paste-only message if `extractText` is absent.
 

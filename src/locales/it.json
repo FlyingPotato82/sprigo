@@ -567,6 +567,7 @@
     "referenceTrimmed": "Ridotto a {{max}} caratteri.",
     "referenceRemove": "Rimuovi il materiale di riferimento",
     "referencePdf": "Scegli un PDF",
+    "referencePdfBusy": "Lettura del PDF…",
     "briefFormality": "Come vi rivolgete l'uno all'altro?",
     "formalityCasual": "Informale",
     "formalityNeutral": "Neutrale",

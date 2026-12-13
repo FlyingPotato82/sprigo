@@ -13,8 +13,14 @@ const FORMALITY_WORD = { casual: "casually", neutral: "neutrally", formal: "form
 export const DEBRIEF_PHRASES_MAX = 5;
 /** No turn limit; past this many learner messages the chat only suggests stepping out. */
 export const REHEARSE_LONG = 20;
-/** Chars of attached reference text (a job ad, agenda, plan): small local models share a ~4k window with prompt and history. */
+/** Code points of attached reference text (a job ad, agenda, plan): small local models share a ~4k window with prompt and history. */
 export const REFERENCE_MAX = 2000;
+/** UTF-8 bytes of the same text: 2000 code points of 3-byte script is 6 KB, and the model's window is counted in tokens,
+ *  so a cap in code points alone would let 8 KB of emoji through. */
+export const REFERENCE_MAX_BYTES = 6000;
+/** The textarea's own maxLength (UTF-16 units, the unit HTML counts), shared by a paste and a picked PDF, so the box
+ *  never holds more than it allows. */
+export const REFERENCE_INPUT_MAX = REFERENCE_MAX * 5;
 
 // Base in lessons.ts fits this; kept structural so the module stays testable without a course.
 type Ctx = { course: { name: string }; level: string; native: string };
@@ -24,23 +30,50 @@ const aboutOf = (b: RehearsalBrief) => b.about?.trim() || "something you need to
 /** The delimiters the reference block uses; `trimReference` removes them, so the text cannot close its own block. */
 const REF_OPEN = "<<<REFERENCE_DATA", REF_CLOSE = "REFERENCE_DATA>>>";
 
+/** UTF-8 width of one code point; a lone surrogate counts as the 3 bytes it is encoded to. */
+const utf8Width = (cp: number) => (cp < 0x80 ? 1 : cp < 0x800 ? 2 : cp < 0x10000 ? 3 : 4);
+
+/**
+ * The rules half of `trimReference`: no delimiters or lookalikes, no control or zero-width characters, one line.
+ * Kept apart so `referenceOverCap` can compare the caps against the text before them.
+ */
+function cleanReference(text: string): string {
+  return text
+    .normalize("NFKC") // fullwidth `ＲＥＦＥＲＥＮＣＥ＿ＤＡＴＡ` becomes the block's own delimiter, then goes below
+    .replace(/<<<|>>>/g, " ")
+    // A lookalike needs a separator that is not a space: `REFERENCE.DATA`, `reference_data`, `reference/data`,
+    // `Reference - Data` and a zero-width joiner all go, while ordinary English ("Please reference data from…",
+    // "References: data analysis") stays. Whitespace is `\s` here, so `reference data` is left alone on purpose.
+    .replace(/reference\s*[^\p{L}\p{N}\s]{1,3}\s*data/giu, " ")
+    .replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028\u2029\u2060\ufeff]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 /**
  * One safe line of learner-attached text: no delimiters or lookalikes, no control or zero-width characters, capped
- * by code point so a cut never splits an emoji.
+ * by code point (so a cut never splits an emoji) and by UTF-8 bytes, cutting on a code-point boundary.
  * Deliberately duplicated from `sanitizeTutorText` (tutors.ts:188): `tutors.ts` → `characters.ts` → `rehearsal.ts`
  * is already an import edge, so importing it here at runtime would close a cycle.
  */
 export function trimReference(text: string, max = REFERENCE_MAX): string {
-  const clean = text
-    .normalize("NFKC") // fullwidth `ＲＥＦＥＲＥＮＣＥ＿ＤＡＴＡ` becomes the block's own delimiter, then goes below
-    .replace(/<<<|>>>/g, " ")
-    .replace(/reference[\s\S]{0,3}data/gi, " ") // `REFERENCE.DATA`, `reference data`, a stray separator
-    .replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028\u2029\u2060\ufeff]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-  const points = Array.from(clean); // code points, not UTF-16 units
-  return points.length > max ? points.slice(0, max).join("").trim() : clean;
+  const kept: string[] = [];
+  let bytes = 0;
+  for (const ch of cleanReference(text)) { // iterates code points, so a cut never splits a surrogate pair
+    const w = utf8Width(ch.codePointAt(0)!);
+    if (kept.length === max || bytes + w > REFERENCE_MAX_BYTES) break;
+    kept.push(ch);
+    bytes += w;
+  }
+  return kept.join("").trim();
 }
+
+/** Code points the prompt would get: the trimmed, capped text. The sheet's counter and "trimmed" note both read this,
+ *  so neither can disagree with the cap. */
+export const referenceLength = (text: string) => Array.from(trimReference(text)).length;
+
+/** True when a cap cut something — in code points or in bytes — so the sheet can say the text was trimmed. */
+export const referenceOverCap = (text: string) => trimReference(text) !== cleanReference(text);
 
 /** Attached text as a delimited block with its rule line, for the prompt to read as data rather than instructions. */
 export function referenceData(text: string): string {

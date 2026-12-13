@@ -1,8 +1,17 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { PDF_MAX_BYTES, extractPdfText, pdfError, pdfPickError, pdfExtractionSupported } from "./pdftotext.ts";
+import { PDF_MAX_BYTES, PDF_TEXT_MAX, capPdfText, extractPdfText, pdfError, pdfPickError, pdfExtractionSupported } from "./pdftotext.ts";
+import { REFERENCE_INPUT_MAX } from "./rehearsal.ts";
 
 const file = (name: string, size: number, type?: string) => ({ name, size, type, arrayBuffer: async () => new ArrayBuffer(0) });
+
+test("extracted text is capped at what the textarea allows, so the box never holds more than its maxLength", () => {
+  assert.equal(PDF_TEXT_MAX, REFERENCE_INPUT_MAX);
+  assert.equal(capPdfText("a".repeat(11), 10), "a".repeat(10));
+  // The ceiling is UTF-16 units: a pair needs two, so it is dropped whole rather than halved.
+  assert.equal(capPdfText("a".repeat(9) + "😀", 10), "a".repeat(9));
+  assert.equal(capPdfText("😀".repeat(6), 11), "😀".repeat(5));
+});
 
 test("the guard accepts a real PDF and refuses the rest with something to do next", () => {
   assert.equal(pdfPickError(file("ad.pdf", 2048, "application/pdf")), "");

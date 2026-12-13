@@ -600,6 +600,7 @@
     "referenceTrimmed": "Сокращено до {{max}} символов.",
     "referenceRemove": "Удалить справочный текст",
     "referencePdf": "Выбрать PDF",
+    "referencePdfBusy": "Читаем PDF…",
     "briefFormality": "Как вы общаетесь?",
     "formalityCasual": "Неформально",
     "formalityNeutral": "Нейтрально",

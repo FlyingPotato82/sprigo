@@ -23,7 +23,9 @@ import { DOUBLE_XP_MS, rollDay, today } from "../progress";
 import { LEGEND_PRICE, unitGrammar } from "../lessons";
 import { CHARACTERS, talkId, type BuiltinId, type Character, type CharacterId } from "../characters";
 import { isTutorId, toCharacter, type CustomTutor } from "../tutors";
-import { REFERENCE_MAX, rehearseId, trimReference, type Formality } from "../rehearsal";
+import {
+  REFERENCE_INPUT_MAX, REFERENCE_MAX, referenceLength, referenceOverCap, rehearseId, trimReference, type Formality,
+} from "../rehearsal";
 import { extractPdfText, pdfExtractionSupported } from "../pdftotext";
 import { currentUnit } from "../tutor";
 import { DRILL_MINUTES, FOUR_THREE_TWO_MINUTES, type Drill, drillId, goalToName, ladderDrill, nextPlanningSec, planningHistory, structureDrill } from "../drills";
@@ -656,9 +658,10 @@ function RehearseSheet() {
   };
   const [formality, setFormality] = useState<Formality>("neutral");
   const [cast, setCast] = useState<CharacterId>("tom");
-  // The count is what the prompt gets; once the source runs past the cap the counter stays at the cap and says so.
-  const referenceChars = trimReference(reference, Infinity).length;
-  const referenceTrimmed = referenceChars > REFERENCE_MAX;
+  // The count is what the prompt gets; once the source runs past a cap (code points or bytes) the counter shows the
+  // kept text and the note says so. Both read the same helper as `trimReference` itself.
+  const referenceChars = referenceLength(reference);
+  const referenceTrimmed = referenceOverCap(reference);
   const go = (voice: boolean) => {
     if (!who.trim()) return;
     if (voice && speakBlock) return toast(t(speakBlock));
@@ -681,18 +684,18 @@ function RehearseSheet() {
       </label>
       <div className="od-field" style={field}>
         <b id="rh-reference">{t("roleplay.briefReference")}</b>
-        <textarea ref={referenceBox} className="input" rows={4} value={reference} maxLength={REFERENCE_MAX * 5} aria-labelledby="rh-reference"
+        <textarea ref={referenceBox} className="input" rows={4} value={reference} maxLength={REFERENCE_INPUT_MAX} aria-labelledby="rh-reference"
           aria-describedby={referenceTrimmed ? "rh-reference-note rh-reference-trimmed" : "rh-reference-note"}
           placeholder={t("roleplay.briefReferencePlaceholder")}
           style={{ resize: "vertical", minHeight: 88 }} onChange={(e) => setReference(e.target.value)} />
         <span className="od-row muted small" style={{ ...field, flexWrap: "wrap" }}>
-          <span id="rh-reference-note">{Math.min(referenceChars, REFERENCE_MAX)} / {REFERENCE_MAX}</span>
-          {referenceTrimmed && <span id="rh-reference-trimmed" role="status">{t("roleplay.referenceTrimmed", { max: REFERENCE_MAX })}</span>}
+          <span id="rh-reference-note">{referenceChars} / {REFERENCE_MAX}</span>
+          {referenceTrimmed && <span id="rh-reference-trimmed" role="status">{t("roleplay.referenceTrimmed", { max: referenceChars })}</span>}
           {reference && <button type="button" className="btn btn-ghost"
             onClick={() => { setReference(""); setPdfErr(""); referenceBox.current?.focus(); }}>{t("roleplay.referenceRemove")}</button>}
           {pdfSupported && <>
-            <button type="button" className="link-btn small" disabled={pdfBusy} onClick={() => pdfPick.current?.click()}>
-              {t("roleplay.referencePdf")}</button>
+            <button type="button" className="link-btn small" disabled={pdfBusy} aria-busy={pdfBusy} onClick={() => pdfPick.current?.click()}>
+              {t(pdfBusy ? "roleplay.referencePdfBusy" : "roleplay.referencePdf")}</button>
             <input ref={pdfPick} type="file" accept=".pdf,application/pdf" hidden
               onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void addPdf(f); }} />
           </>}

@@ -552,6 +552,7 @@
     "referenceTrimmed": "{{max}} karakterre vágva.",
     "referenceRemove": "A hivatkozási szöveg eltávolítása",
     "referencePdf": "PDF kiválasztása",
+    "referencePdfBusy": "PDF olvasása…",
     "briefFormality": "Hogyan beszéltek egymással?",
     "formalityCasual": "Közvetlenül",
     "formalityNeutral": "Semlegesen",

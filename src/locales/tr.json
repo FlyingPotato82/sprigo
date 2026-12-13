@@ -549,6 +549,7 @@
     "referenceTrimmed": "{{max}} karaktere kısaltıldı.",
     "referenceRemove": "Referans metnini kaldır",
     "referencePdf": "PDF seç",
+    "referencePdfBusy": "PDF okunuyor…",
     "briefFormality": "Nasıl konuşuyorsunuz?",
     "formalityCasual": "Samimi",
     "formalityNeutral": "Nötr",

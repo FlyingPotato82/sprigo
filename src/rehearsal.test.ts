@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  REFERENCE_MAX, cleanDebrief, debriefPrompt, parseBrief, referenceData, rehearsalSystem, rehearseId, trimReference,
+  REFERENCE_MAX, REFERENCE_MAX_BYTES, cleanDebrief, debriefPrompt, parseBrief, referenceData, referenceLength,
+  referenceOverCap, rehearsalSystem, rehearseId, trimReference,
 } from "./rehearsal.ts";
 import { parseTalkId } from "./characters.ts";
 
@@ -51,7 +52,7 @@ test("trimReference strips delimiters and control characters, collapses whitespa
 });
 
 test("trimReference strips delimiter lookalikes, zero-width joiners and fullwidth forms; keeps an em dash", () => {
-  for (const lookalike of ["REFERENCE.DATA", "reference_data", "Reference - Data", "reference\u200bdata", "ＲＥＦＥＲＥＮＣＥ＿ＤＡＴＡ", "<<<ＲＥＦＥＲＥＮＣＥ＿ＤＡＴＡ"]) {
+  for (const lookalike of ["REFERENCE.DATA", "reference_data", "reference/data", "Reference - Data", "reference\u200bdata", "ＲＥＦＥＲＥＮＣＥ＿ＤＡＴＡ", "<<<ＲＥＦＥＲＥＮＣＥ＿ＤＡＴＡ"]) {
     assert.equal(trimReference(`before ${lookalike} after`), "before after", lookalike);
   }
   // One separator is gone, a real word between them is not.
@@ -61,6 +62,13 @@ test("trimReference strips delimiter lookalikes, zero-width joiners and fullwidt
   assert.equal(trimReference("Boiler — visit Tuesday"), "Boiler — visit Tuesday"); // NFKC leaves the dash alone
 });
 
+test("trimReference keeps the ordinary English a lookalike rule would eat", () => {
+  // M1: the words with only a space between them are a sentence, not a delimiter; a lookalike needs a separator.
+  for (const sentence of ["Please reference data from the attached ad.", "References: data analysis", "reference data"]) {
+    assert.equal(trimReference(sentence), sentence, sentence);
+  }
+});
+
 test("trimReference caps by code point, never splitting an emoji", () => {
   const emojiAtCap = "a".repeat(REFERENCE_MAX - 1) + "😀";
   assert.equal(trimReference(emojiAtCap), emojiAtCap); // a lone surrogate pair fits exactly in the cap
@@ -68,6 +76,37 @@ test("trimReference caps by code point, never splitting an emoji", () => {
   assert.equal(past, "a".repeat(REFERENCE_MAX));
   assert.ok(past.isWellFormed());
   assert.equal(trimReference("😀😀😀", 2), "😀😀");
+});
+
+test("trimReference caps UTF-8 bytes as well, still cutting on a code-point boundary", () => {
+  const emoji = "😀";
+  assert.equal(trimReference(emoji.repeat(1000)), emoji.repeat(1000)); // 4000 bytes, 1000 code points: both fit
+  const twoThousand = trimReference(emoji.repeat(2000));
+  assert.equal(twoThousand, emoji.repeat(1500)); // 6000 bytes bind before 2000 code points
+  assert.ok(twoThousand.isWellFormed());
+  assert.equal(new TextEncoder().encode(twoThousand).length, REFERENCE_MAX_BYTES);
+  // 3-byte script: 2000 code points are exactly the byte budget, so the point cap is what binds.
+  assert.equal(trimReference("あ".repeat(2500)), "あ".repeat(REFERENCE_MAX));
+  // 2-byte Turkish and ASCII fit both caps at 2000.
+  assert.equal(trimReference("ş".repeat(3000)), "ş".repeat(REFERENCE_MAX));
+  assert.equal(trimReference("a".repeat(3000)), "a".repeat(REFERENCE_MAX));
+  // A byte cut never leaves half a surrogate pair behind.
+  const mixed = trimReference("a".repeat(100) + emoji.repeat(2000));
+  assert.equal(mixed, "a".repeat(100) + emoji.repeat(1475)); // 100 + 1475 * 4 = 6000 bytes
+  assert.ok(mixed.isWellFormed());
+});
+
+test("referenceLength is what the cap keeps, and referenceOverCap agrees with it", () => {
+  assert.equal(referenceLength("Kira: 12.000"), 12);
+  assert.equal(referenceOverCap("Kira: 12.000"), false);
+  assert.equal(referenceLength("a".repeat(2400)), REFERENCE_MAX);
+  assert.equal(referenceOverCap("a".repeat(2400)), true);
+  assert.equal(referenceLength("😀".repeat(2000)), 1500);
+  assert.equal(referenceOverCap("😀".repeat(2000)), true);
+  // Exactly at either limit is not "trimmed".
+  assert.equal(referenceLength("ş".repeat(REFERENCE_MAX)), REFERENCE_MAX);
+  assert.equal(referenceOverCap("ş".repeat(REFERENCE_MAX)), false);
+  assert.equal(referenceOverCap("a".repeat(REFERENCE_MAX)), false);
 });
 
 test("referenceData is a delimited block with its own rule line", () => {

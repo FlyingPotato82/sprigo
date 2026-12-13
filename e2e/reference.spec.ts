@@ -76,6 +76,22 @@ test("a pasted reference is counted, trimmed to the cap, and removable", async (
   await expect(sheet.getByRole("button", { name: "Remove reference material" })).toBeHidden();
 });
 
+test("the counter and the trimmed note share one length, bytes included", async ({ page }) => {
+  const sheet = await openBrief(page);
+  const box = sheet.getByLabel("Reference material (optional)");
+  const note = sheet.locator("#rh-reference-note");
+
+  // 1000 emoji are 4000 bytes, inside both the 2000 code points and the 6000 bytes.
+  await box.fill("😀".repeat(1000));
+  await expect(note).toContainText("1000 / 2000");
+  await expect(sheet.getByRole("status")).toBeHidden();
+
+  // 2000 emoji are 8000 bytes, so the byte budget keeps 1500 — and the note says 1500, not 2000.
+  await box.fill("😀".repeat(2000));
+  await expect(note).toContainText("1500 / 2000");
+  await expect(sheet.getByRole("status")).toHaveText("Trimmed to 1500 characters.");
+});
+
 test("a picked PDF fills the reference box, and a non-PDF gets a readable note", async ({ page }) => {
   const sheet = await openBrief(page);
   await sheet.getByLabel("Who will you talk to?").fill("my landlord");

@@ -84,4 +84,4 @@ Pick a [good first issue](https://github.com/ozerozdas/sprigo/issues?q=is%3Aissu
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). Bundled third-party components — [unpdf](https://github.com/unjs/unpdf) and the pdf.js build it carries — stay under their own licenses; the full texts are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

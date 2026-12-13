@@ -552,6 +552,7 @@
     "referenceTrimmed": "Auf {{max}} Zeichen gekürzt.",
     "referenceRemove": "Referenzmaterial entfernen",
     "referencePdf": "PDF auswählen",
+    "referencePdfBusy": "PDF wird gelesen…",
     "briefFormality": "Wie sprecht ihr miteinander?",
     "formalityCasual": "Locker",
     "formalityNeutral": "Neutral",
