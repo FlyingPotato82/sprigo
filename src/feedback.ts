@@ -17,6 +17,8 @@ export const FEEDBACK_API = "https://sprigo.mehmetozer.dev";
  *
  * A survey row is `{ id, question_json, options_json, allow_comment }`: `question_json` is a locale map
  * (`{"en": "…", "tr": "…"}`) and `options_json` a locale map of string arrays, with `en` the fallback for both.
+ * The learner sees the localized labels; `option` on the way back is the **`en` label at the chosen index**, so the
+ * server validates it against `options_json.en` whatever the UI language.
  * D1 keeps those columns as TEXT, so they may arrive as JSON strings or already parsed; both are read.
  * Requests carry no credentials, cookies or identifiers; the Worker must allow the web edition's origin (CORS).
  */
@@ -34,7 +36,15 @@ export const SURVEYS_CHECK = "surveys.check";
 export const SURVEYS_DONE = "sprigo.surveys.done";
 const DONE_MAX = 50;
 
-export type Survey = { id: string; question: string; options: string[]; allowComment: boolean };
+export type Survey = {
+  id: string;
+  question: string;
+  /** The labels to draw, in the UI language. */
+  options: string[];
+  /** The `en` label per index, which is what goes back to the server (falls back to the drawn label). */
+  optionKeys: string[];
+  allowComment: boolean;
+};
 /** A row as the API sends it, before localization; the JSON columns may still be strings. */
 export type RawSurvey = { id?: unknown; question_json?: unknown; options_json?: unknown; allow_comment?: unknown };
 
@@ -86,10 +96,13 @@ export function surveyOf(raw: RawSurvey, lang: string): Survey | null {
   const options = strings(localized(raw.options_json, lang));
   if (typeof question !== "string" || !question.trim() || options.length < 2) return null;
   const comment = raw.allow_comment;
+  // The server validates `option` against `options_json.en`; a missing or short English list falls back per index.
+  const en = strings(localized(raw.options_json, "en"));
   return {
     id: String(raw.id),
     question: question.trim(),
     options,
+    optionKeys: options.map((text, i) => en[i] ?? text),
     allowComment: comment === true || comment === 1 || comment === "1",
   };
 }
@@ -166,7 +179,8 @@ export async function fetchActiveSurvey(done: string[], lang = uiLang()): Promis
   }
 }
 
-/** Answers a survey. The caller records the id once this resolves, so a failed send can be tried again. */
+/** Answers a survey: `option` is the `en` label (Survey.optionKeys), not the localized one the learner saw.
+ *  The caller records the id once this resolves, so a failed send can be tried again. */
 export async function sendSurveyResponse(id: string, option: string, comment?: string): Promise<void> {
   await request(API.responses, {
     method: "POST",

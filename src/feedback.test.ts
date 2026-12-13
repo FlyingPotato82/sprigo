@@ -43,14 +43,30 @@ test("surveyOf: locale maps from JSON text or objects, en as the fallback", () =
     options_json: map({ en: ["Great", "Fine", "Rough"], tr: ["Harika", "İyi", "Zor"] }),
     allow_comment: 1,
   };
-  assert.deepEqual(surveyOf(raw, "tr"), { id: "4", question: "Nasıl gidiyor?", options: ["Harika", "İyi", "Zor"], allowComment: true });
+  assert.deepEqual(surveyOf(raw, "tr"), {
+    id: "4", question: "Nasıl gidiyor?", options: ["Harika", "İyi", "Zor"], optionKeys: ["Great", "Fine", "Rough"], allowComment: true,
+  });
   assert.deepEqual(surveyOf(raw, "tr-TR"), surveyOf(raw, "tr"), "base tag");
-  assert.deepEqual(surveyOf(raw, "ru"), { id: "4", question: "How is it going?", options: ["Great", "Fine", "Rough"], allowComment: true }, "en fallback");
+  assert.deepEqual(surveyOf(raw, "ru"), {
+    id: "4", question: "How is it going?", options: ["Great", "Fine", "Rough"], optionKeys: ["Great", "Fine", "Rough"], allowComment: true,
+  }, "en fallback");
   assert.deepEqual(surveyOf({ ...raw, allow_comment: false }, "en")!.allowComment, false);
   assert.deepEqual(surveyOf({ ...raw, allow_comment: "1" }, "en")!.allowComment, true);
   // Parsed columns (a proxy that decodes JSON) and a bare question string.
   const parsed = { id: "s1", question_json: { en: "Question?" }, options_json: ["One", "Two"], allow_comment: true };
-  assert.deepEqual(surveyOf(parsed, "en"), { id: "s1", question: "Question?", options: ["One", "Two"], allowComment: true });
+  assert.deepEqual(surveyOf(parsed, "en"), {
+    id: "s1", question: "Question?", options: ["One", "Two"], optionKeys: ["One", "Two"], allowComment: true,
+  });
+});
+
+test("optionKeys: the en label at each index, whatever the learner sees", () => {
+  const row = (options: unknown) => ({ id: 1, question_json: map({ en: "Q?" }), options_json: options });
+  // Drawn in Turkish, answered in English: the server validates the en text.
+  assert.deepEqual(surveyOf(row(map({ en: ["Yes", "No"], tr: ["Evet", "Hayır"] })), "tr")!.optionKeys, ["Yes", "No"]);
+  // No en column at all: the drawn label is the only key there is.
+  assert.deepEqual(surveyOf(row(map({ tr: ["Evet", "Hayır"] })), "tr")!.optionKeys, ["Evet", "Hayır"]);
+  // A short en list falls back per index instead of shifting the mapping.
+  assert.deepEqual(surveyOf(row(map({ en: ["Yes"], tr: ["Evet", "Hayır"] })), "tr")!.optionKeys, ["Yes", "Hayır"]);
 });
 
 test("surveyOf: a broken row is skipped, never drawn half", () => {
