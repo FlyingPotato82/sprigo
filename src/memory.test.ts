@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { cleanOps, evictIds, looseMemory, MEMORY_IN_PROMPT, MEMORY_MAX, pickMemories, MEMORY_TEXT_MAX, memoryPrompt, memorySystem, type Memory } from "./memory.ts";
 
 const saved: Memory[] = [
-  { id: 1, kind: "interest", text: "Prefers DC to Marvel.", source: "tutor", hits: 0, last_seen_at: "2026-09-01", character: null },
-  { id: 2, kind: "goal", text: "Moving to Spain next year.", source: "chat", hits: 3, last_seen_at: "2026-09-02", character: "mia" },
+  { id: 1, kind: "interest", text: "Prefers DC to Marvel.", source: "tutor", hits: 0, last_seen_at: "2026-09-01", character_id: null },
+  { id: 2, kind: "goal", text: "Moving to Spain next year.", source: "chat", hits: 3, last_seen_at: "2026-09-02", character_id: "mia" },
 ];
 
 test("system prompt names the filter rules and the native language", () => {

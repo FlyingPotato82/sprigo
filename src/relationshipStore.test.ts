@@ -24,7 +24,6 @@ test("the first award creates the row and reports no level-up", async () => {
   const rel = await relationshipFor(db, 1, "mia");
   assert.equal(rel?.character_id, "mia");
   assert.equal(rel?.xp, 30);
-  assert.equal(rel?.level, 0);
   assert.equal(rel?.seen, 0);
   assert.match(rel!.updated_at, /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/);
 });

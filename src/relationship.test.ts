@@ -1,7 +1,7 @@
 // Character relationship math (#225): level thresholds and story-moment unlocks, no database.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { LEVEL_XP_BASE, LEVEL_XP_STEP, levelOf, nextMoment, unlockedMoments, xpForLevel, xpToNext, type StoryMoment } from "./relationship.ts";
+import { LEVEL_XP_BASE, LEVEL_XP_STEP, MAX_LEVEL, levelOf, nextMoment, unlockedMoments, xpForLevel, xpToNext, type StoryMoment } from "./relationship.ts";
 
 test("xpForLevel grows by a fixed step per level", () => {
   assert.equal(LEVEL_XP_BASE, 50);
@@ -24,13 +24,33 @@ test("levelOf takes the highest threshold the XP reaches", () => {
   assert.equal(levelOf(10_000), 26, "a talk a day for a year");
 });
 
-test("xpToNext is the XP still needed for the next level, never negative", () => {
-  assert.equal(xpToNext(0, 0), 50);
-  assert.equal(xpToNext(0, 30), 20);
-  assert.equal(xpToNext(1, 50), 75);
-  assert.equal(xpToNext(1, 100), 25);
-  assert.equal(xpToNext(1, 125), 0, "already at level 2");
-  assert.equal(xpToNext(1, 500), 0);
+test("levelOf stays exact at every threshold and caps at MAX_LEVEL", () => {
+  for (let level = 1; level <= MAX_LEVEL; level++) {
+    const at = xpForLevel(level);
+    assert.equal(levelOf(at), level, `threshold ${level}`);
+    assert.equal(levelOf(at - 1), level - 1, `just under ${level}`);
+  }
+  assert.equal(levelOf(xpForLevel(MAX_LEVEL) + 1), MAX_LEVEL);
+  assert.equal(MAX_LEVEL, 100);
+});
+
+test("levelOf returns fast for extreme input: NaN, Infinity, 9.22e18 and 1e300", () => {
+  assert.equal(levelOf(Number.NaN), 0);
+  assert.equal(levelOf(Number.POSITIVE_INFINITY), MAX_LEVEL);
+  assert.equal(levelOf(9.22e18), MAX_LEVEL);
+  assert.equal(levelOf(1e300), MAX_LEVEL);
+});
+
+test("xpToNext is the XP still needed for the next level, derived from the XP", () => {
+  assert.equal(xpToNext(0), 50);
+  assert.equal(xpToNext(30), 20);
+  assert.equal(xpToNext(50), 75);
+  assert.equal(xpToNext(100), 25);
+  assert.equal(xpToNext(125), 100, "level 2 to level 3");
+  assert.equal(xpToNext(500), 175);
+  assert.equal(xpToNext(Number.POSITIVE_INFINITY), 0, "maxed out");
+  assert.equal(xpToNext(xpForLevel(MAX_LEVEL)), 0, "MAX_LEVEL has no next");
+  assert.equal(xpToNext(1e300), 0);
 });
 
 const story: StoryMoment[] = [
