@@ -23,7 +23,7 @@ import { DOUBLE_XP_MS, rollDay, today } from "../progress";
 import { LEGEND_PRICE, unitGrammar } from "../lessons";
 import { CHARACTERS, talkId, type BuiltinId, type Character, type CharacterId } from "../characters";
 import { isTutorId, toCharacter, type CustomTutor } from "../tutors";
-import { rehearseId, type Formality } from "../rehearsal";
+import { REFERENCE_MAX, rehearseId, trimReference, type Formality } from "../rehearsal";
 import { currentUnit } from "../tutor";
 import { DRILL_MINUTES, FOUR_THREE_TWO_MINUTES, type Drill, drillId, goalToName, ladderDrill, nextPlanningSec, planningHistory, structureDrill } from "../drills";
 import { Face } from "../face/Face";
@@ -635,13 +635,17 @@ function RehearseSheet() {
   const speakBlock = useSpeakBlock();
   const [who, setWho] = useState("");
   const [about, setAbout] = useState("");
+  const [reference, setReference] = useState("");
   const [formality, setFormality] = useState<Formality>("neutral");
   const [cast, setCast] = useState<CharacterId>("tom");
+  // The count is what the prompt gets; once the source runs past the cap the counter stays at the cap and says so.
+  const referenceChars = trimReference(reference, Infinity).length;
+  const referenceTrimmed = referenceChars > REFERENCE_MAX;
   const go = (voice: boolean) => {
     if (!who.trim()) return;
     if (voice && speakBlock) return toast(t(speakBlock));
     closeSheet();
-    start(rehearseId(voice, cast, { who: who.trim(), about: about.trim() || undefined, formality }));
+    start(rehearseId(voice, cast, { who: who.trim(), about: about.trim() || undefined, formality, reference: trimReference(reference) || undefined }));
   };
   const field = { "--od-gap": "var(--s-3)" } as React.CSSProperties;
   return (
@@ -657,6 +661,19 @@ function RehearseSheet() {
         <input className="input" value={about} maxLength={120} placeholder={t("roleplay.briefAboutPlaceholder")}
           onChange={(e) => setAbout(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") go(false); }} />
       </label>
+      <div className="od-field" style={field}>
+        <b id="rh-reference">{t("roleplay.briefReference")}</b>
+        <textarea className="input" rows={4} value={reference} maxLength={REFERENCE_MAX * 5} aria-labelledby="rh-reference"
+          aria-describedby="rh-reference-note" placeholder={t("roleplay.briefReferencePlaceholder")}
+          style={{ resize: "vertical", minHeight: 88 }} onChange={(e) => setReference(e.target.value)} />
+        <span className="od-row muted small" style={{ ...field, flexWrap: "wrap" }}>
+          <span id="rh-reference-note">
+            {Math.min(referenceChars, REFERENCE_MAX)} / {REFERENCE_MAX}
+            {referenceTrimmed && ` · ${t("roleplay.referenceTrimmed", { max: REFERENCE_MAX })}`}
+          </span>
+          {reference && <button className="btn btn-ghost" onClick={() => setReference("")}>{t("roleplay.referenceRemove")}</button>}
+        </span>
+      </div>
       <div className="od-field" style={field}>
         <b id="rh-formality">{t("roleplay.briefFormality")}</b>
         <div className="seg" role="radiogroup" aria-labelledby="rh-formality">
