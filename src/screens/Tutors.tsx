@@ -131,6 +131,7 @@ function TutorForm({ initial }: { initial?: db.Tutor }) {
     const pkg = {
       name, gender, color, kokoroVoice: voice, persona, topics: topicsOf(rows),
       ...(initial?.face ? { face: initial.face } : {}),
+      ...(initial?.story ? { story: initial.story } : {}), // the form does not edit moments; an edit must not drop them
       ...(avatar ? { avatar } : {}), ...(scene ? { scene } : {}),
     };
     const parsed = parseTutorPackage(pkg);

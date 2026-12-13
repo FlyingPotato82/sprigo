@@ -772,19 +772,13 @@ function LevelRing({ rel, color, name }: { rel?: db.CharacterRelationship; color
   );
 }
 
-/** #225: the moments a character has unlocked. Opening it marks them seen, so the card's "New" goes away. */
+/** #225: the moments a character has unlocked. It only lists them: a moment is seen once a talk shares it (storyCue). */
 function StoryList({ id, ch }: { id: CharacterId; ch: Character }) {
   const { t } = useTranslation();
-  const { profile, relationships, reloadRelationships, closeSheet } = useApp();
+  const { relationships, closeSheet } = useApp();
   const rel = relationships[id];
   const moments = unlockedMoments(levelOf(rel?.xp ?? 0), ch.story);
-  // Frozen for this open: marking them seen below must not wipe the "New" marks the learner is reading.
-  const [seen] = useState(() => Math.min(rel?.seen ?? 0, moments.length));
-  useEffect(() => {
-    if (!profile || seen >= moments.length) return;
-    void db.markMomentsSeen(profile.id, id, moments.length).then(reloadRelationships)
-      .catch((e) => log.error("relationship", "could not mark the moments seen", e));
-  }, [profile?.id, id, moments.length]);
+  const seen = Math.min(rel?.seen ?? 0, moments.length); // the moments already shared in a talk, in this list's order
   return (
     <div className="od-stack" style={{ "--od-gap": "var(--s-4)" } as React.CSSProperties}>
       <h3 style={{ textAlign: "center" }}>{t("roleplay.storyTitle", { name: ch.name })}</h3>

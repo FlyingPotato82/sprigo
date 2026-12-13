@@ -1,4 +1,5 @@
 // #225: the character relationship on the roleplay screen — XP ring, level-up toast and the story list.
+import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { mockOllama } from "./mockAi";
 
@@ -59,12 +60,51 @@ test("a finished chat raises the character's XP, toasts the level and lists the 
   expect(now).toBeGreaterThan(0); // 60 XP: part-way through level 1
   expect(now).toBeLessThan(100);
 
-  // The card says a moment is new; opening the list shows it, then marks it seen so it is not new again.
+  // The level unlocked a moment: the card says it is new, and the story list shows it without clearing that mark.
   await expect(card.getByText("New", { exact: true })).toBeVisible();
   await card.getByRole("button", { name: "Your story with Mia" }).click();
   const story = page.getByRole("dialog");
   await expect(story.getByText("Mia mentions that the hotel cat, Biscuit, sleeps behind the front desk every afternoon.")).toBeVisible();
   await expect(story.getByText("New", { exact: true })).toBeVisible();
   await story.getByRole("button", { name: "Close" }).click();
+  await expect(card.getByText("New", { exact: true })).toBeVisible(); // the list only displays; a talk shares it
+
+  // A second talk starts at level 1, so the moment goes into its prompt; finishing that talk marks it seen.
+  await card.getByRole("button", { name: "Chat" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Check in" }).click();
+  const again = page.getByRole("dialog", { name: "Mia" });
+  await expect(again.locator("button.bubble", { hasText: "ok" })).toBeVisible();
+  await again.getByLabel("Your message").fill("hola");
+  await again.getByRole("button", { name: "Send" }).click();
+  await expect(again.locator("button.bubble")).toHaveCount(2);
+  await again.getByRole("button", { name: "Finish" }).click();
+  await again.getByRole("button", { name: "Done" }).click();
   await expect(card.getByText("New", { exact: true })).toHaveCount(0);
+});
+
+test("editing a tutor keeps the story moments it was imported with", async ({ page }) => {
+  await onboard(page);
+  await page.getByRole("button", { name: "Roleplay", exact: true }).click();
+  await page.getByRole("button", { name: /Add a tutor/ }).click();
+  const list = page.getByRole("dialog", { name: "My tutors" });
+  await list.getByRole("button", { name: "Import a tutor" }).click();
+  await page.getByRole("dialog").locator('input[type="file"]').setInputFiles("e2e/fixtures/story-tutor.json");
+  const imported = page.getByRole("dialog", { name: "Import a tutor" });
+  await imported.getByLabel("I am responsible for this content").check();
+  await imported.getByRole("button", { name: "Import tutor" }).click();
+  await expect(list.getByText("Nils", { exact: true })).toBeVisible();
+
+  await list.getByRole("button", { name: "Options for Nils" }).click();
+  await list.getByRole("menuitem", { name: "Edit" }).click();
+  const form = page.getByRole("dialog", { name: "Edit tutor" });
+  await form.getByLabel("Name").fill("Nils Berg");
+  await form.getByRole("button", { name: "Save tutor" }).click();
+  await expect(list.getByText("Nils Berg", { exact: true })).toBeVisible();
+
+  // The form does not edit moments, so the export proves the edit carried them through untouched.
+  await list.getByRole("button", { name: "Options for Nils Berg" }).click();
+  const download = page.waitForEvent("download");
+  await list.getByRole("menuitem", { name: "Export" }).click();
+  const pkg = JSON.parse(readFileSync((await (await download).path())!, "utf8"));
+  expect(pkg.story).toEqual([{ level: 1, text: "Nils once sailed a small boat across the bay at night." }]);
 });

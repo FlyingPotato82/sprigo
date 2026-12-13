@@ -26,6 +26,8 @@ Every PR: `pnpm test`, `pnpm build` (tsc), `pnpm test:e2e` when UI changes; loca
   target language), keeping characters language-agnostic — see Open questions.
 - Imported tutors still never write memory (`remembersLearner`, `src/tutors.ts:223`); memory tagging applies only to
   built-ins and local tutors.
+- `seen` counts moments **shared in a talk**, not moments unlocked or listed: `storyCue` advances the cursor
+  (forward-only) when it puts a moment into that talk's prompt, once per talk. The story list only displays.
 
 ## Steps
 - [x] 1. Migration v15 + DB accessors + `src/relationship.ts` (XP/level/unlock math) — `feat/rel-core`
@@ -94,13 +96,15 @@ Every PR: `pnpm test`, `pnpm build` (tsc), `pnpm test:e2e` when UI changes; loca
 - Unlock toast: when `addCharacterXp` reports `leveledUp`, `toast(t("roleplay.levelUp", { name, level }))`
   (`store.tsx` `toast` `:73`); the Talk/Call finish hook does this (step 2 already returns `leveledUp`).
 - "your story with X" list: a new `StoryList` sheet opened from a small button/link on the card, listing unlocked
-  moments; fed from `relationship.seen` + `story`. Mark a moment `seen` (a `markMomentsSeen` in `db.ts`) when shown so
-  it isn't re-toasted. `seen` is a JSON array or the count handled in `relationship.ts`.
+  moments; fed from `relationship.seen` + `story`. It only displays: a moment is `seen` once a talk shares it, and
+  `storyCue` advances the cursor (`markMomentsSeen`, forward-only) as it injects the cue, once per talk. The "New"
+  mark on the card and in the list is a moment whose index in `unlockedMoments` is ≥ `seen`.
 - Locale keys `roleplay.levelRing*`, `roleplay.levelUp`, `roleplay.storyTitle`, `roleplay.storyEmpty`,
   `roleplay.storyNew` in every locale file; parity test passes.
 - e2e (`e2e/relationship.spec.ts`): finishing a chat raises the character's XP (ring `aria`/width changes), and a
   short chat that lands a level shows the unlock toast. (Level thresholds in step 1 are low enough to hit in one
-  test talk.)
+  test talk.) Opening the story list leaves "New" in place; a later talk that starts at that level shares the moment,
+  and finishing it clears the mark.
 
 ## Acceptance
 - `pnpm test`: XP/level math and unlock rules; `addCharacterXp` upsert/level-up; package with/without `story` parses;
@@ -117,8 +121,9 @@ Every PR: `pnpm test`, `pnpm build` (tsc), `pnpm test:e2e` when UI changes; loca
   `story` text (heavier data, more locale work) or storing target-language lines per course. Defer until a learner asks.
 - **Drills count toward the relationship?** — default no (drills are fluency practice and can end with 0 XP/time-out;
   treat like `remember` does).
-- **`seen` mechanics** — default a `seen` counter on the row (simplest); a JSON array of level-ids if "hide already
-  seen" per moment matters later.
+- **`seen` mechanics** — agreed: a `seen` counter on the row, counting moments shared in a talk (the cue entered that
+  talk's prompt), not moments unlocked or listed. A JSON array of level-ids can replace it later if per-moment state
+  is ever needed.
 
 ## Risks / notes
 - The `memories.character_id` column is nullable; existing rows keep `NULL` and stay shared. `listMemories` and the

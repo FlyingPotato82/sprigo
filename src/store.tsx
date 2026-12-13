@@ -138,9 +138,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return () => { live = false; };
   }, [ready, profile?.id]);
 
+  const relReload = useRef(0);
   const reloadRelationships = useCallback(async () => {
     if (!profile) return;
+    const seq = ++relReload.current; // a slow read must not overwrite a newer one (finish → reload, then another)
     const rows = await db.listRelationships(profile.id);
+    if (seq !== relReload.current) return;
     setRelationships(Object.fromEntries(rows.map((r) => [r.character_id, r])));
   }, [profile?.id]);
 

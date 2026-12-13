@@ -515,7 +515,7 @@
     },
     "pickTopic": "{{name}} ile ne hakkında konuşacaksın?",
     "levelRing": "{{name}}, seviye {{level}}",
-    "levelRingProgress": "Sonraki seviyeye {{need}} XP'nin {{xp}} kadarı",
+    "levelRingProgress": "Sonraki seviyeye {{xp}}/{{need}} XP",
     "levelUp": "{{name}} {{level}}. seviyeye ulaştı!",
     "storyTitle": "{{name}} ile hikâyen",
     "storyEmpty": "Henüz bir şey yok. Hikâyeni başlatmak için {{name}} ile sohbet et.",

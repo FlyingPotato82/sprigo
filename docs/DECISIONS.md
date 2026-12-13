@@ -149,6 +149,11 @@ Architecture: [ARCHITECTURE.md](ARCHITECTURE.md)
 - Profile × course (enrollment): active CEFR level, step progress, XP, mistakes, learned words, the generated content cache (not shared, since it is personalised by mistakes).
 - Decision: as above. Total XP = the sum over enrollments; the streak is per profile (practice in any language counts for the day).
 
+**E7. Character relationship (#225)**
+- Keyed by character id, never the display name: a built-in `BuiltinId` or a custom tutor's `custom:<uuid>`. A custom tutor's name can be edited, and the row must survive that; a stored name would not.
+- Re-importing the same `sprigo-tutor.json` mints a new id, so that tutor's relationship (XP, level, seen moments) starts over. Accepted for v1: the package deliberately carries no id, and merging two rows on import would guess wrong.
+- Memories are tagged with the character they came from (`memories.character_id`) but are still shared across characters: a fact learned with one character can come up with another, because it is knowledge about the learner, not about that character.
+
 ## F. Design
 
 **F1. Dark mode**

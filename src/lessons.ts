@@ -3,7 +3,7 @@ import { crossChecked, formsPrompt, formsSchema, fromTable, pickAsks } from "./c
 import { z } from "zod";
 import { generate, generatePlain, generateStream } from "./ai";
 import { log } from "./devlog";
-import { applyMemoryOps, cachedGuides, enrollmentProfile, getCached, listMemories, listMistakes, markMemoriesUsed, memoryOn, putCached, relationshipFor } from "./db";
+import { applyMemoryOps, cachedGuides, enrollmentProfile, getCached, listMemories, listMistakes, markMemoriesUsed, markMomentsSeen, memoryOn, putCached, relationshipFor } from "./db";
 import { REGISTRY, givesAway, langEn, lessonPrompt, mistakeLine, lessonSchema, plannedActivities, checkPrompt, checkSchema, rejected, reviewSystem, shuffleAnswer, solvePrompt, solveSchema, solveSystem, systemPrompt, toItems, type Item, type LessonContext, isEchoCorrection } from "./activities";
 import { CHAT_MAX_TURNS, CHAT_MIN_TURNS, FREE_GOAL, type Character } from "./characters";
 import { CEFR, guideId, levelsOf, storyId, type Course, type CourseLevel, type Cefr } from "./course";
@@ -402,14 +402,18 @@ export function tutorTurn(c: Base & { about?: string[]; coach?: string; cue?: st
 
 // ---- Story moments (#225): the next unlocked cue joins the persona prompt at the start of a talk ----
 
-/** The next story moment the learner has unlocked but not yet seen, as one cue for the persona prompt; "" when there is none.
- *  Read once when the talk/call starts. A custom tutor's package is untrusted, so its cue is bounded like its persona. */
+/** The next story moment the learner has unlocked but not yet shared, as one cue for the persona prompt; "" when there is none.
+ *  Read once when the talk/call starts, and that cue counts as shared: `seen` moves past it, forward-only, so the next
+ *  talk picks the next moment. A custom tutor's package is untrusted, so its cue is fenced like its persona. */
 export async function storyCue(profileId: number | null | undefined, characterId: string, ch: Character): Promise<string> {
   if (!profileId || !ch.story?.length) return "";
   try {
     const rel = await relationshipFor(profileId, characterId);
-    const moment = nextMoment(levelOf(rel?.xp ?? 0), rel?.seen ?? 0, ch.story);
-    return moment ? storyInPrompt(ch, moment.text) : "";
+    const seen = Math.max(0, rel?.seen ?? 0);
+    const moment = nextMoment(levelOf(rel?.xp ?? 0), seen, ch.story);
+    if (!moment) return "";
+    await markMomentsSeen(profileId, characterId, seen + 1);
+    return storyInPrompt(ch, moment.text);
   } catch (e) { log.error("relationship", "story cue failed", e); return ""; }
 }
 

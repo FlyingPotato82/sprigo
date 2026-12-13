@@ -540,7 +540,7 @@
         "dayTrip": "Organiser une excursion"
       }
     },
-    "pickTopic": "De quoi voulez-vous parler, {{name}} et toi ?",
+    "pickTopic": "De quoi voulez-vous parler, {{name}} et toi ?",
     "levelRing": "{{name}}, niveau {{level}}",
     "levelRingProgress": "{{xp}} sur {{need}} XP avant le niveau suivant",
     "levelUp": "{{name}} a atteint le niveau {{level}} !",
