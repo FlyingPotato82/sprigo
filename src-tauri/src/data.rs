@@ -264,6 +264,152 @@ pub fn install_db(src: String, dir: String) -> Result<(), String> {
     std::fs::rename(&part, dir.join(DB)).map_err(err)
 }
 
+// ---- Developer logs (#232) ----
+
+const LOGS: &str = "logs";
+/// `log_read` never returns more than this: bigger files give their tail plus a marker line.
+const LOG_READ_CAP: u64 = 5 * 1024 * 1024;
+
+/// `talk/<file>` or `app/<file>` — exactly one known prefix and one plain file name, so a name from the webview
+/// cannot leave `<dir>/logs`. A `:` and the Windows device names are refused everywhere: the data folder can be
+/// synced to another platform and must not mean something else there.
+fn log_name(name: &str) -> Result<(&str, &str), String> {
+    let (sub, file) = name.split_once('/').ok_or_else(|| format!("bad log name: {name}"))?;
+    let plain = !file.is_empty()
+        && file != "."
+        && file != ".."
+        && !file.contains(['/', '\\', ':', '\0'])
+        && !reserved_device(file);
+    if !plain || name.contains('\\') || !matches!(sub, "talk" | "app") {
+        return Err(format!("bad log name: {name}"));
+    }
+    Ok((sub, file))
+}
+
+/// `CON`, `PRN`, `AUX`, `NUL`, `COM1`-`COM9` and `LPT1`-`LPT9`, with or without an extension: Windows opens those
+/// as devices, not files, wherever the folder is.
+fn reserved_device(file: &str) -> bool {
+    let stem = file.split('.').next().unwrap_or_default().to_ascii_uppercase();
+    matches!(stem.as_str(), "CON" | "PRN" | "AUX" | "NUL")
+        || (stem.len() == 4
+            && (stem.starts_with("COM") || stem.starts_with("LPT"))
+            && matches!(stem.as_bytes()[3], b'1'..=b'9'))
+}
+
+fn log_path(dir: &str, name: &str) -> Result<PathBuf, String> {
+    let (sub, file) = log_name(name)?;
+    Ok(Path::new(dir).join(LOGS).join(sub).join(file))
+}
+
+/// Appends one batch of lines, creating `logs/<sub>/` on the first write. A final newline is added when the batch
+/// has none, so one event stays on one line.
+#[tauri::command]
+pub fn log_append(dir: String, name: String, text: String) -> Result<(), String> {
+    use std::io::Write;
+    let path = log_path(&dir, &name)?;
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent).map_err(err)?;
+    }
+    let mut f = std::fs::OpenOptions::new().create(true).append(true).open(&path).map_err(err)?;
+    f.write_all(text.as_bytes()).map_err(err)?;
+    if !text.is_empty() && !text.ends_with('\n') {
+        f.write_all(b"\n").map_err(err)?;
+    }
+    Ok(())
+}
+
+/// One file in `logs/`; the field names are the JS contract (hence `modified_ms`, not camelCase).
+#[derive(serde::Serialize)]
+pub struct LogFile {
+    name: String,
+    size: u64,
+    modified_ms: u64,
+}
+
+/// The files in `logs/<sub>` as `(<sub>/<file>, path, metadata)`; a folder that is not there is simply empty.
+fn log_files(dir: &str, sub: &str) -> Result<Vec<(String, PathBuf, std::fs::Metadata)>, String> {
+    let folder = Path::new(dir).join(LOGS).join(sub);
+    let rd = match std::fs::read_dir(&folder) {
+        Ok(rd) => rd,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(e) => return Err(err(e)),
+    };
+    let mut out = Vec::new();
+    for entry in rd {
+        let entry = entry.map_err(err)?;
+        // A sweep can remove a file between read_dir and metadata; that file is just not listed.
+        let Ok(meta) = entry.metadata() else { continue };
+        if meta.is_file() {
+            out.push((format!("{sub}/{}", entry.file_name().to_string_lossy()), entry.path(), meta));
+        }
+    }
+    Ok(out)
+}
+
+fn modified_ms(meta: &std::fs::Metadata) -> u64 {
+    meta.modified().ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map(|d| d.as_millis() as u64).unwrap_or(0)
+}
+
+/// Both subfolders, newest first.
+#[tauri::command]
+pub fn log_list(dir: String) -> Result<Vec<LogFile>, String> {
+    let mut out = Vec::new();
+    for (name, _, meta) in log_files(&dir, "talk")?.into_iter().chain(log_files(&dir, "app")?) {
+        out.push(LogFile { name, size: meta.len(), modified_ms: modified_ms(&meta) });
+    }
+    out.sort_by(|a, b| b.modified_ms.cmp(&a.modified_ms).then_with(|| b.name.cmp(&a.name)));
+    Ok(out)
+}
+
+/// The whole file, or its last 5 MB with a JSON marker line in front (every other line is still one event).
+#[tauri::command]
+pub fn log_read(dir: String, name: String) -> Result<String, String> {
+    use std::io::{Read, Seek, SeekFrom};
+    let path = log_path(&dir, &name)?;
+    let mut f = std::fs::File::open(&path).map_err(err)?;
+    let size = f.metadata().map_err(err)?.len();
+    let mut buf = Vec::new();
+    if size > LOG_READ_CAP {
+        f.seek(SeekFrom::End(-(LOG_READ_CAP as i64))).map_err(err)?;
+        buf.reserve(LOG_READ_CAP as usize);
+    }
+    f.read_to_end(&mut buf).map_err(err)?;
+    let text = String::from_utf8_lossy(&buf);
+    if size <= LOG_READ_CAP {
+        return Ok(text.into_owned());
+    }
+    // The first line of the tail is cut mid-way; start after it so every line is a whole event.
+    let tail = text.split_once('\n').map_or("", |(_, rest)| rest);
+    Ok(format!("{{\"type\":\"truncated\",\"size\":{size},\"shown\":{}}}\n{tail}", tail.len()))
+}
+
+/// Deletes the named files; one that is already gone is not an error. Every name is checked before the first
+/// delete, so one bad name removes nothing.
+#[tauri::command]
+pub fn log_remove(dir: String, names: Vec<String>) -> Result<(), String> {
+    let paths = names.iter().map(|name| log_path(&dir, name)).collect::<Result<Vec<_>, _>>()?;
+    for path in paths {
+        match std::fs::remove_file(path) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(err(e)),
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
+/// Removes the files in `logs/talk` and `logs/app` modified before `cutoff_ms` (milliseconds since the epoch — the
+/// caller passes `now - 14 days`), creating nothing. Returns how many were removed.
+#[tauri::command]
+pub fn log_sweep(dir: String, cutoff_ms: u64) -> Result<u64, String> {
+    let mut removed = 0;
+    for (_, path, meta) in log_files(&dir, "talk")?.into_iter().chain(log_files(&dir, "app")?) {
+        if modified_ms(&meta) < cutoff_ms && std::fs::remove_file(&path).is_ok() {
+            removed += 1;
+        }
+    }
+    Ok(removed)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -318,6 +464,103 @@ mod tests {
         lock_remove(s(&dir));
         assert_eq!(lock_read(s(&dir)).unwrap().device, "other-mac");
         assert!(backups_remove(s(&dir), "../sprigo.lock".into()).is_err());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn log_name_takes_one_known_prefix_and_a_plain_file() {
+        assert_eq!(log_name("talk/x.jsonl").unwrap(), ("talk", "x.jsonl"));
+        for ok in ["talk/2026-12-12_abc.jsonl", "app/2026-12-12.jsonl"] {
+            assert!(log_name(ok).is_ok(), "{ok}");
+        }
+        for bad in [
+            "",
+            "..",
+            "/etc/x",
+            "talk/../../x",
+            "x.jsonl",
+            "talk/a/b.jsonl",
+            "app/..",
+            "talk/",
+            "logs/talk/x.jsonl",
+            r"talk\2026-12-12.jsonl",
+            "talk/C:evil",
+            "talk/C:",
+            "talk/NUL",
+            "app/con.jsonl",
+        ] {
+            assert!(log_name(bad).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn log_files_append_list_read_remove_and_sweep() {
+        let dir = temp("logs");
+        let name = "talk/2026-12-12_abc.jsonl";
+        log_append(s(&dir), name.into(), "{\"a\":1}\n".into()).unwrap();
+        log_append(s(&dir), name.into(), "{\"a\":2}\n".into()).unwrap();
+        log_append(s(&dir), "app/2026-12-12.jsonl".into(), "{\"b\":1}\n".into()).unwrap();
+
+        let files = log_list(s(&dir)).unwrap();
+        let mut names: Vec<&str> = files.iter().map(|f| f.name.as_str()).collect();
+        names.sort();
+        assert_eq!(names, ["app/2026-12-12.jsonl", name]);
+        assert_eq!(files.iter().find(|f| f.name == name).unwrap().size, 16);
+
+        assert_eq!(log_read(s(&dir), name.into()).unwrap(), "{\"a\":1}\n{\"a\":2}\n");
+        assert!(log_read(s(&dir), "../sprigo.db".into()).is_err());
+
+        // `cutoff_ms` is a cutoff: nothing is that old yet, then everything is.
+        assert_eq!(log_sweep(s(&dir), 1).unwrap(), 0);
+        assert_eq!(log_list(s(&dir)).unwrap().len(), 2);
+        assert_eq!(log_sweep(s(&dir), now_ms() + 1_000).unwrap(), 2);
+        assert!(log_list(s(&dir)).unwrap().is_empty());
+
+        log_append(s(&dir), name.into(), "{}\n".into()).unwrap();
+        log_remove(s(&dir), vec![name.into(), "app/gone.jsonl".into()]).unwrap();
+        assert!(log_list(s(&dir)).unwrap().is_empty());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn log_list_is_newest_first_and_creates_no_folder() {
+        let dir = temp("logs-order");
+        assert!(log_list(s(&dir)).unwrap().is_empty());
+        assert_eq!(log_sweep(s(&dir), u64::MAX).unwrap(), 0);
+        assert!(!dir.join(LOGS).exists());
+
+        log_append(s(&dir), "talk/a.jsonl".into(), "{}".into()).unwrap();
+        log_append(s(&dir), "app/b.jsonl".into(), "{}\n".into()).unwrap();
+        // `log_append` ends a batch that came without its last newline.
+        assert_eq!(log_read(s(&dir), "talk/a.jsonl".into()).unwrap(), "{}\n");
+        for (name, ms) in [("talk/a.jsonl", 1_000u64), ("app/b.jsonl", 2_000u64)] {
+            let f = std::fs::File::options().write(true).open(log_path(&s(&dir), name).unwrap()).unwrap();
+            f.set_modified(UNIX_EPOCH + std::time::Duration::from_millis(ms)).unwrap();
+        }
+        let names: Vec<String> = log_list(s(&dir)).unwrap().into_iter().map(|f| f.name).collect();
+        assert_eq!(names, ["app/b.jsonl", "talk/a.jsonl"]);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn log_read_a_big_file_returns_its_tail_and_a_marker() {
+        let dir = temp("logs-big");
+        let name = "app/big.jsonl";
+        let path = log_path(&s(&dir), name).unwrap();
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        let line = format!("{{\"pad\":\"{}\"}}\n", "x".repeat(1024));
+        let mut body = String::new();
+        while body.len() as u64 <= LOG_READ_CAP + 1024 * 1024 {
+            body.push_str(&line);
+        }
+        std::fs::write(&path, &body).unwrap();
+
+        let out = log_read(s(&dir), name.into()).unwrap();
+        assert!(out.starts_with("{\"type\":\"truncated\","), "{}", &out[..32]);
+        assert!(out.len() as u64 <= LOG_READ_CAP + 128, "{}", out.len());
+        for line in out.lines() {
+            serde_json::from_str::<serde_json::Value>(line).unwrap();
+        }
         std::fs::remove_dir_all(dir).unwrap();
     }
 }
