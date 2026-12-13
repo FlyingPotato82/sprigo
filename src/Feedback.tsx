@@ -6,7 +6,7 @@ import { useApp } from "./store";
 import { getSetting } from "./db";
 import { openLink } from "./Help";
 import {
-  BODY_MAX, COMMENT_MAX, KINDS, SURVEYS_CHECK, SURVEYS_DONE, doneIds, fetchActiveSurvey, feedbackProblem,
+  BODY_MAX, COMMENT_MAX, KINDS, SURVEYS_CHECK, SURVEYS_DONE, doneIds, fetchActiveSurvey, feedbackProblem, refused,
   sendFeedback, sendSurveyResponse, surveyCheckOn, withDone, type FeedbackKind, type Survey,
 } from "./feedback";
 
@@ -29,7 +29,8 @@ export function FeedbackSheet() {
     if (problem) { setErr(t(`feedback.${problem}`, { max: BODY_MAX })); return; }
     setBusy(true); setErr("");
     // A failed send keeps the text and the sheet: nothing was delivered, so the learner can try again.
-    try { await sendFeedback({ kind, body }); setSent(true); } catch { setErr(t("feedback.error")); }
+    try { await sendFeedback({ kind, body }); setSent(true); }
+    catch (e) { setErr(t(refused(e) ? "feedback.rejected" : "feedback.error")); }
     finally { setBusy(false); }
   };
 
@@ -56,7 +57,7 @@ export function FeedbackSheet() {
       </label>
       <div className="od-row" style={gap("var(--s-3)")}>
         <span className="muted small od-fill">{t("feedback.anonymous")}</span>
-        <span className="muted small" aria-live="polite">{t("feedback.counter", { n: body.length, max: BODY_MAX })}</span>
+        <span className="muted small" aria-live="off">{t("feedback.counter", { n: body.length, max: BODY_MAX })}</span>
       </div>
       {err && <p className="small" role="alert" style={{ color: "var(--red)" }}>{err}</p>}
       <div className="od-stack sheet-actions" style={gap("var(--s-3)")}>
@@ -89,6 +90,9 @@ function surveyOnce(lang: string) {
   return asked;
 }
 
+/** Turning the check off in Settings calls this, so a survey fetched earlier this session cannot show again. */
+export function forgetSurvey() { asked = Promise.resolve(null); }
+
 /** At most one survey on the Learn screen: answer it, or dismiss it for good. Silent unless there is one to show. */
 export function SurveyCard() {
   const { t, i18n } = useTranslation();
@@ -113,12 +117,12 @@ export function SurveyCard() {
     setBusy(true); setErr("");
     // The server checks the `en` label at the chosen index; the learner saw the localized one.
     try { await sendSurveyResponse(survey.id, survey.optionKeys[choice] ?? survey.options[choice], comment); markDone(survey.id); setSurvey(null); }
-    catch { setErr(t("feedback.error")); }
+    catch (e) { setErr(t(refused(e) ? "feedback.survey.rejected" : "feedback.error")); }
     finally { setBusy(false); }
   };
 
   return (
-    <section className="card" aria-label={t("feedback.survey.title")} style={{ marginTop: "var(--s-6)" }}>
+    <section className="card" aria-label={t("feedback.survey.title")} style={{ marginTop: "var(--s-6)", overflowWrap: "anywhere" }}>
       <div className="od-row" style={gap("var(--s-3)")}>
         <b className="od-fill">{t("feedback.survey.title")}</b>
         <button className="link-btn small" onClick={dismiss}>{t("feedback.survey.dismiss")}</button>

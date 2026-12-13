@@ -1,6 +1,6 @@
 // Developer mode (#232, step 3): seven taps on the version label unlock it, the log browser itself lives on the
 // desktop. The e2e build is the web one, so the switch is unlocked and stored but never shown.
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures/test";
 import { mockOllama } from "./mockAi";
 
 test.beforeEach(async ({ page }) => {

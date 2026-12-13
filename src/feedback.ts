@@ -35,6 +35,10 @@ export const SURVEYS_CHECK = "surveys.check";
 /** Survey ids answered or dismissed on this device, so nothing is asked twice. */
 export const SURVEYS_DONE = "sprigo.surveys.done";
 const DONE_MAX = 50;
+/** Server text is drawn as-is, so it is bounded: a survey that breaks these is dropped, never shown clipped. */
+export const QUESTION_MAX = 500;
+export const OPTION_MAX = 120;
+export const OPTIONS_MAX = 10;
 
 export type Survey = {
   id: string;
@@ -89,20 +93,22 @@ function localized(value: unknown, lang: string): unknown {
 const strings = (v: unknown): string[] =>
   Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && !!x.trim()).map((x) => x.trim()) : [];
 
-/** A survey the UI can draw, or null when the row is incomplete (no question, fewer than two options). */
+/** A survey the UI can draw, or null when the row is incomplete or breaks the size caps. */
 export function surveyOf(raw: RawSurvey, lang: string): Survey | null {
   if (raw.id === undefined || raw.id === null || raw.id === "") return null;
   const question = localized(raw.question_json, lang);
   const options = strings(localized(raw.options_json, lang));
   if (typeof question !== "string" || !question.trim() || options.length < 2) return null;
+  const text = question.trim();
+  if (text.length > QUESTION_MAX || options.length > OPTIONS_MAX || options.some((o) => o.length > OPTION_MAX)) return null;
   const comment = raw.allow_comment;
   // The server validates `option` against `options_json.en`; a missing or short English list falls back per index.
   const en = strings(localized(raw.options_json, "en"));
   return {
     id: String(raw.id),
-    question: question.trim(),
+    question: text,
     options,
-    optionKeys: options.map((text, i) => en[i] ?? text),
+    optionKeys: options.map((t, i) => en[i] ?? t),
     allowComment: comment === true || comment === 1 || comment === "1",
   };
 }
@@ -144,13 +150,22 @@ export function platformName(): string {
     : /Mac/.test(ua) ? "macos" : /Win/.test(ua) ? "windows" : /Linux|X11/.test(ua) ? "linux" : "unknown";
 }
 
+/** A request the server answered with a non-2xx status. Anything else thrown is a network failure. */
+export class ApiError extends Error {
+  status: number;
+  constructor(path: string, status: number) { super(`${path}: ${status}`); this.status = status; }
+}
+
+/** The server refused the request itself (4xx): retrying the same text is pointless, so the sheet says so. */
+export const refused = (e: unknown) => e instanceof ApiError && e.status >= 400 && e.status < 500;
+
 /** Tauri's own HTTP client, which bypasses CORS as src/Update.tsx does; the web edition uses plain fetch. */
 async function request(path: string, init: { method?: string; headers?: Record<string, string>; body?: string }): Promise<unknown> {
   const url = FEEDBACK_API + path;
   const r = isTauri()
     ? await (await import("@tauri-apps/plugin-http")).fetch(url, init)
     : await fetch(url, init);
-  if (!r.ok) throw new Error(`${path}: ${r.status}`);
+  if (!r.ok) throw new ApiError(path, r.status);
   return r.json().catch(() => null); // the writes answer with no body worth reading
 }
 

@@ -1,6 +1,6 @@
 // #233: feedback and surveys in the dev build, with the Castra API mocked. The real Worker is not deployed yet, so
 // these tests pin the client side of the contract documented in src/feedback.ts.
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures/test";
 import { mockOllama } from "./mockAi";
 
 const API = "https://sprigo.mehmetozer.dev";
@@ -117,7 +117,7 @@ test("Not now dismisses the survey for good", async ({ page }) => {
   await expect(page.getByRole("region", { name: "A quick question" })).toHaveCount(0);
 });
 
-test("with the survey check off, a later session makes no request", async ({ page }) => {
+test("with the survey check off, the cached survey is dropped and a later session asks nothing", async ({ page }) => {
   const api = await mockFeedback(page, { survey: SURVEY });
   await onboard(page);
   const before = api.checks(); // the first session is on by default, so it may already have asked once
@@ -127,11 +127,16 @@ test("with the survey check off, a later session makes no request", async ({ pag
   await toggle.click();
   await expect(toggle).toHaveAttribute("aria-checked", "false");
 
-  await page.reload(); // the stored opt-out is what a later launch reads
-  await page.getByRole("tab", { name: "Privacy & data" }).click();
-  await expect(page.getByRole("switch", { name: "Check for surveys" })).toHaveAttribute("aria-checked", "false");
+  // The survey this session already fetched is dropped: no card, and no second request for it.
   await page.getByRole("button", { name: "Learn" }).click();
   await expect(page.getByText("Greetings & Introductions")).toBeVisible();
+  await expect(page.getByRole("region", { name: "A quick question" })).toHaveCount(0);
+  await page.waitForTimeout(300);
+  expect(api.checks()).toBe(before);
+
+  await page.reload(); // a new session on the Learn screen, where the stored opt-out is read
+  await expect(page.getByText("Greetings & Introductions")).toBeVisible();
+  await expect(page.getByRole("region", { name: "A quick question" })).toHaveCount(0);
   await page.waitForTimeout(300); // the check, if it were made, would already be on the wire
   expect(api.checks()).toBe(before);
 });

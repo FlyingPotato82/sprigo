@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  BODY_MAX, cleanBody, doneIds, feedbackProblem, idValue, pickSurvey, surveyCheckOn, surveyList, surveyOf, withDone,
+  BODY_MAX, OPTION_MAX, OPTIONS_MAX, QUESTION_MAX, ApiError, cleanBody, doneIds, feedbackProblem, idValue, pickSurvey,
+  refused, surveyCheckOn, surveyList, surveyOf, withDone,
 } from "./feedback.ts";
 
 const map = (o: unknown) => JSON.stringify(o);
@@ -77,6 +78,24 @@ test("surveyOf: a broken row is skipped, never drawn half", () => {
   assert.equal(surveyOf({ ...ok, options_json: map({ en: ["only one"] }) }, "en"), null, "needs two options");
   assert.equal(surveyOf({ ...ok, options_json: "oops" }, "en"), null);
   assert.deepEqual(surveyOf({ ...ok, options_json: map({ en: [" A ", "", "B"] }) }, "en")!.options, ["A", "B"], "blank options dropped");
+});
+
+test("surveyOf: oversized server text drops the survey instead of drawing it", () => {
+  const row = (question: string, options: string[]) => ({ id: 1, question_json: map({ en: question }), options_json: map({ en: options }) });
+  assert.ok(surveyOf(row("q".repeat(QUESTION_MAX), ["A", "B"]), "en"), "at the caps");
+  assert.equal(surveyOf(row("q".repeat(QUESTION_MAX + 1), ["A", "B"]), "en"), null);
+  assert.ok(surveyOf(row("Q?", Array.from({ length: OPTIONS_MAX }, (_, i) => `O${i}`)), "en"), "ten options");
+  assert.equal(surveyOf(row("Q?", Array.from({ length: OPTIONS_MAX + 1 }, (_, i) => `O${i}`)), "en"), null);
+  assert.ok(surveyOf(row("Q?", ["A", "b".repeat(OPTION_MAX)]), "en"), "an option at the cap");
+  assert.equal(surveyOf(row("Q?", ["A", "b".repeat(OPTION_MAX + 1)]), "en"), null);
+});
+
+test("refused: a 4xx is the server refusing, a 5xx or a network failure is not", () => {
+  assert.equal(refused(new ApiError("/api/feedback", 400)), true);
+  assert.equal(refused(new ApiError("/api/feedback", 413)), true);
+  assert.equal(refused(new ApiError("/api/feedback", 500)), false);
+  assert.equal(refused(new TypeError("Failed to fetch")), false);
+  assert.equal(refused(new Error("boom")), false);
 });
 
 test("pickSurvey: the first survey this device has not answered", () => {

@@ -726,7 +726,7 @@
       }
     },
     "surveys": "Rechercher des sondages",
-    "surveysDesc": "Au démarrage, Sprigo demande au plus une question courte et l'affiche sur l'écran Apprendre. Désactive pour ne jamais faire cette requête.",
+    "surveysDesc": "Quand tu ouvres l'écran Apprendre, Sprigo demande au plus une question courte et l'affiche là. Désactive pour ne jamais faire cette requête.",
     "sendFeedback": "Retour",
     "sendFeedbackDesc": "Une idée, un bug, quelque chose qui manque. C'est anonyme et envoyé seulement quand tu appuies sur Envoyer."
   },
@@ -1500,7 +1500,9 @@
       "title": "Une question rapide",
       "dismiss": "Pas maintenant",
       "send": "Envoyer la réponse",
-      "comment": "Quelque chose à ajouter ? (Facultatif)"
-    }
+      "comment": "Quelque chose à ajouter ? (Facultatif)",
+      "rejected": "Le serveur n'a pas accepté cette réponse. Réessaie plus tard."
+    },
+    "rejected": "Le serveur n'a pas accepté ce message. Raccourcis-le ou ouvre un ticket sur GitHub."
   }
 }

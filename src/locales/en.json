@@ -698,7 +698,7 @@
       }
     },
     "surveys": "Check for surveys",
-    "surveysDesc": "At launch Sprigo asks for at most one short question and shows it on the Learn screen. Turn off to never make that request.",
+    "surveysDesc": "When you open the Learn screen, Sprigo asks for at most one short question and shows it there. Turn off to never make that request.",
     "sendFeedback": "Feedback",
     "sendFeedbackDesc": "An idea, a bug, something missing. It is anonymous and only sent when you press Send."
   },
@@ -1463,7 +1463,9 @@
       "title": "A quick question",
       "dismiss": "Not now",
       "send": "Send answer",
-      "comment": "Anything to add? (Optional)"
-    }
+      "comment": "Anything to add? (Optional)",
+      "rejected": "The server didn't accept this answer. Try again later."
+    },
+    "rejected": "The server didn't accept this message. Shorten it, or open an issue on GitHub."
   }
 }

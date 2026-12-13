@@ -698,7 +698,7 @@
       }
     },
     "surveys": "Kérdőívek keresése",
-    "surveysDesc": "Indításkor a Sprigo legfeljebb egy rövid kérdést kér, és megjeleníti a Tanulás képernyőn. Kapcsold ki, ha soha ne induljon ez a kérés.",
+    "surveysDesc": "Amikor megnyitod a Tanulás képernyőt, a Sprigo legfeljebb egy rövid kérdést kér, és ott megjeleníti. Kapcsold ki, ha soha ne induljon ez a kérés.",
     "sendFeedback": "Visszajelzés",
     "sendFeedbackDesc": "Ötlet, hiba, valami hiányzó. Névtelen, és csak a Küldés gombra kattintva megy el."
   },
@@ -1463,7 +1463,9 @@
       "title": "Egy rövid kérdés",
       "dismiss": "Most nem",
       "send": "Válasz küldése",
-      "comment": "Van hozzáfűznivalód? (Nem kötelező)"
-    }
+      "comment": "Van hozzáfűznivalód? (Nem kötelező)",
+      "rejected": "A szerver nem fogadta el ezt a választ. Próbáld később."
+    },
+    "rejected": "A szerver nem fogadta el ezt az üzenetet. Rövidítsd le, vagy nyiss hibajegyet a GitHubon."
   }
 }

@@ -694,7 +694,7 @@
       }
     },
     "surveys": "Anketleri denetle",
-    "surveysDesc": "Açılışta Sprigo en fazla bir kısa soru ister ve Öğren ekranında gösterir. Bu isteğin hiç yapılmaması için kapat.",
+    "surveysDesc": "Öğren ekranını açtığında Sprigo en fazla bir kısa soru ister ve orada gösterir. Bu isteğin hiç yapılmaması için kapat.",
     "sendFeedback": "Geri bildirim",
     "sendFeedbackDesc": "Bir fikir, bir hata, eksik bir şey. Anonimdir ve yalnızca Gönder'e bastığında iletilir."
   },
@@ -1455,7 +1455,9 @@
       "title": "Kısa bir soru",
       "dismiss": "Şimdi değil",
       "send": "Yanıtı gönder",
-      "comment": "Eklemek istediğin bir şey? (İsteğe bağlı)"
-    }
+      "comment": "Eklemek istediğin bir şey? (İsteğe bağlı)",
+      "rejected": "Sunucu bu yanıtı kabul etmedi. Sonra yeniden dene."
+    },
+    "rejected": "Sunucu bu iletiyi kabul etmedi. Kısalt ya da GitHub'da bir sorun aç."
   }
 }

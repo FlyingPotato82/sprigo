@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "./fixtures/test";
 import { ANSWER, BANK, PAIRS, mockOllama } from "./mockAi";
 
 // Chromium's fake microphone (a beeping tone), no permission prompt. Speech goes to a mocked Deepgram, the one

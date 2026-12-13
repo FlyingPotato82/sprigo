@@ -1,5 +1,5 @@
 // Blank-window regression: a render throw must show the error screen, never a blank page.
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures/test";
 import { mockOllama } from "./mockAi";
 
 test.beforeEach(async ({ page }) => { await mockOllama(page); });

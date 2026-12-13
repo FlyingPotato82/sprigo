@@ -22,7 +22,7 @@ import { InfoTip, SttRow, TtsRow } from "./VoiceSettings";
 import { Icon, type IconName } from "../icons";
 import { HelpButton, HelpSheet, openLink } from "../Help";
 import { SURVEYS_CHECK, surveyCheckOn } from "../feedback";
-import { FeedbackSheet } from "../Feedback";
+import { FeedbackSheet, forgetSurvey } from "../Feedback";
 
 const TEXT_SIZES = [1, 1.15, 1.3];
 const gap = (g: string) => ({ "--od-gap": g }) as React.CSSProperties;
@@ -504,6 +504,7 @@ function SurveyRow() {
   const turn = async (v: boolean) => {
     const mine = ++intent.current;
     setOn(v); // the switch answers at once; a failed write puts it back
+    if (!v) forgetSurvey(); // a survey already fetched this session must not show after this
     try { await setSetting(SURVEYS_CHECK, v ? null : "0"); }
     catch (e) { if (intent.current === mine) setOn(!v); toast(String(e)); }
   };

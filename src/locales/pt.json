@@ -726,7 +726,7 @@
       }
     },
     "surveys": "Procurar inquéritos",
-    "surveysDesc": "No arranque, o Sprigo pede no máximo uma pergunta curta e mostra-a no ecrã Aprender. Desliga para nunca fazer esse pedido.",
+    "surveysDesc": "Ao abrir o ecrã Aprender, o Sprigo pede no máximo uma pergunta curta e mostra-a aí. Desliga para nunca fazer esse pedido.",
     "sendFeedback": "Comentários",
     "sendFeedbackDesc": "Uma ideia, um erro, algo em falta. É anónimo e só é enviado quando carregas em Enviar."
   },
@@ -1500,7 +1500,9 @@
       "title": "Uma pergunta rápida",
       "dismiss": "Agora não",
       "send": "Enviar resposta",
-      "comment": "Algo a acrescentar? (Opcional)"
-    }
+      "comment": "Algo a acrescentar? (Opcional)",
+      "rejected": "O servidor não aceitou esta resposta. Tenta mais tarde."
+    },
+    "rejected": "O servidor não aceitou esta mensagem. Encurta-a ou abre um problema no GitHub."
   }
 }

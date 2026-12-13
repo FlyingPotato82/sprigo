@@ -22,7 +22,9 @@ tauri = { version = "2", features = [] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tauri-plugin-sql = { version = "2.5.0", features = ["sqlite"] }
-tauri-plugin-http = { version = "~2.9", features = ["blocking"] }
+# No cookie jar (#233): nothing here signs in, and the feedback API must never set a cookie. Feature list mirrors the
+# crate's defaults minus `cookies` (tauri-plugin-http 2.9.0) plus `blocking`.
+tauri-plugin-http = { version = "~2.9", default-features = false, features = ["rustls-tls", "http2", "charset", "system-proxy", "blocking"] }
 keyring = { version = "3", features = ["apple-native", "windows-native", "sync-secret-service"] }
 tauri-plugin-notification = "~2.8"
 tauri-plugin-autostart = "~2.7"
