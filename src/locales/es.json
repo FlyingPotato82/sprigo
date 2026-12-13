@@ -696,6 +696,9 @@
     "edit": "Editar",
     "betaUpdates": "Actualizaciones beta",
     "betaUpdatesDesc": "Recibe las versiones de prueba antes que nadie. Pueden tener errores; también sigues recibiendo todas las versiones normales.",
+    "devMode": "Developer mode",
+    "devModeDesc": "Writes a local log of tutor calls, chats and app events to the data folder, so a problem can be looked at afterwards. Nothing is sent anywhere; files are deleted after 14 days.",
+    "devModeUnlocked": "Developer mode unlocked",
     "usage": {
       "title": "Uso de tokens",
       "details": "Detalles",
@@ -722,6 +725,27 @@
         "title": "Títulos"
       }
     }
+  },
+  "devLogs": {
+    "title": "Logs",
+    "open": "Open the logs",
+    "talk": "Tutor calls",
+    "app": "App",
+    "loading": "Loading…",
+    "empty": "No logs yet. With Developer mode on, a call or a chat writes one here.",
+    "emptyFile": "This file has no events.",
+    "failed": "That didn't work: {{error}}",
+    "openFolder": "Open folder",
+    "copy": "Copy file",
+    "copied": "Copied to the clipboard",
+    "copyFailed": "Could not copy the file",
+    "back": "Back",
+    "deleteAll": "Delete all",
+    "deleteConfirm": "Every log file is deleted. This can't be undone.",
+    "deleted": "All logs deleted",
+    "truncated": "This file is large: showing the last {{shown}} of {{size}}.",
+    "capped": "Only the newest {{events}} events are shown.",
+    "raw": "Raw JSON"
   },
   "rail": {
     "label": "Progreso",

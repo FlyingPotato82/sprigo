@@ -664,6 +664,9 @@
     "edit": "Düzenle",
     "betaUpdates": "Beta güncellemeleri",
     "betaUpdatesDesc": "Test sürümlerini herkesten önce al. Hata içerebilirler; normal sürümleri de almaya devam edersin.",
+    "devMode": "Geliştirici modu",
+    "devModeDesc": "Eğitmen görüşmelerinin, sohbetlerin ve uygulama olaylarının yerel bir günlüğünü veri klasörüne yazar; böylece bir sorun sonradan incelenebilir. Hiçbir yere gönderilmez; dosyalar 14 gün sonra silinir.",
+    "devModeUnlocked": "Geliştirici modu açıldı",
     "usage": {
       "title": "Token kullanımı",
       "details": "Ayrıntılar",
@@ -690,6 +693,27 @@
         "title": "Başlıklar"
       }
     }
+  },
+  "devLogs": {
+    "title": "Günlükler",
+    "open": "Günlükleri aç",
+    "talk": "Eğitmen görüşmeleri",
+    "app": "Uygulama",
+    "loading": "Yükleniyor…",
+    "empty": "Burada henüz günlük yok. Geliştirici modu açıkken bir görüşme ya da sohbet buraya bir dosya yazar.",
+    "emptyFile": "Bu dosyada olay yok.",
+    "failed": "Bu işe yaramadı: {{error}}",
+    "openFolder": "Klasörü aç",
+    "copy": "Dosyayı kopyala",
+    "copied": "Panoya kopyalandı",
+    "copyFailed": "Dosya kopyalanamadı",
+    "back": "Geri",
+    "deleteAll": "Tümünü sil",
+    "deleteConfirm": "Bütün günlük dosyaları silinir. Bu geri alınamaz.",
+    "deleted": "Tüm günlükler silindi",
+    "truncated": "Bu dosya büyük: son {{shown}} / {{size}} gösteriliyor.",
+    "capped": "Yalnızca en yeni {{events}} olay gösteriliyor.",
+    "raw": "Ham JSON"
   },
   "rail": {
     "label": "İlerleme",
