@@ -15,7 +15,7 @@ import { FREE_CONTEXT, RECENT, baselineOf, learnerState, nextHint, summarize, ty
 import { Face, type FaceState } from "./face/Face";
 import { Avatar } from "./screens/Profiles";
 import { type Character, type CharacterId } from "./characters";
-import { judge, learnerFacts, loadPractice, rememberSession, tutorTurn } from "./lessons";
+import { judge, learnerFacts, loadPractice, rememberSession, storyCue, tutorTurn } from "./lessons";
 import { inlineName, remembersLearner } from "./tutors";
 import { warmUp } from "./ai";
 import { FILLER_MS, NOTES_MAX, currentUnit, filler, isNoise, mergeInput, partialSay, sentences, silenceDelay, spokenText, type TutorEvent, type TutorMsg, type TutorReply } from "./tutor";
@@ -54,6 +54,7 @@ export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
   usePrewarm(lang, ch.gender);
   useEffect(warmUp, []);
   const about = useMemo(() => (profile ? learnerFacts(profile.id) : Promise.resolve([])), [profile?.id]); // loaded once per call
+  const cue = useMemo(() => storyCue(profile?.id, who, ch), [profile?.id]); // #225: the next unlocked moment, read once per call
   const usual = useMemo(() => (profile ? db.speechBaseline(profile.id).catch(() => null) : Promise.resolve(null)), [profile?.id]);
 
   const c = useRef<Call>({ hist: [], notes: "", last: null, queue: [], fixes: [], nudges: 0, fills: 0, running: false, over: false, opened: false, micOn: false, paused: false, failed: null, cut: null, speaking: false, micStarting: false, camStarting: false, pr: null, pending: null, pxp: 0, judging: false, speech: [], silences: 0, mood: { state: "neutral", turns: 0 } }).current;
@@ -207,7 +208,7 @@ export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
       const mood = nextHint(c.mood, learnerState(said, (await usual) ?? baselineOf(said.slice(0, -RECENT))));
       c.mood = mood.prev;
       mark("req");
-      const r = await tutorTurn({ course, level: enrollment.level, native: profile.native_lang, about: facts, coach: mood.hint }, ch, unit, c.hist, c.notes, e, describePractice(c.pr, topics), onText);
+      const r = await tutorTurn({ course, level: enrollment.level, native: profile.native_lang, about: facts, coach: mood.hint, cue: await cue }, ch, unit, c.hist, c.notes, e, describePractice(c.pr, topics), onText);
       mark("llm");
       if (c.over) return true;
       rateTurns(ats);

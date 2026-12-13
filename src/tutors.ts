@@ -2,6 +2,7 @@
 // the screens use. Pure so it runs under `node --test`; the tutors table is src/migrations.ts v9, reads and writes in src/db.ts.
 import { z } from "zod";
 import { CHARACTERS, type BuiltinId, type Character, type FaceSpec } from "./characters.ts";
+import { MAX_LEVEL } from "./relationship.ts";
 
 /** Imported tutors will get no memory writes (milestone 3), so each row remembers where it came from. */
 export const TUTOR_SOURCES = ["local", "imported"] as const;
@@ -20,6 +21,8 @@ export const TUTOR_NAME_MAX = 40;
 export const TUTOR_PERSONA_MAX = 1500;
 export const TUTOR_TOPIC_GOAL_MAX = 200;
 export const TUTOR_TOPICS_MAX = 6;
+export const TUTOR_STORY_MAX = 8; // story moments per tutor
+export const TUTOR_STORY_TEXT_MAX = 160; // a cue is one short line, never a paragraph
 export const TUTOR_AVATAR_MAX = 512 * 1024;
 export const TUTOR_SCENE_MAX = 2 * 1024 * 1024;
 
@@ -77,6 +80,11 @@ const topicSchema = z.object({
   goal: z.string().trim().min(1).max(TUTOR_TOPIC_GOAL_MAX),
 });
 
+const storyMomentSchema = z.object({
+  level: z.number().int().min(1).max(MAX_LEVEL),
+  text: z.string().trim().min(1).max(TUTOR_STORY_TEXT_MAX),
+});
+
 const fields = z.object({
   name: z.string().trim().min(1).max(TUTOR_NAME_MAX),
   gender: z.enum(["f", "m"]),
@@ -85,9 +93,10 @@ const fields = z.object({
   persona: z.string().trim().min(1).max(TUTOR_PERSONA_MAX),
   face: faceSchema.optional(),
   topics: z.array(topicSchema).min(1).max(TUTOR_TOPICS_MAX),
+  story: z.array(storyMomentSchema).max(TUTOR_STORY_MAX).optional(), // absent in packages written before #225, so they still parse
 });
 
-/** Rules JSON Schema cannot state: the voice must be one we speak and match the gender, topic ids are unique. */
+/** Rules JSON Schema cannot state: the voice must be one we speak and match the gender, topic ids are unique, story levels are unique. */
 function checks(t: z.infer<typeof fields>, ctx: z.RefinementCtx) {
   if (!KOKORO_VOICES.includes(t.kokoroVoice as (typeof KOKORO_VOICES)[number]))
     ctx.addIssue({ code: "custom", path: ["kokoroVoice"], message: "is not one of the app's Kokoro voices" });
@@ -97,6 +106,11 @@ function checks(t: z.infer<typeof fields>, ctx: z.RefinementCtx) {
   for (const [i, topic] of t.topics.entries()) {
     if (ids.has(topic.id)) ctx.addIssue({ code: "custom", path: ["topics", i, "id"], message: "is used twice" });
     ids.add(topic.id);
+  }
+  const levels = new Set<number>();
+  for (const [i, moment] of (t.story ?? []).entries()) {
+    if (levels.has(moment.level)) ctx.addIssue({ code: "custom", path: ["story", i, "level"], message: "is used twice" });
+    levels.add(moment.level);
   }
 }
 
@@ -125,10 +139,10 @@ export const TUTOR_JSON_SCHEMA = z.toJSONSchema(tutorPackage);
 
 /** A stored tutor as the file a learner shares: only the package fields, never the row's id, profile, source or date. */
 export function tutorPackageOf(t: TutorPackage): TutorPackage {
-  const { name, gender, color, kokoroVoice, persona, face, topics, avatar, scene } = t;
+  const { name, gender, color, kokoroVoice, persona, face, topics, story, avatar, scene } = t;
   return {
     name, gender, color, kokoroVoice, persona, topics: topics.map(({ id, goal }) => ({ id, goal })),
-    ...(face ? { face } : {}), ...(avatar ? { avatar } : {}), ...(scene ? { scene } : {}),
+    ...(face ? { face } : {}), ...(story ? { story } : {}), ...(avatar ? { avatar } : {}), ...(scene ? { scene } : {}),
   };
 }
 
@@ -153,10 +167,11 @@ export const TUTOR_FACE: FaceSpec = {
 /** A custom tutor as the engine and the screens take a character; its images travel with it for the face.
  *  `source` is the stored row's, absent on a row built in memory (tests), which is a tutor the learner wrote here. */
 export function toCharacter(t: CustomTutor & { source?: TutorSource }): Character {
-  const { name, gender, color, kokoroVoice, persona, topics } = t;
+  const { name, gender, color, kokoroVoice, persona, topics, story } = t;
   return {
     name, gender, color, kokoroVoice, persona, face: t.face ?? TUTOR_FACE, topics,
     custom: true,
+    ...(story ? { story } : {}),
     ...(t.source === "imported" ? { imported: true } : {}),
     ...(t.avatar ? { avatar: t.avatar } : {}), ...(t.scene ? { scene: t.scene } : {}),
   };
@@ -210,6 +225,10 @@ export const personaInPrompt = (ch: Prompted & { persona: string }, prefix = "")
 
 /** The topic goal of a roleplay prompt: the learner's own words for a custom tutor, so bounded the same way. */
 export const goalInPrompt = (ch: Prompted, goal: string) => (ch.custom ? tutorData("goal", goal) : goal);
+
+/** A story cue for a prompt: a custom tutor's package is untrusted, so its cue is bounded like its persona. */
+export const storyInPrompt = (ch: Prompted, cue: string) =>
+  ch.custom ? sanitizeTutorText(cue, TUTOR_STORY_TEXT_MAX) : cue;
 
 /** The name in a prompt: the cast's name as written, or a custom tutor's as a bounded data block. */
 export const nameInPrompt = (ch: Prompted & { name: string }) =>

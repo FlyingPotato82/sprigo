@@ -72,3 +72,19 @@ test("every character has a valid, distinct face", () => {
   }
   assert.equal(new Set(faces.map((f) => JSON.stringify(f))).size, faces.length);
 });
+
+test("story moments are optional, short, one line, and climb with the level", () => {
+  const withStory = ids.filter((k) => CHARACTERS[k].story).sort();
+  assert.deepEqual(withStory, ["emma", "kai", "leo", "mia"], "a few characters seed the UI; the rest prove the field is optional");
+  for (const k of withStory) {
+    const story = CHARACTERS[k].story!;
+    assert.ok(story.length >= 2 && story.length <= 3, k);
+    assert.equal(new Set(story.map((m) => m.level)).size, story.length, `${k}: one moment per level`);
+    for (const m of story) {
+      assert.ok(Number.isInteger(m.level) && m.level >= 1, `${k}.${m.level}`);
+      assert.ok(m.text.trim().length > 0 && m.text.length <= 160 && !m.text.includes("\n"), `${k}.${m.level}: a short cue line`);
+    }
+  }
+  assert.equal(CHARACTERS.nora.story, undefined);
+  assert.equal(CHARACTERS.tom.story, undefined);
+});
