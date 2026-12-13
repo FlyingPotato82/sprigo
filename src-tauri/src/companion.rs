@@ -207,7 +207,7 @@ fn sql(app: &tauri::AppHandle, req: &mut Request) -> Res {
 }
 
 /// The desktop's own `device_settings` value for `key`. The database has one writer — the webview — so ask it over the
-/// same `companion-sql` event `/sql` answers from; the value never travels back to the phone.
+/// same `companion-sql` event `/sql` answers from; what it returns stays on this desktop.
 fn setting(app: &tauri::AppHandle, key: &str) -> Result<Option<String>, String> {
     let id = NEXT.fetch_add(1, Ordering::Relaxed);
     let (tx, rx) = mpsc::channel();
@@ -218,6 +218,57 @@ fn setting(app: &tauri::AppHandle, key: &str) -> Result<Option<String>, String> 
     PENDING.lock().map_err(|e| e.to_string())?.remove(&id);
     let rows = got??; // the SQL round trip, then the query itself
     Ok(rows.as_array().and_then(|a| a.first()).and_then(|r| r["value"].as_str()).map(str::to_string))
+}
+
+/// An upstream error usually names the request: a proxy log line, a debug dump, an echoed header. The phone is the one
+/// place our key must never appear (docs/MOBILE.md), so every error body sent to it leaves through here.
+fn redact_for_phone(text: &str, secrets: &[&str]) -> String {
+    // A header dump (`Authorization: Bearer …`) goes whole, before the token rules below can leave the name behind.
+    let headers = ["authorization", "proxy-authorization", "x-api-key"];
+    let kept: Vec<&str> = text
+        .lines()
+        .filter(|line| line.split_once(':').is_none_or(|(name, _)| !headers.iter().any(|h| name.trim().eq_ignore_ascii_case(h))))
+        .collect();
+    let mut out = redact_tokens(&kept.join("\n"));
+    for s in secrets.iter().map(|s| s.trim().trim_end_matches('/')).filter(|s| !s.is_empty()) {
+        // The saved address and, for a URL, its host alone: either one in a message is ours.
+        out = out.replace(s, "[redacted]");
+        if let Some((_, rest)) = s.split_once("://") {
+            let host = rest.split_once('/').map_or(rest, |(h, _)| h);
+            if !host.is_empty() {
+                out = out.replace(host, "[redacted]");
+            }
+        }
+    }
+    out.chars().take(200).collect() // same cap the unredacted echo had
+}
+
+/// `Bearer <token>` and `sk-…` words, which vendors echo back, never reach the phone.
+fn redact_tokens(text: &str) -> String {
+    let next_is_secret = |w: &str| w.eq_ignore_ascii_case("bearer") || w.eq_ignore_ascii_case("token");
+    let mut out = String::with_capacity(text.len());
+    let mut next = false;
+    for word in text.split_whitespace() {
+        let redact = next || word.starts_with("sk-");
+        next = next_is_secret(word);
+        out.push_str(if redact { "[redacted]" } else { word });
+        out.push(' ');
+    }
+    out.trim_end().to_string()
+}
+
+/// What the phone hears about a failed request: its kind, not reqwest's dump of URL and headers.
+fn network_error(e: &reqwest::Error) -> String {
+    let kind = if e.is_timeout() {
+        "timed out"
+    } else if e.is_connect() {
+        "could not connect"
+    } else if e.is_decode() {
+        "the reply could not be read"
+    } else {
+        "the request failed"
+    };
+    format!("Could not reach the speech endpoint: {kind}")
 }
 
 /// Body: mono f32 little-endian PCM at 16 kHz; `?lang=` the course language, `?provider=` the recognizer the desktop
@@ -285,11 +336,11 @@ fn deepgram_text(samples: &[f32], lang: &str) -> Result<String, (u16, String)> {
     };
     let url = format!("{DEEPGRAM_URL}?model=nova-3&smart_format=true&language={}", language(lang));
     let res = CLOUD_CLIENT.post(url).header("Authorization", format!("Token {key}")).header("Content-Type", "audio/wav")
-        .body(wav16(samples)).send().map_err(|e| (if e.is_timeout() { 504 } else { 502 }, e.to_string()))?;
+        .body(wav16(samples)).send().map_err(|e| (if e.is_timeout() { 504 } else { 502 }, network_error(&e)))?;
     let status = res.status();
-    let reply = res.text().map_err(|e| (502, e.to_string()))?;
+    let reply = res.text().map_err(|e| (502, network_error(&e)))?;
     if !status.is_success() {
-        return Err((502, format!("{} {}", status.as_u16(), reply.chars().take(200).collect::<String>())));
+        return Err((502, format!("{} {}", status.as_u16(), redact_for_phone(&reply, &[key.as_str()]))));
     }
     Ok(deepgram_transcript(&reply))
 }
@@ -356,16 +407,21 @@ fn custom_multipart(wav: &[u8], model: &str, lang: &str, boundary: &str) -> (Vec
     (body, format!("multipart/form-data; boundary={boundary}"))
 }
 
-/// The transcript out of the usual `{"text": "…"}` reply; empty when the server answered something else.
-fn custom_text_from_reply(reply: &str) -> String {
-    serde_json::from_str::<serde_json::Value>(reply).ok()
-        .and_then(|v| v["text"].as_str().map(str::to_string))
-        .unwrap_or_default()
+/// The transcript out of the usual `{"text": "…"}` reply. Not JSON is an error (src/stt.ts throws on it too); JSON
+/// without a `text` string is an empty transcript, like `transcribeText`.
+fn custom_text_from_reply(reply: &str) -> Result<String, String> {
+    let j: serde_json::Value = serde_json::from_str(reply).map_err(|_| "The speech endpoint answered something that is not JSON".to_string())?;
+    Ok(j["text"].as_str().unwrap_or_default().to_string())
 }
 
-/// OpenAI-compatible transcript of mono f32 at 16 kHz. The address and the key stay on this computer: the phone only
-/// names the recognizer (src/stt.ts), never where it points or what it expects.
+/// OpenAI-compatible transcript of mono f32 at 16 kHz. The address and the key are the desktop's saved ones; the phone
+/// only names the recognizer, and whatever the endpoint says back is redacted before it reaches the phone.
 fn custom_text(app: &tauri::AppHandle, samples: &[f32], lang: &str) -> Result<String, (u16, String)> {
+    // The phone can write the shared settings, so its `?provider=` is a hint, not proof: only the desktop's own
+    // selection makes its saved address and key worth sending anywhere (docs/MOBILE.md, shared-database trust model).
+    if setting(app, "stt").map_err(|e| (500, e))?.as_deref() != Some("custom") {
+        return Err((400, "Custom speech is not selected on this computer".into()));
+    }
     let cfg = custom_config(setting(app, "stt.custom").map_err(|e| (500, e))?.as_deref());
     let url = custom_url(&cfg.base_url);
     if url.is_empty() || cfg.model.trim().is_empty() {
@@ -376,18 +432,19 @@ fn custom_text(app: &tauri::AppHandle, samples: &[f32], lang: &str) -> Result<St
         Ok(k) => k.filter(|k| !k.is_empty()),
         Err(e) => return Err((500, e)),
     };
+    let secrets: Vec<&str> = key.iter().map(String::as_str).chain(std::iter::once(cfg.base_url.as_str())).collect();
     let (body, ctype) = custom_multipart(&wav16(samples), &cfg.model, lang, CUSTOM_BOUNDARY);
     let mut req = CLOUD_CLIENT.post(url).header("Content-Type", ctype).body(body);
-    if let Some(k) = key {
+    if let Some(k) = &key {
         req = req.header("Authorization", format!("Bearer {k}"));
     }
-    let res = req.send().map_err(|e| (if e.is_timeout() { 504 } else { 502 }, e.to_string()))?;
+    let res = req.send().map_err(|e| (if e.is_timeout() { 504 } else { 502 }, network_error(&e)))?;
     let status = res.status();
-    let reply = res.text().map_err(|e| (502, e.to_string()))?;
+    let reply = res.text().map_err(|e| (502, network_error(&e)))?;
     if !status.is_success() {
-        return Err((502, format!("{} {}", status.as_u16(), reply.chars().take(200).collect::<String>())));
+        return Err((502, format!("{} {}", status.as_u16(), redact_for_phone(&reply, &secrets))));
     }
-    Ok(custom_text_from_reply(&reply))
+    custom_text_from_reply(&reply).map_err(|e| (502, e))
 }
 
 /// Deepgram takes a two-letter language (`en`, `tr`); anything else falls back to English.
@@ -570,9 +627,20 @@ mod tests {
 
     #[test]
     fn custom_reply_yields_the_text() {
-        assert_eq!(custom_text_from_reply(r#"{"text":"bonjour"}"#), "bonjour");
-        assert_eq!(custom_text_from_reply("{}"), "");
-        assert_eq!(custom_text_from_reply("not json"), "");
-        assert_eq!(custom_text_from_reply(r#"{"text":3}"#), "");
+        assert_eq!(custom_text_from_reply(r#"{"text":"bonjour"}"#), Ok("bonjour".into()));
+        assert_eq!(custom_text_from_reply("{}"), Ok(String::new()));
+        assert_eq!(custom_text_from_reply(r#"{"text":3}"#), Ok(String::new()));
+        assert!(custom_text_from_reply("not json").is_err()); // src/stt.ts throws on it too
+    }
+
+    #[test]
+    fn redaction_keeps_keys_addresses_and_tokens_off_the_phone() {
+        let key = "sk-live-abc123";
+        assert_eq!(redact_for_phone("bad key sk-live-abc123", &[key]), "bad key [redacted]"); // the key itself, or `sk-…`
+        let url = redact_for_phone("POST https://speech.example:8443/v1/audio/transcriptions failed", &["https://speech.example:8443/"]);
+        assert!(!url.contains("speech.example") && url.contains("[redacted]"));
+        assert_eq!(redact_for_phone("Authorization: Bearer abc123\nupstream said no", &[]), "upstream said no");
+        assert_eq!(redact_for_phone("sent Bearer abc123", &[]), "sent Bearer [redacted]");
+        assert_eq!(redact_for_phone(&"x".repeat(500), &[]).chars().count(), 200); // the cap survives redaction
     }
 }
