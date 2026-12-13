@@ -8,29 +8,40 @@ export type Marks = Partial<Record<Mark, number>>;
 let t: Marks = {};
 const enabled = () => !!import.meta.env?.DEV || globalThis.localStorage?.getItem("latency") === "1";
 
+/** A listener for every finished turn, whether or not the console line is on: the developer logs (#232, step 4) read
+ *  the same numbers. `null` stops it; only one listener at a time (one call or chat is open at a time). */
+let listener: ((m: Marks) => void) | null = null;
+export const onSummary = (f: ((m: Marks) => void) | null) => { listener = f; };
+
 /** `at` lets the TTS mark when a buffer is scheduled to start, not when it was queued. */
 export function mark(k: Mark, at = performance.now()) {
   if (k === "vad" || (k === "req" && (t.stt === undefined || t.req !== undefined))) t = {}; // typed input / app events start at req
   if ((k === "say" || k === "audio") && t[k] !== undefined) return; // only the first sentence counts
   t[k] = at;
   if (t.req === undefined || t.llm === undefined || t.audio === undefined) return;
-  if (enabled()) console.info(summary(t));
+  const done = t;
   t = {};
+  listener?.(done);
+  if (enabled()) console.info(summary(done));
 }
 
 const ms = (a?: number, b?: number) => (a === undefined || b === undefined ? undefined : Math.round(b - a));
 
-/** `[latency] vad→stt 420ms · say 600ms · llm 900ms · →audio 300ms · total 1320ms` (missing steps are left out).
- *  `say`: request → first sentence handed to the voice; `→audio`: from there (or from the full reply) to the first sound. */
-export function summary(m: Marks): string {
+/** A finished turn's steps in ms, in reading order; a step the turn did not have is left out. `summary` prints them,
+ *  the talk log stores them as they are. */
+export function steps(m: Marks): [string, number][] {
   const wait = ms(m.stt, m.req);
-  const parts = [
+  const parts: [string, number | undefined][] = [
     ["vad→stt", ms(m.vad, m.stt)],
     ["queue", wait !== undefined && wait >= 50 ? wait : undefined], // the reply to an earlier line was still playing
     ["say", ms(m.req, m.say)],
     ["llm", ms(m.req, m.llm)],
     ["→audio", ms(m.say ?? m.llm, m.audio)],
     ["total", ms(m.vad ?? m.req, m.audio)],
-  ].filter(([, v]) => v !== undefined);
-  return `[latency] ${parts.map(([k, v]) => `${k} ${v}ms`).join(" · ")}`;
+  ];
+  return parts.filter((p): p is [string, number] => p[1] !== undefined);
 }
+
+/** `[latency] vad→stt 420ms · say 600ms · llm 900ms · →audio 300ms · total 1320ms` (missing steps are left out).
+ *  `say`: request → first sentence handed to the voice; `→audio`: from there (or from the full reply) to the first sound. */
+export const summary = (m: Marks) => `[latency] ${steps(m).map(([k, v]) => `${k} ${v}ms`).join(" · ")}`;

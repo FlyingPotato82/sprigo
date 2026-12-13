@@ -4,6 +4,7 @@
 // Writes are buffered and flushed in batches, so a live call never waits for the disk; a failed write drops its
 // batch instead of retrying. The database and Tauri modules are imported lazily so src/devlog.test.ts runs in node
 // without them. Plan: docs/superpowers/plans/2026-12-12-dev-logs.md.
+import type { Trace } from "./ai";
 
 export type Level = "info" | "warn" | "error";
 export type TalkSource = "tutor" | "chat" | "rehearsal";
@@ -108,6 +109,31 @@ export function logLine(entry: LogEntry, max = LOG_LINE_MAX): string {
   }
 }
 
+/** A short, stable hash of a prompt's text: a talk log writes the system prompt in full once and then only this
+ *  (#232, step 4). Non-cryptographic on purpose: it only has to tell two prompts apart inside one file.
+ *  FNV-1a, 32 bit, lower-case hex. */
+export function hashText(text: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+  return (h >>> 0).toString(16).padStart(8, "0");
+}
+
+/** What one `prompt` line holds: the call's feature, provider and timing, the prompt itself and the reply as the model
+ *  wrote it. `system` is written in full the first time and whenever it changes (a new character, a new schema);
+ *  otherwise the line carries only `systemHash`, so a turn costs a few dozen bytes instead of the whole prompt.
+ *  `previousHash` is the hash of the last system prompt this talk wrote; the caller keeps the returned one. */
+export function promptData(t: Trace, previousHash?: string): { data: Record<string, unknown>; systemHash: string } {
+  const systemHash = hashText(t.system);
+  return {
+    systemHash,
+    data: {
+      feature: t.feature, provider: t.provider, model: t.model, ms: t.ms, ok: t.ok, systemHash,
+      ...(systemHash === previousHash ? {} : { system: t.system }),
+      prompt: t.prompt, raw: t.raw, usage: t.usage, error: t.error,
+    },
+  };
+}
+
 // ---- State ----
 
 /** Developer mode is on; nothing is queued or swept while it is off. */
@@ -122,6 +148,11 @@ let tail: Promise<void> = Promise.resolve();
 let warned = false;
 let dirPromise: Promise<string> | null = null;
 let unloadWatched = false;
+/** The running app's version for a talk's first line; read once when developer mode comes on. */
+let appVersion: string | undefined, versionAsked = false;
+/** Talks whose first line is already in their file: a StrictMode remount opens the same talk again, and the file
+ *  must still begin with one `start`. One entry per call or chat in a session. */
+const startedTalks = new Set<string>();
 
 /** The toggle's current value (step 3 renders it); false until `startDevLogs` has read the setting. */
 export const devModeOn = () => enabled;
@@ -166,7 +197,10 @@ export function talkLog(talkId: string, meta: TalkMeta): TalkLog {
   let seq = 0;
   let closed = false;
   // First line: what was talked to, with what, in which app build (the caller fills what it knows).
-  enqueue(name, { t: new Date().toISOString(), ms: 0, seq: seq++, type: "start", talkId, ...meta });
+  if (!startedTalks.has(talkId)) {
+    startedTalks.add(talkId);
+    enqueue(name, { t: new Date().toISOString(), ms: 0, seq: seq++, type: "start", talkId, ...meta, ...(appVersion ? { appVersion } : {}) });
+  }
   return {
     event(type, data) {
       if (closed) return;
@@ -194,6 +228,7 @@ export async function startDevLogs(): Promise<void> {
   enabled = on;
   if (!enabled) return;
   watchUnload();
+  askVersion();
   await sweepLogs();
 }
 
@@ -205,7 +240,7 @@ export async function setDevMode(on: boolean): Promise<void> {
   await setSetting(DEV_MODE, want ? "1" : null);
   if (mine !== generation) return; // a newer toggle won while this one was writing
   enabled = want;
-  if (enabled) watchUnload();
+  if (enabled) { watchUnload(); askVersion(); }
   else stopQueue(); // nothing is written while it is off, including what was still waiting
 }
 
@@ -282,6 +317,13 @@ function dataDir(): Promise<string> {
       });
   }
   return dirPromise;
+}
+
+/** Reads the app build once, for a talk log's first line. A talk that starts before it lands goes without it. */
+function askVersion() {
+  if (versionAsked) return;
+  versionAsked = true;
+  void import("@tauri-apps/api/app").then((a) => a.getVersion()).then((v) => (appVersion = v), () => {});
 }
 
 /** Writes the queue when the window hides or goes away: a timer that never fires would lose the last lines.

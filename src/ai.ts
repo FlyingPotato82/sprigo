@@ -23,6 +23,19 @@ export const PROVIDERS: Record<ProviderId, { label: string; baseURL: string; nee
 };
 export type AiConfig = { provider: ProviderId; baseURL: string; model: string };
 
+/** One model call, for the developer logs (#232, step 4): what was asked, what came back, how long it took.
+ *  `raw` is the reply text as the model wrote it, before any parsing. */
+export type Trace = {
+  feature: AiFeature; provider: ProviderId; model: string; system: string; prompt: string;
+  raw?: string; usage?: { inputTokens?: number | null; outputTokens?: number | null };
+  ms: number; ok: boolean; error?: unknown;
+};
+
+/** Called after every app call; the explicit configs (bench, eval, tests) pass `track` false and never report.
+ *  Null stops it. */
+let onTraceListener: ((t: Trace) => void) | null = null;
+export const onTrace = (f: ((t: Trace) => void) | null) => { onTraceListener = f; };
+
 // Tauri's HTTP plugin sidesteps CORS for local servers and cloud APIs; the dev browser preview uses window.fetch.
 const http = (isTauri ? tauriFetch : window.fetch.bind(window)) as typeof fetch;
 const trim = (u: string) => u.replace(/\/+$/, "");
@@ -155,6 +168,14 @@ export async function generate<S extends z.ZodType>(schema: S, system: string, p
 async function generateWith<S extends z.ZodType>(schema: S, system: string, prompt: string, feature: AiFeature, track: boolean, cfg: Active, loose: z.ZodType, seconds?: number): Promise<z.infer<S>> {
   // Some servers ignore response_format (e.g. Ollama cloud models), so the schema is in the prompt too.
   system += `\n\nJSON schema of the reply:\n${JSON.stringify(z.toJSONSchema(schema))}`;
+  // Developer logs (#232, step 4): one trace per call, and nothing built for it when no one listens.
+  const trace = track ? onTraceListener : null;
+  const started = trace ? performance.now() : 0;
+  let raw: string | undefined, usage: Trace["usage"];
+  const report = (ok: boolean, error?: unknown) => trace?.({
+    feature, provider: cfg.cfg.provider, model: cfg.cfg.model, system, prompt, raw, usage,
+    ms: Math.round(performance.now() - started), ok, ...(ok ? {} : { error }),
+  });
   const once = async () => {
     try {
       const r = await generateText({
@@ -162,17 +183,26 @@ async function generateWith<S extends z.ZodType>(schema: S, system: string, prom
         output: Output.object({ schema }),
         abortSignal: AbortSignal.timeout((seconds ?? 180) * 1000),
       });
+      raw = r.text; usage = r.usage;
       if (track) void recordUsage(cfg.cfg, feature, r.usage);
       return r.output as z.infer<S>;
     } catch (e) {
       if (track && NoObjectGeneratedError.isInstance(e) && e.usage) void recordUsage(cfg.cfg, feature, e.usage);
       if (!NoObjectGeneratedError.isInstance(e) || !e.text) throw e;
+      raw = e.text; usage = e.usage;
       return loose.parse(extractJson(e.text)) as z.infer<S>; // lenient retry on fenced / chatty replies
     }
   };
   // Models sometimes drop a field or break the JSON; ask again. Network, auth and timeouts fail at once.
   // ponytail: fixed 3 tries; per-provider setting if a slow model makes this too long
-  return retry(once, badReply, seconds ? 1 : 3);
+  try {
+    const out = await retry(once, badReply, seconds ? 1 : 3);
+    report(true);
+    return out;
+  } catch (e) {
+    report(false, e);
+    throw e;
+  }
 }
 
 /** `generate`, streamed (SPR-13): `onText` sees the raw reply as it grows and returns true once it acted on it
@@ -186,6 +216,14 @@ export async function generateStream<S extends z.ZodType>(schema: S, system: str
 async function streamWith<S extends z.ZodType>(schema: S, system: string, prompt: string, feature: AiFeature, track: boolean,
   onText: (raw: string) => boolean, loose: z.ZodType, cfg: Active): Promise<z.infer<S>> {
   system += `\n\nJSON schema of the reply:\n${JSON.stringify(z.toJSONSchema(schema))}`;
+  // Developer logs (#232, step 4): one trace per call, and nothing built for it when no one listens.
+  const trace = track ? onTraceListener : null;
+  const started = trace ? performance.now() : 0;
+  let raw: string | undefined, usage: Trace["usage"];
+  const report = (ok: boolean, error?: unknown) => trace?.({
+    feature, provider: cfg.cfg.provider, model: cfg.cfg.model, system, prompt, raw, usage,
+    ms: Math.round(performance.now() - started), ok, ...(ok ? {} : { error }),
+  });
   let used = false;
   const once = async () => {
     let failed: unknown, text = "";
@@ -198,7 +236,10 @@ async function streamWith<S extends z.ZodType>(schema: S, system: string, prompt
     try { for await (const d of r.textStream) { text += d; if (onText(text)) used = true; } }
     // finally: a stream that broke halfway (textStream throws) was still billed. The SDK has no counts then, so the
     // call is recorded with 0 tokens: it shows up, its cost can't. ponytail: undercounts broken streams.
-    finally { if (track) Promise.resolve(r.usage).then((u) => recordUsage(cfg.cfg, feature, u), () => recordUsage(cfg.cfg, feature)); }
+    finally {
+      raw = text;
+      if (track) Promise.resolve(r.usage).then((u) => { usage = u; recordUsage(cfg.cfg, feature, u); }, () => recordUsage(cfg.cfg, feature));
+    }
     if (failed) throw failed;
     try {
       return (await r.output) as z.infer<S>;
@@ -207,7 +248,14 @@ async function streamWith<S extends z.ZodType>(schema: S, system: string, prompt
       catch (e) { if (used) return loose.parse({}) as z.infer<S>; throw e; } // already speaking: keep going, don't ask again
     }
   };
-  return retry(once, (e) => !used && badReply(e));
+  try {
+    const out = await retry(once, (e) => !used && badReply(e));
+    report(true);
+    return out;
+  } catch (e) {
+    report(false, e);
+    throw e;
+  }
 }
 
 const badReply = (e: unknown) => NoObjectGeneratedError.isInstance(e) || e instanceof z.ZodError || e instanceof SyntaxError ||
