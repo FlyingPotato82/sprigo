@@ -10,6 +10,8 @@ import { PROVIDERS, RECOMMENDED_OLLAMA, detectLocal, getKey, listModels, pullOll
 import { cancelOpenRouter, signInOpenRouter } from "../oauth";
 import { createPkce } from "../pkce";
 import { aiUsage, aiUsageMonths, getSetting, isCompanion, isTauri, isWeb, setSetting } from "../db";
+import { DEV_MODE, devModeOn, setDevMode } from "../devlog";
+import { DevLogsSheet } from "./DevLogs";
 import { monthOf, summarize, type UsageMonth, type UsageRow } from "../usage";
 import { setCompanion, tailscaleStatus, type TailscaleStatus } from "../companion";
 import { CourseFlag, CourseSheet, NATIVE, ProfileForm, useLangName } from "./Profiles";
@@ -451,13 +453,67 @@ function AiConfigSheet({ provider, models: found }: { provider: ProviderId; mode
   );
 }
 
+/** How many taps on the version label bring out the developer switch (#232). */
+const UNLOCK_TAPS = 7;
+/** Set once the label has been tapped that many times; a device setting, so it stays across launches. */
+const DEV_UNLOCKED = "dev.unlocked";
+
+/** #232: writes the talk and app logs. Only the desktop can write them, so only it shows this row. */
+function DevModeRow() {
+  const { t } = useTranslation();
+  const { openSheet, toast } = useApp();
+  const id = useId();
+  const [on, setOn] = useState(devModeOn());
+  // The mount read and the switch both want the last word: a counter makes the newest intent win, whichever returns last.
+  const intent = useRef(0);
+  // startDevLogs reads the same setting once the database opens, unawaited; this row reads it too, so a reload shows
+  // what is stored rather than the state the module had on import.
+  useEffect(() => {
+    const mine = intent.current;
+    getSetting(DEV_MODE).then((v) => { if (intent.current === mine) setOn(v === "1"); }).catch(() => {}); // a tap since then wins
+  }, []);
+  const turn = async (v: boolean) => {
+    const mine = ++intent.current;
+    setOn(v); // the switch answers at once; a failed write puts it back, unless another tap came in
+    try { await setDevMode(v); } catch (e) { if (intent.current === mine) setOn(!v); toast(String(e)); }
+  };
+  return (
+    <div className="od-row" style={gap("var(--s-4)")}>
+      <b className="od-fill" id={id}>{t("settings.devMode")}</b>
+      <InfoTip label={t("voice.about", { name: t("settings.devMode") })}>{t("settings.devModeDesc")}</InfoTip>
+      {on && <button className="icon-btn" aria-label={t("devLogs.open")} onClick={() => openSheet(<DevLogsSheet />)}><Icon name="story" /></button>}
+      <Switch checked={on} onChange={turn} labelledBy={id} />
+    </div>
+  );
+}
+
 function VersionRow() {
   const { t } = useTranslation();
   const { openSheet, toast } = useApp();
   const [version, setVersion] = useState("dev");
   const [busy, setBusy] = useState(false);
   const [beta, setBeta] = useState<boolean | null>(null);
-  useEffect(() => { if (isTauri) { import("@tauri-apps/api/app").then((a) => a.getVersion()).then(setVersion); betaOn().then(setBeta); } }, []);
+  const [unlocked, setUnlocked] = useState(false);
+  const taps = useRef(0);
+  // Same rule as the row below: a tap made while the stored value is still loading is newer, so it is not undone.
+  const intent = useRef(0);
+  useEffect(() => {
+    if (isTauri) { import("@tauri-apps/api/app").then((a) => a.getVersion()).then(setVersion); betaOn().then(setBeta); }
+    const mine = intent.current;
+    getSetting(DEV_UNLOCKED).then((v) => { if (intent.current === mine) setUnlocked(v === "1"); }).catch(() => {}); // null until the first unlock
+  }, []);
+  /** The hidden door: nothing changes until the seventh tap, and never again once it is open. */
+  const tap = () => {
+    if (unlocked) return;
+    taps.current += 1;
+    if (taps.current < UNLOCK_TAPS) return;
+    taps.current = 0;
+    intent.current += 1;
+    setUnlocked(true);
+    // Stored on every build; the switch below still only appears where logs can be written (isTauri).
+    setSetting(DEV_UNLOCKED, "1").catch((e) => toast(String(e)));
+    toast(t("settings.devModeUnlocked"));
+  };
   const check = async () => {
     setBusy(true);
     const u = await findUpdate();
@@ -466,11 +522,12 @@ function VersionRow() {
   };
   return (<>
     <div className="od-row" style={gap("var(--s-4)")}>
-      <b className="od-fill">{t("update.version", { version })}</b>
+      <button type="button" className="od-fill" style={{ textAlign: "start" }} onClick={tap}>{t("update.version", { version })}</button>
       <InfoTip label={t("voice.about", { name: t("update.section") })}>{t("update.desc")}</InfoTip>
       <button className="btn btn-ghost" disabled={busy} onClick={check}>{t("update.check")}</button>
     </div>
     {beta !== null && <ToggleRow k="betaUpdates" initial={beta} onChange={(on) => setSetting("update.beta", on ? "1" : null)} />}
+    {isTauri && unlocked && <DevModeRow />}
     </>
   );
 }

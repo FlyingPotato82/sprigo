@@ -687,6 +687,9 @@
     "edit": "Modifica",
     "betaUpdates": "Aggiornamenti beta",
     "betaUpdatesDesc": "Ricevi le versioni di test prima di tutti gli altri. Possono avere bug; continui comunque a ricevere ogni rilascio regolare.",
+    "devMode": "Developer mode",
+    "devModeDesc": "Writes a local log of tutor calls, chats and app events to the data folder, so a problem can be looked at afterwards. Nothing is sent anywhere; files are deleted after 14 days.",
+    "devModeUnlocked": "Developer mode unlocked",
     "usage": {
       "details": "Dettagli",
       "desc": "Le risposte del tuo fornitore AI, stimate in base ai prezzi di listino.",
@@ -713,6 +716,27 @@
       "tokens": "{{input}} token in entrata · {{output}} token in uscita",
       "total": "Tutte le funzioni"
     }
+  },
+  "devLogs": {
+    "title": "Logs",
+    "open": "Open the logs",
+    "talk": "Tutor calls",
+    "app": "App",
+    "loading": "Loading…",
+    "empty": "No logs yet. With Developer mode on, a call or a chat writes one here.",
+    "emptyFile": "This file has no events.",
+    "failed": "That didn't work: {{error}}",
+    "openFolder": "Show in folder",
+    "copy": "Copy file",
+    "copied": "Copied to the clipboard",
+    "copyFailed": "Could not copy the file",
+    "back": "Back",
+    "deleteAll": "Delete all",
+    "deleteConfirm": "Every log file is deleted. This can't be undone.",
+    "deleted": "All logs deleted",
+    "truncated": "This file is large: showing the last {{shown}} of {{size}}.",
+    "capped": "Only the newest {{events}} events are shown.",
+    "raw": "Raw JSON"
   },
   "rail": {
     "label": "Progresso",

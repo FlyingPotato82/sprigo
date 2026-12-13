@@ -27,7 +27,7 @@ export type TalkMeta = {
 export type TalkLog = { event(type: string, data?: unknown): void; close(): void };
 
 /** Device setting behind the hidden developer toggle: `"1"` when it is on. */
-const DEV_MODE = "dev.mode";
+export const DEV_MODE = "dev.mode";
 /** A line never grows past this. A payload that does (a prompt, a transcript) is dropped, not written. */
 export const LOG_LINE_MAX = 32 * 1024;
 /** Talk and app files are removed after this long; the UI names the same window. */
