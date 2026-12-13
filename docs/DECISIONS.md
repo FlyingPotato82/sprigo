@@ -172,3 +172,9 @@ Architecture: [ARCHITECTURE.md](ARCHITECTURE.md)
 **G2. Testing**
 - Critical logic only (YAML loader, answer checking, schema validation) · broad tests
 - Decision: critical logic
+
+**G3. Developer logs**
+- A table in SQLite · files under the data folder · no logs at all
+- Decision: JSONL files under `<dataDir>/logs/` — one per day for the app log, one per talk. They can be tailed, attached to an issue and deleted whole, and they live outside the database they are meant to diagnose.
+- Developer-only and desktop-only: a hidden switch behind seven taps on the version in **Settings → Profile**; off by default, and the phone companion writes nothing.
+- Local-only personal data: no audio ever, API keys and token-shaped strings redacted before a line is written, 14-day retention swept at startup, nothing uploaded.
