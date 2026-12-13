@@ -696,7 +696,11 @@
         "garden": "Garden notes",
         "title": "Titles"
       }
-    }
+    },
+    "surveys": "Check for surveys",
+    "surveysDesc": "At launch Sprigo asks for at most one short question and shows it on the Learn screen. Turn off to never make that request.",
+    "sendFeedback": "Feedback",
+    "sendFeedbackDesc": "An idea, a bug, something missing. It is anonymous and only sent when you press Send."
   },
   "devLogs": {
     "title": "Logs",
@@ -1434,6 +1438,32 @@
         "title": "Chatterbox",
         "desc": "You never run out of things to say."
       }
+    }
+  },
+  "feedback": {
+    "open": "Write",
+    "title": "Send feedback",
+    "kind": "What kind?",
+    "feature": "Idea",
+    "bug": "Bug",
+    "other": "Other",
+    "placeholder": "What would make Sprigo better? What went wrong?",
+    "counter": "{{n}}/{{max}}",
+    "anonymous": "Anonymous. Only this text, the app version, platform and language are sent.",
+    "send": "Send",
+    "sending": "Sending…",
+    "sent": "Thank you!",
+    "sentDesc": "Your feedback is on its way. It helps make Sprigo better.",
+    "close": "Close",
+    "error": "Couldn't send. Check your connection and try again.",
+    "empty": "Write a little first.",
+    "tooLong": "Keep it under {{max}} characters.",
+    "github": "Prefer GitHub? Open an issue",
+    "survey": {
+      "title": "A quick question",
+      "dismiss": "Not now",
+      "send": "Send answer",
+      "comment": "Anything to add? (Optional)"
     }
   }
 }

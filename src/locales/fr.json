@@ -724,7 +724,11 @@
         "garden": "Notes du jardin",
         "title": "Titres"
       }
-    }
+    },
+    "surveys": "Rechercher des sondages",
+    "surveysDesc": "Au démarrage, Sprigo demande au plus une question courte et l'affiche sur l'écran Apprendre. Désactive pour ne jamais faire cette requête.",
+    "sendFeedback": "Retour",
+    "sendFeedbackDesc": "Une idée, un bug, quelque chose qui manque. C'est anonyme et envoyé seulement quand tu appuies sur Envoyer."
   },
   "devLogs": {
     "title": "Logs",
@@ -1471,6 +1475,32 @@
         "title": "Moulin à paroles",
         "desc": "Tu ne manques jamais de mots."
       }
+    }
+  },
+  "feedback": {
+    "open": "Écrire",
+    "title": "Envoyer un retour",
+    "kind": "Quel type ?",
+    "feature": "Idée",
+    "bug": "Bug",
+    "other": "Autre",
+    "placeholder": "Qu'est-ce qui rendrait Sprigo meilleur ? Qu'est-ce qui a mal tourné ?",
+    "counter": "{{n}}/{{max}}",
+    "anonymous": "Anonyme. Seuls ce texte, la version de l'app, la plateforme et la langue sont envoyés.",
+    "send": "Envoyer",
+    "sending": "Envoi…",
+    "sent": "Merci !",
+    "sentDesc": "Ton retour est en route. Il aide à améliorer Sprigo.",
+    "close": "Fermer",
+    "error": "Envoi impossible. Vérifie ta connexion et réessaie.",
+    "empty": "Écris d'abord quelques mots.",
+    "tooLong": "Reste sous {{max}} caractères.",
+    "github": "Plutôt GitHub ? Ouvrir un ticket",
+    "survey": {
+      "title": "Une question rapide",
+      "dismiss": "Pas maintenant",
+      "send": "Envoyer la réponse",
+      "comment": "Quelque chose à ajouter ? (Facultatif)"
     }
   }
 }

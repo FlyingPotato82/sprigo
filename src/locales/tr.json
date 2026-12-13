@@ -692,7 +692,11 @@
         "garden": "Bahçe notları",
         "title": "Başlıklar"
       }
-    }
+    },
+    "surveys": "Anketleri denetle",
+    "surveysDesc": "Açılışta Sprigo en fazla bir kısa soru ister ve Öğren ekranında gösterir. Bu isteğin hiç yapılmaması için kapat.",
+    "sendFeedback": "Geri bildirim",
+    "sendFeedbackDesc": "Bir fikir, bir hata, eksik bir şey. Anonimdir ve yalnızca Gönder'e bastığında iletilir."
   },
   "devLogs": {
     "title": "Günlükler",
@@ -1426,6 +1430,32 @@
         "title": "Geveze",
         "desc": "Söyleyecek bir şeyin hiç bitmiyor."
       }
+    }
+  },
+  "feedback": {
+    "open": "Yaz",
+    "title": "Geri bildirim gönder",
+    "kind": "Ne tür?",
+    "feature": "Fikir",
+    "bug": "Hata",
+    "other": "Diğer",
+    "placeholder": "Sprigo'yu ne daha iyi yapar? Ne ters gitti?",
+    "counter": "{{n}}/{{max}}",
+    "anonymous": "Anonim. Yalnızca bu metin, uygulama sürümü, platform ve dil gönderilir.",
+    "send": "Gönder",
+    "sending": "Gönderiliyor…",
+    "sent": "Teşekkürler!",
+    "sentDesc": "Geri bildirimin yolda. Sprigo'yu daha iyi yapmaya yardım ediyor.",
+    "close": "Kapat",
+    "error": "Gönderilemedi. Bağlantını denetleyip yeniden dene.",
+    "empty": "Önce birkaç kelime yaz.",
+    "tooLong": "{{max}} karakterin altında tut.",
+    "github": "GitHub'ı mı yeğlersin? Bir sorun aç",
+    "survey": {
+      "title": "Kısa bir soru",
+      "dismiss": "Şimdi değil",
+      "send": "Yanıtı gönder",
+      "comment": "Eklemek istediğin bir şey? (İsteğe bağlı)"
     }
   }
 }

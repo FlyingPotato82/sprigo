@@ -21,6 +21,8 @@ import { DataRow } from "./DataSettings";
 import { InfoTip, SttRow, TtsRow } from "./VoiceSettings";
 import { Icon, type IconName } from "../icons";
 import { HelpButton, HelpSheet, openLink } from "../Help";
+import { SURVEYS_CHECK, surveyCheckOn } from "../feedback";
+import { FeedbackSheet } from "../Feedback";
 
 const TEXT_SIZES = [1, 1.15, 1.3];
 const gap = (g: string) => ({ "--od-gap": g }) as React.CSSProperties;
@@ -487,6 +489,45 @@ function DevModeRow() {
   );
 }
 
+/** #233: the launch survey check, on by default; turning it off stores the opt-out, so no request is made again. */
+function SurveyRow() {
+  const { t } = useTranslation();
+  const { toast } = useApp();
+  const id = useId();
+  const [on, setOn] = useState(true);
+  // The stored value and a tap race: the newest intent wins, whichever returns last.
+  const intent = useRef(0);
+  useEffect(() => {
+    const mine = intent.current;
+    getSetting(SURVEYS_CHECK).then((v) => { if (intent.current === mine) setOn(surveyCheckOn(v)); }).catch(() => {});
+  }, []);
+  const turn = async (v: boolean) => {
+    const mine = ++intent.current;
+    setOn(v); // the switch answers at once; a failed write puts it back
+    try { await setSetting(SURVEYS_CHECK, v ? null : "0"); }
+    catch (e) { if (intent.current === mine) setOn(!v); toast(String(e)); }
+  };
+  return (
+    <div className="od-row" style={gap("var(--s-4)")}>
+      <b className="od-fill" id={id}>{t("settings.surveys")}</b>
+      <InfoTip label={t("voice.about", { name: t("settings.surveys") })}>{t("settings.surveysDesc")}</InfoTip>
+      <Switch checked={on} onChange={turn} labelledBy={id} />
+    </div>
+  );
+}
+
+/** #233: the way into the feedback sheet, for the few who send something. */
+function FeedbackRow() {
+  const { t } = useTranslation();
+  const { openSheet } = useApp();
+  return (
+    <div className="od-row" style={gap("var(--s-4)")}>
+      <span className="od-field od-fill"><b>{t("settings.sendFeedback")}</b><span className="muted small">{t("settings.sendFeedbackDesc")}</span></span>
+      <button className="btn btn-ghost" onClick={() => openSheet(<FeedbackSheet />)}>{t("feedback.open")}</button>
+    </div>
+  );
+}
+
 function VersionRow() {
   const { t } = useTranslation();
   const { openSheet, toast } = useApp();
@@ -652,6 +693,8 @@ export function Settings() {
             <ToggleRow k="memory" initial={s.memoryOn} onChange={(memoryOn) => setS((s) => ({ ...s, memoryOn }))} />
             <ToggleRow k="speech" initial={s.speechOn} onChange={(speechOn) => setS((s) => ({ ...s, speechOn }))} />
             <ToggleRow k="score" initial={s.scoreOn} onChange={(scoreOn) => setS((s) => ({ ...s, scoreOn }))} />
+            <SurveyRow />
+            <FeedbackRow />
             <DataRow />
             {isTauri && <PhoneRow />}
           </Group>

@@ -715,7 +715,11 @@
       "title": "Utilizzo dei token",
       "tokens": "{{input}} token in entrata · {{output}} token in uscita",
       "total": "Tutte le funzioni"
-    }
+    },
+    "surveys": "Cerca sondaggi",
+    "surveysDesc": "All'avvio Sprigo chiede al massimo una domanda breve e la mostra nella schermata Impara. Disattiva per non fare mai questa richiesta.",
+    "sendFeedback": "Feedback",
+    "sendFeedbackDesc": "Un'idea, un bug, qualcosa che manca. È anonimo e viene inviato solo quando premi Invia."
   },
   "devLogs": {
     "title": "Logs",
@@ -1471,6 +1475,32 @@
         "title": "Chiacchierone",
         "desc": "Non resti mai senza parole."
       }
+    }
+  },
+  "feedback": {
+    "open": "Scrivi",
+    "title": "Invia feedback",
+    "kind": "Che tipo?",
+    "feature": "Idea",
+    "bug": "Bug",
+    "other": "Altro",
+    "placeholder": "Cosa renderebbe Sprigo migliore? Cosa è andato storto?",
+    "counter": "{{n}}/{{max}}",
+    "anonymous": "Anonimo. Vengono inviati solo questo testo, la versione dell'app, la piattaforma e la lingua.",
+    "send": "Invia",
+    "sending": "Invio…",
+    "sent": "Grazie!",
+    "sentDesc": "Il tuo feedback è in viaggio. Aiuta a rendere Sprigo migliore.",
+    "close": "Chiudi",
+    "error": "Invio non riuscito. Controlla la connessione e riprova.",
+    "empty": "Scrivi prima qualcosa.",
+    "tooLong": "Resta sotto i {{max}} caratteri.",
+    "github": "Preferisci GitHub? Apri una segnalazione",
+    "survey": {
+      "title": "Una domanda veloce",
+      "dismiss": "Non ora",
+      "send": "Invia risposta",
+      "comment": "Qualcosa da aggiungere? (Facoltativo)"
     }
   }
 }
