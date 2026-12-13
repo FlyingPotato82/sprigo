@@ -23,6 +23,8 @@ import { storyId, type Cefr } from "./course";
 import { SpeakButton } from "./SpeakButton";
 import { scoreTurn, type TurnScore } from "./turnScore";
 import { ScoreBadge, ScoreSummary } from "./ScoreBadge";
+import { openTalk, noTalk } from "./talklog";
+import type { TalkLog } from "./devlog";
 import type { ScoreItem } from "./scoreSummary";
 
 const gap = (g: string) => ({ "--od-gap": g }) as React.CSSProperties;
@@ -328,7 +330,7 @@ function Rounds({ stats }: { stats: RoundStat[] }) {
 export function Chat({ talk, ch }: { talk: Talk; ch: Character }) {
   const { who, topic, voice, rehearse, drill } = talk;
   const { t } = useTranslation();
-  const { course, enrollment, profile, s, setS, gainXp, toast } = useApp();
+  const { course, enrollment, profile, s, setS, gainXp, toast, ai } = useApp();
   const name = rehearse ? rehearse.who : ch.name;
   const lang = course?.iso ?? "en";
   const [voicing, setVoicing] = useState<number | null>(null); // AI message being spoken (or its voice being made)
@@ -357,6 +359,16 @@ export function Chat({ talk, ch }: { talk: Talk; ch: Character }) {
   const live = useRef({ scoreOn: s.scoreOn, profileId: profile?.id ?? null, enrollmentId: enrollment?.id ?? null });
   useEffect(() => { live.current = { scoreOn: s.scoreOn, profileId: profile?.id ?? null, enrollmentId: enrollment?.id ?? null }; });
   const talkId = useMemo(() => crypto.randomUUID(), []); // this talk's rows, so the end summary can read them back (#224)
+  // Developer log (#232, step 4): this chat's or rehearsal's own JSONL file. Opened on mount, not in render
+  // (StrictMode renders twice), and closed on unmount.
+  const dev = useRef<TalkLog>(noTalk);
+  useEffect(() => {
+    dev.current = openTalk(talkId, {
+      source: rehearse ? "rehearsal" : "chat", character: name, course: course?.name, level: enrollment?.level,
+      native: profile?.native_lang, provider: ai?.provider, model: ai?.model,
+    });
+    return () => dev.current.close();
+  }, []);
   const ending = useRef(false); // finish once: double click, Enter
   const total = drill ? drill.minutes * 60 : 0;
   const [left, setLeft] = useState(total); // drill: seconds of talk left
@@ -388,6 +400,7 @@ export function Chat({ talk, ch }: { talk: Talk; ch: Character }) {
       if (!x) return; // a failed score only leaves the line unrated
       if (!live.current.scoreOn || live.current.profileId !== profileId) return; // withdrawn or another profile: drop it
       setScores((m) => ({ ...m, [i]: x }));
+      dev.current.event("score", { index: i, ...x }); // the line's text is already in its `turn`
       void db.saveTurnScore({ profileId, enrollmentId, source: rehearse ? "rehearsal" : "chat", talkId, turnIndex: i, character: name, text, score: x }).catch(() => {});
     });
   };
@@ -404,6 +417,7 @@ export function Chat({ talk, ch }: { talk: Talk; ch: Character }) {
         const r = await rehearseTurn({ course, level: enrollment.level, native: profile.native_lang }, rehearse, history);
         if (ending.current) return; // the session ended while the reply was on its way (a drill's time ran out)
         setMsgs([...history, { from: "ai", text: r.reply, translation: r.translation }]);
+        dev.current.event("reply", { who: "tutor", say: r.reply, translation: r.translation });
         say(r.reply, history.length);
         const last = history[history.length - 1];
         if (last?.from === "me") rate(last.text, history.length - 1, history[history.length - 2]?.text);
@@ -414,6 +428,7 @@ export function Chat({ talk, ch }: { talk: Talk; ch: Character }) {
       if (ending.current) return;
       const fixed = history.map((m, i) => i === history.length - 1 && m.from === "me" ? { ...m, correction: r.correction.trim() || undefined } : m);
       setMsgs([...fixed, { from: "ai", text: r.reply, translation: r.translation }]);
+      dev.current.event("reply", { who: "tutor", say: r.reply, translation: r.translation, correction: r.correction, goalReached: r.goal_reached });
       say(r.reply, fixed.length);
       // The reply shows at once; a missing or echoed translation is patched in when the extra pass lands.
       void translationFor(r.reply, r.translation, () => translateReply({ course, level: enrollment.level, native: profile.native_lang }, r.reply), course.iso === profile.native_lang)
@@ -423,7 +438,7 @@ export function Chat({ talk, ch }: { talk: Talk; ch: Character }) {
       if (last?.from === "me") rate(last.text, history.length - 1, history[history.length - 2]?.text);
       // The prompt holds the goal back too; this guards models that wrap up early anyway.
       if (r.goal_reached && history.filter((m) => m.from === "me").length >= CHAT_MIN_TURNS) setGoal(true);
-    } catch (e) { setErr((e as Error).message); setMsgs(history); }
+    } catch (e) { dev.current.event("error", { where: rehearse ? "rehearsal" : "chat", message: (e as Error).message }); setErr((e as Error).message); setMsgs(history); }
     finally { setBusy(false); }
   };
   const opened = useRef(false); // StrictMode runs effects twice; open the scene once
@@ -445,6 +460,7 @@ export function Chat({ talk, ch }: { talk: Talk; ch: Character }) {
     const v = (said ?? text).trim();
     if (!v || busy || ending.current) return;
     setText("");
+    dev.current.event("turn", { who: "learner", index: msgs.length, via: said === undefined ? "text" : "voice", text: v });
     turn([...msgs, { from: "me", text: v }]);
   };
   const remember = () => {
@@ -469,7 +485,7 @@ export function Chat({ talk, ch }: { talk: Talk; ch: Character }) {
       setResult({ xp, gems: 0 });
       remember();
       saveSpeech();
-    } catch (e) { ending.current = false; setErr((e as Error).message); }
+    } catch (e) { ending.current = false; dev.current.event("error", { where: "debrief", message: (e as Error).message }); setErr((e as Error).message); }
     finally { setBusy(false); }
   };
   const finish = () => {

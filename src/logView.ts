@@ -19,8 +19,9 @@ export const MAX_ROWS = 500;
 
 const str = (v: unknown): string => (typeof v === "string" ? v : typeof v === "number" || typeof v === "boolean" ? String(v) : "");
 
-/** The data fields that carry the readable part of an event, in the order steps 4–5 write them. */
-const TEXT_FIELDS = ["text", "say", "msg", "message", "summary", "translation", "error"];
+/** The data fields that carry the readable part of an event, in the order steps 4–5 write them: a talk's `turn`,
+ *  `reply`, `prompt` (then its `raw` reply) and `slow` (then the filler it played). */
+const TEXT_FIELDS = ["text", "say", "prompt", "raw", "filler", "msg", "message", "summary", "translation", "error"];
 
 function dateOf(v: unknown): Date | null {
   if (typeof v !== "string") return null;

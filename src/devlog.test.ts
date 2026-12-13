@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { appLogName, devModeOn, LOG_LINE_MAX, log, logLine, redact, RETENTION_MS, scrub, sweepCutoff, talkLogName } from "./devlog.ts";
+import { appLogName, devModeOn, hashText, LOG_LINE_MAX, log, logLine, promptData, redact, RETENTION_MS, scrub, sweepCutoff, talkLogName } from "./devlog.ts";
+import type { Trace } from "./ai.ts";
 
 test("file names use the local date and stay on one path segment", () => {
   assert.equal(appLogName(new Date(2026, 11, 13, 8, 4)), "app/2026-12-13.jsonl");
@@ -117,4 +118,41 @@ test("the app log always reaches the console, and stays off before developer mod
   }
   assert.deepEqual(seen, [["[ai] hello", { n: 1 }], ["[ai] no data"]]);
   assert.equal(devModeOn(), false);
+});
+
+test("a prompt's system text hashes to a short, stable, repeatable id", () => {
+  assert.equal(hashText("hello"), "4f9f2cab"); // FNV-1a 32: the value must survive a refactor
+  assert.equal(hashText("hello"), hashText("hello"));
+  assert.equal(hashText(""), "811c9dc5");
+  assert.match(hashText("sys A"), /^[0-9a-f]{8}$/);
+  assert.notEqual(hashText("sys A"), hashText("sys B"));
+});
+
+const trace = (system: string, rest: Partial<Trace> = {}): Trace => ({
+  feature: "tutor", provider: "openai", model: "gpt-4o-mini", system, prompt: "learner: hi", raw: '{"say":"hello"}',
+  usage: { inputTokens: 120, outputTokens: 8 }, ms: 640, ok: true, ...rest,
+});
+
+test("a prompt line carries what the call was and what it got back", () => {
+  const { data, systemHash } = promptData(trace("S"));
+  assert.deepEqual(data, {
+    feature: "tutor", provider: "openai", model: "gpt-4o-mini", ms: 640, ok: true, systemHash,
+    system: "S", prompt: "learner: hi", raw: '{"say":"hello"}', usage: { inputTokens: 120, outputTokens: 8 }, error: undefined,
+  });
+  const failed = promptData(trace("S", { ok: false, raw: undefined, error: new Error("timeout") })).data;
+  assert.equal(failed.ok, false);
+  assert.equal("system" in failed, true); // no previous hash: still written in full
+  assert.equal(failed.raw, undefined);
+  assert.equal((failed.error as Error).message, "timeout");
+});
+
+test("the system prompt is written in full once, then by hash, and again only when it changes", () => {
+  const first = promptData(trace("sys A"));
+  assert.equal(first.data.system, "sys A");
+  const second = promptData(trace("sys A"), first.systemHash); // the turn's next call, same character and schema
+  assert.equal("system" in second.data, false);
+  assert.equal(second.data.systemHash, first.systemHash);
+  const changed = promptData(trace("sys B"), second.systemHash); // a new character, or a changed schema
+  assert.equal(changed.data.system, "sys B");
+  assert.notEqual(changed.systemHash, second.systemHash);
 });

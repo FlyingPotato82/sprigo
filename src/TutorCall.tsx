@@ -6,6 +6,8 @@ import { Icon } from "./icons";
 import { useApp } from "./store";
 import { biomeVars } from "./biomes";
 import { mark } from "./latency";
+import { openTalk, noTalk } from "./talklog";
+import type { TalkLog } from "./devlog";
 import { sfx } from "./Lesson";
 import { speak, speakingWith, stopSpeaking } from "./tts";
 import { listen, sttReady, type Listener } from "./stt";
@@ -45,7 +47,7 @@ type Call = {
 
 export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
   const { t } = useTranslation();
-  const { course, enrollment, profile, done, s, setS, gainXp, toast } = useApp();
+  const { course, enrollment, profile, done, s, setS, gainXp, toast, ai } = useApp();
   const lang = course?.iso ?? "en";
   const levelDef = course && enrollment ? course.levels[enrollment.level] : undefined;
   const unit = levelDef ? currentUnit(levelDef, done) : undefined;
@@ -86,6 +88,9 @@ export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
   useEffect(() => { live.current = { scoreOn: s.scoreOn, profileId: profile?.id ?? null, enrollmentId: enrollment?.id ?? null }; });
   const want = useRef<number[]>([]); // learner message indices whose reply is still on its way
   const talkId = useMemo(() => crypto.randomUUID(), []); // this call's rows, so the end summary can read them back (#224)
+  // Developer log (#232, step 4): this call's own JSONL file, with the latency marks and prompt traces of every turn.
+  // Opened on mount, not in render (StrictMode renders twice), and closed on hang-up and on unmount.
+  const talk = useRef<TalkLog>(noTalk);
   const { quit, askQuit } = useQuit(!result);
   const topics = useMemo(() => (course && enrollment ? practiceTopics(course, enrollment.level, done) : []), [course, enrollment, done]);
   const [pr, setPr] = useState<PracticeState | null>(null);
@@ -106,6 +111,7 @@ export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
       if (!x) return; // a failed score only leaves the line unrated
       if (!live.current.scoreOn || live.current.profileId !== profileId) return; // withdrawn or another profile: drop it
       setScores((m) => ({ ...m, [i]: x }));
+      talk.current.event("score", { index: i, ...x }); // the line's text is already in its `turn`
       void db.saveTurnScore({ profileId, enrollmentId, source: "tutor", talkId, turnIndex: i, character: ch.name, text, score: x }).catch(() => {});
     });
   };
@@ -190,7 +196,11 @@ export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
       return n > 0;
     };
     const waiting = e.kind === "user_said" || e.kind === "user_typed" || e.kind === "practice_answer"; // the learner expects an answer
-    const slow = waiting ? setTimeout(() => sp.filler(filler(lang, c.fills++)), FILLER_MS) : undefined;
+    const slow = waiting ? setTimeout(() => {
+      const line = filler(lang, c.fills++);
+      talk.current.event("slow", { kind: e.kind, afterMs: FILLER_MS, filler: line }); // the reply is late: the filler covers it
+      sp.filler(line);
+    }, FILLER_MS) : undefined;
     try {
       const facts = await about;
       const said = c.speech.filter((u) => u.words > 0);
@@ -205,6 +215,7 @@ export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
       if (r.correction.trim()) c.fixes.push(r.correction.trim());
       sentences(r.say, true).slice(n).forEach(sp.add); // the tail, or all of it if `say` came last
       setLast(r); setShowTr(false); setThinking(false);
+      talk.current.event("reply", { who: "tutor", say: r.say, translation: r.translation, action: r.action, answer: r.answer, correction: r.correction, notesCount: r.notes.length });
       if (r.action === "start_practice") practiceOpen(false);
       if (r.action === "stop_practice") practiceClose();
       // `answer` only relays what the learner said; on app events the model sometimes invents a "next" and skips a step.
@@ -223,6 +234,7 @@ export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
     } catch (x) {
       want.current = want.current.filter((i) => !ats.includes(i)); // no reply came: do not rate these lines on a later turn
       c.failed = e; setErr((x as Error).message); setThinking(false);
+      talk.current.event("error", { kind: e.kind, message: (x as Error).message });
       return false;
     } finally {
       clearTimeout(slow); c.cut = null;
@@ -239,6 +251,8 @@ export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
   };
   const fire = (e: TutorEvent) => {
     if (c.over) return;
+    // What the app itself asked for (mic, cam, practice, silence), as it happened: learner lines have their `turn`.
+    if (e.kind !== "user_said" && e.kind !== "user_typed") talk.current.event("event", e);
     if (!c.running) return void run(e);
     if (e.kind === "user_said" || e.kind === "user_typed") c.queue.push(e);
     else if (e.kind.startsWith("practice_")) c.pending = e; // ponytail: only the latest practice event waits; the screen already shows the rest
@@ -247,8 +261,12 @@ export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
   const input = (kind: "user_said" | "user_typed", said: string) => {
     if (isNoise(said)) { if (!c.running) armSilence(); return; }
     c.nudges = 0;
-    push({ from: "me", text: said.trim(), via: kind === "user_said" ? "voice" : "text" });
+    const via = kind === "user_said" ? "voice" : "text";
+    const text = said.trim();
+    push({ from: "me", text, via });
     const i = c.hist.length - 1;
+    // `stt` keeps what the mic heard when trimming changed it, so a transcript can be matched against its turn.
+    talk.current.event("turn", { who: "learner", index: i, via, text, ...(said === text ? {} : { stt: said }) });
     want.current.push(i); // scored after its reply arrives
     fire({ kind, text: said.trim() });
     if (c.over) want.current = want.current.filter((x) => x !== i); // dropped because the call ended: nothing will answer it
@@ -315,13 +333,13 @@ export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
     c.micStarting = true;
     try {
       const m = await listen(lang, {
-        utterance: (x, m) => { if (m) c.speech.push(m); input("user_said", x); },
+        utterance: (x, m) => { if (m) { c.speech.push(m); talk.current.event("speech", m); } input("user_said", x); },
         speech: () => {
           clearSilence(); // the learner started talking: no nudge mid-sentence
           if (c.speaking && s.bargeIn) { c.cut?.(); stopSpeaking(); } // ...over the tutor: the tutor stops (SPR-17)
         },
         level: (r) => ring.current?.style.setProperty("--level", String(Math.min(1, r * 10))),
-        error: (x) => { toast(x.message); if (!c.running) armSilence(); },
+        error: (x) => { talk.current.event("error", { where: "stt", message: x.message }); toast(x.message); if (!c.running) armSilence(); },
       }, s.speechOn ? profile?.native_lang : undefined); // voice analysis off: nothing measured, saved or adapted to
       if (c.over) return void m.stop();
       c.paused = false; setMicPaused(false); // a new listener starts listening, however the last one was left
@@ -366,6 +384,7 @@ export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
   const finish = () => {
     if (c.over) return;
     c.over = true; want.current = []; void micStop(); camStop(); stopSpeaking();
+    talk.current.close(); // the call is over: write what the log still holds (scoring may still land, and is dropped)
     const mine = c.hist.filter((m) => m.from === "me").length;
     const clean = Math.max(0, mine - c.fixes.length);
     const xp = (mine * 5 + clean * 5 + c.pxp + (Date.now() - started.current >= BONUS_MS ? 20 : 0)) * xpMult(s);
@@ -380,6 +399,10 @@ export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
 
   useEffect(() => {
     c.over = false; // StrictMode mounts twice: the first cleanup must not end the call
+    talk.current = openTalk(talkId, {
+      source: "tutor", character: ch.name, course: course?.name, level: enrollment?.level,
+      native: profile?.native_lang, provider: ai?.provider, model: ai?.model,
+    });
     if (!c.opened) {
       c.opened = true;
       sttReady().then((ok) => {
@@ -389,7 +412,7 @@ export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
       fire({ kind: "start" });
     }
     const tick = setInterval(() => setNow(Date.now()), 1000);
-    return () => { clearInterval(tick); c.over = true; clearSilence(); void mic.current?.stop(); mic.current = null; camStop(); stopSpeaking(); };
+    return () => { clearInterval(tick); c.over = true; clearSilence(); void mic.current?.stop(); mic.current = null; camStop(); stopSpeaking(); talk.current.close(); };
   }, []);
   // New messages, or the list just opened: show the newest at the bottom.
   useEffect(() => { chat.current?.scrollTo(0, chat.current.scrollHeight); }, [msgs, drawer]);
