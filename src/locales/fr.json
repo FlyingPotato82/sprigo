@@ -1157,6 +1157,7 @@
     "handsfree": "Mains libres",
     "handsfreeHint": "Mains libres : parle simplement. Commandes : « repeat », « slower », « stop », « what does … mean ».",
     "handsfreeMuted": "Mains libres : le micro est coupé — touche-le pour reparler.",
+    "handsfreeLeft": "{{time}} restantes",
     "micChecking": "Vérification du micro…",
     "noMessages": "Pas encore de messages",
     "practice": "Pratiquer ensemble",

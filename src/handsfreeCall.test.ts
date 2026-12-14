@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { replayOf, routeCommand, voiceCommand } from "./handsfreeCall.ts";
+import { replayOf, routeCommand, timeLeft, voiceCommand } from "./handsfreeCall.ts";
 import { DEFAULT_PHRASES } from "./handsfree.ts";
 
 test("commands count only in hands-free mode, so a normal call keeps every word as conversation", () => {
@@ -61,4 +61,14 @@ test("a replay never races the tutor: nothing said yet, or still speaking, is dr
   assert.deepEqual(routeCommand("repeat", { handsfree: true, lastSay: "" }), { action: "drop" });
   assert.deepEqual(routeCommand("slower", { handsfree: true, lastSay: "Hola", speaking: true }), { action: "drop" });
   assert.deepEqual(routeCommand("repeat", { handsfree: true, lastSay: "Hola", busy: true }), { action: "drop" });
+});
+
+test("the hands-free time left reads m:ss, rounds up, and never goes negative", () => {
+  assert.equal(timeLeft(600_000, 0), "10:00");
+  assert.equal(timeLeft(600_000, 1), "10:00"); // round up: the first second still shows the full ten
+  assert.equal(timeLeft(600_000, 1_500), "9:59");
+  assert.equal(timeLeft(59_000, 0), "0:59");
+  assert.equal(timeLeft(1, 0), "0:01");
+  assert.equal(timeLeft(0, 0), "0:00");
+  assert.equal(timeLeft(1_000, 5_000), "0:00");
 });

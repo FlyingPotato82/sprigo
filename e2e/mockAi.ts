@@ -15,7 +15,7 @@ const FIELDS: Record<string, unknown> = {
   prompt: "Which word means “hello”?", options: ["hola", "adiós", "gracias"], answer_index: 0,
   audio_text: "hola", emoji: "👋", sentence_with_blank: "___, amigo.", sentence_start: "Hola,", wrong_sentence: "Hola amigo es.",
   dialogue_lines: ["Ana: ¡Hola!", "Luis: ¿Qué tal?"], source_sentence: "hello", answer: "hola", accepted_answers: [],
-  text: "¡Hola, Ana!", answer_words: BANK,
+  text: "¡Hola, Ana!", answer_words: BANK, say: "hola",
   // Scoring (#223): all three dimensions above the "good" threshold and nothing to correct, so a chat badge reads Good.
   grammar: 95, vocab: 95, fluency: 95, corrected: "",
   task: "Write two sentences about yourself.", corrections: [{ original: "Yo es", corrected: "Yo soy", why: "With yo, ser is soy." }], rewritten: "Yo soy Ana.", distractor_words: ["noches"], forms: Array(8).fill(FORM), pairs: PAIRS.map(([target, native]) => ({ target, native })),
@@ -40,21 +40,41 @@ function fill(s: any, key = ""): unknown {
 const json = (body: unknown) => ({ status: 200, headers: { "access-control-allow-origin": "*" }, contentType: "application/json", body: JSON.stringify(body) });
 const failed = (error: string) => ({ status: 500, headers: { "access-control-allow-origin": "*" }, contentType: "application/json", body: JSON.stringify({ error }) });
 
-/** `failScore`: the score-schema call answers 500, so a test can prove the chat carries on without a badge. */
-export async function mockOllama(page: Page, { failScore = false }: { failScore?: boolean } = {}) {
+/** OpenAI-style SSE for a streaming request: the reply text arrives as content deltas, then `[DONE]`. One response body is
+ *  enough — the app's stream parser reads it like any streamed completion. */
+function sse(content: string) {
+  const chunk = (delta: unknown, finish: string | null = null) => `data: ${JSON.stringify({
+    id: "mock", object: "chat.completion.chunk", created: 0, model: "mock:latest",
+    choices: [{ index: 0, delta, finish_reason: finish }],
+  })}\n\n`;
+  // Split the reply into small deltas, as a model would stream it, so the call's sentence-by-sentence speech is exercised.
+  const pieces = content.match(/[\s\S]{1,8}/g) ?? [""];
+  return {
+    status: 200,
+    headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" },
+    contentType: "text/event-stream",
+    body: chunk({ role: "assistant", content: "" }) + pieces.map((p) => chunk({ content: p })).join("") + chunk({}, "stop") + "data: [DONE]\n\n",
+  };
+}
+
+/** `failScore`: the score-schema call answers 500, so a test can prove the chat carries on without a badge.
+ *  `onChat`: every chat completion request body, so a test can count turns and read the prompt it produced. */
+export async function mockOllama(page: Page, { failScore = false, onChat }: { failScore?: boolean; onChat?: (body: any) => void } = {}) {
   await page.route("http://localhost:11434/**", async (route) => {
     const req = route.request(), path = new URL(req.url()).pathname;
     if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers: {
       "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "GET, POST" } });
     if (path === "/api/tags") return route.fulfill(json({ models: [{ name: "mock:latest" }] }));
     if (path !== "/v1/chat/completions") return route.fulfill(json({})); // warm-up and the rest
-    // ponytail: non-streamed replies only; add SSE when a test covers chat or the tutor call
-    const schema = req.postDataJSON().response_format?.json_schema?.schema;
+    const body = req.postDataJSON();
+    onChat?.(body);
+    const schema = body.response_format?.json_schema?.schema;
     if (failScore && schema?.properties?.grammar) return route.fulfill(failed("the scorer is down")); // #223: no grammar elsewhere
     const turn = schema ? fill(schema) as Record<string, unknown> : null;
     // A roleplay turn without `translation`: the reply must still arrive, with its translation filled in afterwards.
     if (turn && "goal_reached" in turn) delete turn.translation;
     const content = turn ? JSON.stringify(turn) : "ok";
+    if (body.stream) return route.fulfill(sse(content)); // the tutor call and chat stream their replies
     return route.fulfill(json({
       id: "mock", object: "chat.completion", created: 0, model: "mock:latest",
       choices: [{ index: 0, message: { role: "assistant", content }, finish_reason: "stop" }],

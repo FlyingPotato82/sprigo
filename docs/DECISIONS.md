@@ -189,3 +189,10 @@ Architecture: [ARCHITECTURE.md](ARCHITECTURE.md)
 - Decision: JSONL files under `<dataDir>/logs/` — one per day for the app log, one per talk. They can be tailed, attached to an issue and deleted whole, and they live outside the database they are meant to diagnose.
 - Developer-only and desktop-only: a hidden switch behind seven taps on the version in **Settings → Profile**; off by default, and the phone companion writes nothing.
 - Local-only personal data: no audio ever, API keys and token-shaped strings redacted before a line is written, 14-day retention swept at startup, nothing uploaded.
+
+**G4. Hands-free live call (#32)**
+- A mode on the live tutor call, not a separate screen or a new permission. Off by default and per call; switching it off gives the touch controls back.
+- Commands are matched locally on the learner's own transcript (English + Turkish phrases, whole utterances, case- and diacritic-insensitive), never on the tutor's speech or on an utterance that started under it. A failed match is an ordinary turn, so a misheard command cannot do the wrong thing.
+- The session ends itself after ten minutes; “stop” ends it earlier with a short goodbye. Handsfree hides the touch controls the mode doesn't need but keeps the mic mute, and respects a mic the learner muted.
+- The end-of-session recap is one extra model call over the session's corrections, spoken in the learner's native language after the mic is off, capped at 15 seconds, skipped when there are no corrections, and failing soft to the on-screen corrections list.
+- Command phrases stay seeded in the app (en + tr) until another language's phrases are translated; the hint shows exactly the phrases that are understood.

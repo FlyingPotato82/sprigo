@@ -1189,6 +1189,7 @@
     "handsfree": "Свободные руки",
     "handsfreeHint": "Свободные руки: просто говори. Команды: «repeat», «slower», «stop», «what does … mean».",
     "handsfreeMuted": "Свободные руки: микрофон выключен — коснись его, чтобы снова говорить.",
+    "handsfreeLeft": "осталось {{time}}",
     "micChecking": "Проверяем микрофон…",
     "noMessages": "Сообщений пока нет",
     "practice": "Практика вместе",

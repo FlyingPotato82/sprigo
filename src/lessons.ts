@@ -400,6 +400,21 @@ export function tutorTurn(c: Base & { about?: string[]; coach?: string; cue?: st
   return onText ? generateStream(tutorSchema, system, prompt, "tutor", onText, looseTutor) : generate(tutorSchema, system, prompt, "tutor", undefined, looseTutor);
 }
 
+/** Hands-free end-of-call recap (#32): the session's corrections as 1–3 short sentences in the learner's native language,
+ *  to be said aloud before the result screen. Empty when there is nothing to recap; a failed call throws, and the caller
+ *  keeps the on-screen corrections list. */
+export const RECAP_MAX = 400; // characters: a recap is heard, not read, so it stays short even when the model rambles
+export async function callRecap(native: string, fixes: string[]) {
+  const list = fixes.filter(Boolean).slice(-8); // a long call need not repeat every slip; the newest few are the useful ones
+  if (!list.length) return "";
+  const text = await generatePlain(
+    `You close a language lesson. Write 1-3 short sentences in ${langEn(native)}, to be said aloud to the learner: the most useful corrections from this session, warmly and specifically. No greeting, no list, no bullet points, no new teaching, and do not address the learner as if they had just spoken.`,
+    `Corrections from this session:\n${list.map((f) => `- ${f}`).join("\n")}`,
+    "tutor",
+  );
+  return text.trim().replace(/\s+/g, " ").slice(0, RECAP_MAX).trim();
+}
+
 // ---- Story moments (#225): the next unlocked cue joins the persona prompt at the start of a talk ----
 
 /** The next story moment the learner has unlocked but not yet shared, as one cue for the persona prompt; "" when there is none.

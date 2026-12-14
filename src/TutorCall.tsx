@@ -10,13 +10,13 @@ import { openTalk, noTalk } from "./talklog";
 import { log, type TalkLog } from "./devlog";
 import { sfx } from "./Lesson";
 import { SPEED, speak, speakingWith, stopSpeaking } from "./tts";
-import { routeCommand } from "./handsfreeCall";
+import { routeCommand, timeLeft } from "./handsfreeCall";
 import { listen, sttReady, type Listener } from "./stt";
 import { FREE_CONTEXT, RECENT, baselineOf, learnerState, nextHint, summarize, type LearnerState, type Utterance } from "./speech";
 import { Face, type FaceState } from "./face/Face";
 import { Avatar } from "./screens/Profiles";
 import { type Character, type CharacterId } from "./characters";
-import { judge, learnerFacts, loadPractice, rememberSession, storyCue, tutorTurn } from "./lessons";
+import { callRecap, judge, learnerFacts, loadPractice, rememberSession, storyCue, tutorTurn } from "./lessons";
 import { inlineName, remembersLearner } from "./tutors";
 import { warmUp } from "./ai";
 import { FILLER_MS, NOTES_MAX, currentUnit, filler, isNoise, mergeInput, partialSay, sentences, silenceDelay, spokenText, type TutorEvent, type TutorMsg, type TutorReply } from "./tutor";
@@ -34,6 +34,8 @@ const BONUS_MS = 5 * 60_000; // a call this long earns +20 XP
 const RESUME_MS = 400; // the mic waits this long after the tutor's last word before it listens again
 const ECHO_MS = RESUME_MS; // an utterance starting this soon after playback may be the tutor's own voice (#32)
 const GOODBYE_MS = 5_000; // hands-free "stop": the tutor's goodbye gets this long, then the call ends
+const HANDS_FREE_MS = 10 * 60_000; // a hands-free session ends itself after ten minutes (#32)
+const SUMMARY_MS = 15_000; // the spoken recap (one model call plus its speech) never holds the end screen longer
 
 /** Mutable call state read by async callbacks (timers, the mic), so it lives in a ref, not in React state. */
 type Call = {
@@ -48,6 +50,7 @@ type Call = {
   muted: boolean; // the learner muted the mic by hand: hands-free never forces it back on
   asks: string[]; // "what does X mean" questions that wait for the tutor's current turn to finish
   spokeAt: number; // when the last spoken line ended, for the echo window (#32)
+  wrapping: boolean; // the call is saying its recap and must not start another turn
   speaking: boolean; micStarting: boolean; camStarting: boolean; // the tutor is talking; a device start is in flight
   pr: PracticeState | null; pending: TutorEvent | null; pxp: number; // practice panel state; a practice event waiting for the tutor; practice XP
   judging: boolean; // the AI is checking word tiles in another order
@@ -67,9 +70,10 @@ export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
   const cue = useMemo(() => storyCue(profile?.id, who, ch), [profile?.id]); // #225: the next unlocked moment, read once per call
   const usual = useMemo(() => (profile ? db.speechBaseline(profile.id).catch(() => null) : Promise.resolve(null)), [profile?.id]);
 
-  const c = useRef<Call>({ hist: [], notes: "", last: null, queue: [], fixes: [], nudges: 0, fills: 0, running: false, over: false, opened: false, micOn: false, paused: false, failed: null, cut: null, lastSay: "", handsfree: false, echo: false, muted: false, asks: [], spokeAt: 0, speaking: false, micStarting: false, camStarting: false, pr: null, pending: null, pxp: 0, judging: false, speech: [], silences: 0, mood: { state: "neutral", turns: 0 } }).current;
+  const c = useRef<Call>({ hist: [], notes: "", last: null, queue: [], fixes: [], nudges: 0, fills: 0, running: false, over: false, opened: false, micOn: false, paused: false, failed: null, cut: null, lastSay: "", handsfree: false, echo: false, muted: false, asks: [], spokeAt: 0, wrapping: false, speaking: false, micStarting: false, camStarting: false, pr: null, pending: null, pxp: 0, judging: false, speech: [], silences: 0, mood: { state: "neutral", turns: 0 } }).current;
   const voiceGen = useRef(0); // which voice() call owns the mic: a cut line must not resume it during the next one
   const micOpen = useRef<Promise<boolean> | null>(null); // a mic start in flight: a second caller shares its result
+  const autoEnd = useRef<ReturnType<typeof setTimeout>>(undefined); // the ten-minute hands-free timer (#32)
   const mic = useRef<Listener | null>(null);
   const cam = useRef<MediaStream | null>(null);
   const ring = useRef<HTMLElement>(null);
@@ -89,6 +93,7 @@ export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
   const [handsfree, setHandsfree] = useState(false); // hands-free mode (#32): voice commands, no touch controls
   const [sttOk, setSttOk] = useState(false); // speech is ready: hands-free can't be turned on before this answers (#32)
   const [replay, setReplay] = useState(""); // a hands-free replay, captioned for a learner who reads rather than listens
+  const [endsAt, setEndsAt] = useState(0); // when the hands-free session ends itself; 0 when no timer runs (#32)
   const [micBlock, setMicBlock] = useState<string | null>(null); // i18n key: why the mic can't be used
   const [camOn, setCamOn] = useState(false);
   const [camOk, setCamOk] = useState(true);
@@ -276,7 +281,7 @@ export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
     armSilence();
   };
   const fire = (e: TutorEvent) => {
-    if (c.over) return;
+    if (c.over || c.wrapping) return;
     // What the app itself asked for (mic, cam, practice, silence), as it happened: learner lines have their `turn`.
     if (e.kind !== "user_said" && e.kind !== "user_typed") talk.current.event("event", e);
     if (!c.running) return void run(e);
@@ -425,10 +430,22 @@ export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
     else mic.current?.resume();
   };
 
+  /** The ten-minute timer only runs while hands-free is on; turning the mode off gives the time back (#32). */
+  const armAutoEnd = () => {
+    clearTimeout(autoEnd.current);
+    autoEnd.current = setTimeout(finish, HANDS_FREE_MS);
+    setEndsAt(Date.now() + HANDS_FREE_MS);
+  };
+  const disarmAutoEnd = () => { clearTimeout(autoEnd.current); autoEnd.current = undefined; setEndsAt(0); };
+
   /** Hands-free (#32): voice commands on, and the touch controls the mode doesn't need go away. The learner's own mute
    *  stays respected; a mic that was never opened is tried once, and a failed start leaves the mode off with a toast. */
   const toggleHandsfree = async () => {
-    if (c.handsfree) { c.handsfree = false; setHandsfree(false); talk.current.event("handsfree", { on: false }); return; }
+    if (c.handsfree) {
+      c.handsfree = false; setHandsfree(false); disarmAutoEnd();
+      talk.current.event("handsfree", { on: false });
+      return;
+    }
     c.handsfree = true; setHandsfree(true);
     talk.current.event("handsfree", { on: true });
     setDrawer(false);
@@ -442,6 +459,7 @@ export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
         return;
       }
     }
+    armAutoEnd();
     armSilence();
   };
 
@@ -459,9 +477,12 @@ export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
     finally { c.camStarting = false; }
   };
 
-  const finish = () => {
+  /** The call is over: stop the devices, record the result, show the end screen. */
+  const endCall = () => {
     if (c.over) return;
-    c.over = true; want.current = []; void micStop(); camStop(); stopSpeaking();
+    c.over = true; c.wrapping = false; want.current = [];
+    clearTimeout(autoEnd.current); setEndsAt(0);
+    void micStop(); camStop(); stopSpeaking();
     talk.current.close(); // the call is over: write what the log still holds (scoring may still land, and is dropped)
     const mine = c.hist.filter((m) => m.from === "me").length;
     const clean = Math.max(0, mine - c.fixes.length);
@@ -479,6 +500,29 @@ export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
     if (profile && remembersLearner(ch)) void rememberSession(profile.id, profile.native_lang, "tutor", inlineName(ch), c.hist.map((m) => ({ from: m.from === "me" ? "me" : "other", text: m.text })), who)
       .then((n) => { if (n) toast(t("memory.saved", { count: n })); });
   };
+
+  /** The hands-free end (#32): the session's corrections said aloud in the learner's native language, then the result.
+   *  Stops the mic and drops queued turns first, so nothing said during the recap joins the finished session; the cap
+   *  means a slow or failed recap never holds the end screen. */
+  const wrapUp = async () => {
+    c.wrapping = true;
+    c.queue.length = 0; c.pending = null; c.asks.length = 0;
+    void micStop();
+    const cap = setTimeout(endCall, SUMMARY_MS);
+    try {
+      const line = await callRecap(profile?.native_lang ?? "en", c.fixes);
+      if (line) await voice(line, undefined, undefined, false);
+    } catch (e) { log.warn("tutor", "the spoken recap failed; the end screen still lists the corrections", e); }
+    clearTimeout(cap);
+    endCall();
+  };
+
+  /** Ends the call: in hands-free with corrections, after the spoken recap; otherwise at once. */
+  const finish = () => {
+    if (c.over || c.wrapping) return;
+    if (c.handsfree && c.fixes.length) return void wrapUp();
+    endCall();
+  };
   /** Hands-free "stop": the tutor says a short goodbye first, then the call ends — capped, so a late or failed reply
    *  can never keep the learner on the line (#32). */
   const sayGoodbye = () => {
@@ -487,7 +531,8 @@ export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
     const stop = () => { if (done) return; done = true; clearTimeout(cap); clearInterval(tick); finish(); };
     const cap = setTimeout(stop, GOODBYE_MS);
     const tick = setInterval(() => { if (!c.running && !c.speaking) stop(); }, 100);
-    c.queue.length = 0; // the goodbye is the last turn: queued learner input goes with the call
+    c.queue.length = 0; c.asks.length = 0; // the goodbye is the last turn: queued input goes with the call
+    void micStop(); // and nothing new can be heard while it is said
     if (c.running) c.pending = { kind: "voice_stop" }; else fire({ kind: "voice_stop" });
   };
   /** A "what does X mean" asked while the tutor is busy: queued for its own turn, never dropped, never a learner turn. */
@@ -513,7 +558,7 @@ export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
       fire({ kind: "start" });
     }
     const tick = setInterval(() => setNow(Date.now()), 1000);
-    return () => { clearInterval(tick); c.over = true; clearSilence(); void mic.current?.stop(); mic.current = null; camStop(); stopSpeaking(); talk.current.close(); };
+    return () => { clearInterval(tick); clearTimeout(autoEnd.current); c.over = true; clearSilence(); void mic.current?.stop(); mic.current = null; camStop(); stopSpeaking(); talk.current.close(); };
   }, []);
   // New messages, or the list just opened: show the newest at the bottom.
   useEffect(() => { chat.current?.scrollTo(0, chat.current.scrollHeight); }, [msgs, drawer]);
@@ -602,7 +647,10 @@ export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
     );
     footer = (
       <div className="call-bar" style={enrollment ? biomeVars(enrollment.level) : undefined}>
-        {handsfree && <p className="call-hint small muted">{t(micOn ? "tutor.handsfreeHint" : "tutor.handsfreeMuted")}</p>}
+        {handsfree && <p className="call-hint small muted">
+          {t(micOn ? "tutor.handsfreeHint" : "tutor.handsfreeMuted")}
+          {endsAt > 0 ? ` · ${t("tutor.handsfreeLeft", { time: timeLeft(endsAt, now) })}` : ""}
+        </p>}
         <button className={`call-btn${handsfree ? " on" : ""}`} disabled={!!hfWhy} onClick={toggleHandsfree} aria-pressed={handsfree}
           aria-label={hfWhy ? `${t("tutor.handsfree")} — ${t(hfWhy)}` : t("tutor.handsfree")} data-tip={hfWhy ? t(hfWhy) : t("tutor.handsfree")}><Icon name="headphones" /></button>
         {!handsfree && <>

@@ -35,9 +35,12 @@ Every PR: `pnpm test`, `pnpm build` (tsc), `pnpm test:e2e` when UI changes; loca
   short spoken recap; it fails soft to the existing on-screen list.
 
 ## Steps
-- [ ] 1. Command matcher + tutor events/actions — `feat/hf-commands`
-- [ ] 2. Command handlers (repeat/slower/define/stop) in the call + hands-free mode toggle — `feat/hf-call`
-- [ ] 3. 10-minute auto-end + spoken corrections summary at finish — `feat/hf-summary` (Closes #32)
+- [x] 1. Command matcher + tutor events/actions — `feat/hf-commands`
+- [x] 2. Command handlers (repeat/slower/define/stop) in the call + hands-free mode toggle — `feat/hf-call`
+- [x] 3. 10-minute auto-end + spoken corrections summary at finish — `feat/hf-summary` (Closes #32)
+  - Command phrases stay in `DEFAULT_PHRASES` (en + tr, owner decision); no `handsFree.commands.*` locale block until
+    another language's phrases are translated, so the block would only duplicate English text. The hint lists the
+    phrases the matcher knows.
 
 ## 1. Command matcher + events — `feat/hf-commands`
 `src/tutor.ts`

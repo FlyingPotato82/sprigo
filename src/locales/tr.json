@@ -1117,6 +1117,7 @@
     "handsfree": "Eller serbest mod",
     "handsfreeHint": "Eller serbest: sadece konuş. “Tekrar”, “yavaş”, “dur” de ya da “... ne demek?” diye sor.",
     "handsfreeMuted": "Eller serbest: mikrofon kapalı — konuşmak için mikrofona dokun.",
+    "handsfreeLeft": "{{time}} kaldı",
     "micChecking": "Mikrofon denetleniyor…",
     "noMessages": "Henüz mesaj yok",
     "practice": "Birlikte pratik",
