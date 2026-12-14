@@ -1122,6 +1122,8 @@
     "corrections": "Corrections from this lesson",
     "transcriptOn": "Show transcript",
     "transcriptOff": "Hide transcript",
+    "handsfree": "Hands-free mode",
+    "handsfreeHint": "Hands-free: just speak. Say “repeat”, “slower”, “stop”, or “what does … mean”.",
     "noMessages": "No messages yet",
     "practice": "Practice together",
     "practiceClose": "Close practice",

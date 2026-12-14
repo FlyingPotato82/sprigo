@@ -1145,6 +1145,8 @@
     "corrections": "Correzioni di questa lezione",
     "transcriptOn": "Mostra trascrizione",
     "transcriptOff": "Nascondi trascrizione",
+    "handsfree": "Modalità vivavoce",
+    "handsfreeHint": "Vivavoce: parla e basta. Di’ «ripeti», «più lentamente», «fermati» o chiedi cosa significa una parola.",
     "noMessages": "Ancora nessun messaggio",
     "practice": "Allenati insieme",
     "practiceClose": "Chiudi allenamento",

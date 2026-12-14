@@ -1154,6 +1154,8 @@
     "corrections": "Correcciones de esta clase",
     "transcriptOn": "Mostrar transcripción",
     "transcriptOff": "Ocultar transcripción",
+    "handsfree": "Manos libres",
+    "handsfreeHint": "Manos libres: solo habla. Di «repite», «más despacio», «para» o pregunta qué significa una palabra.",
     "noMessages": "Aún no hay mensajes",
     "practice": "Practicar juntos",
     "practiceClose": "Cerrar práctica",

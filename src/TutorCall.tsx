@@ -9,7 +9,8 @@ import { mark } from "./latency";
 import { openTalk, noTalk } from "./talklog";
 import { log, type TalkLog } from "./devlog";
 import { sfx } from "./Lesson";
-import { speak, speakingWith, stopSpeaking } from "./tts";
+import { SPEED, speak, speakingWith, stopSpeaking } from "./tts";
+import { replayOf, voiceCommand } from "./handsfreeCall";
 import { listen, sttReady, type Listener } from "./stt";
 import { FREE_CONTEXT, RECENT, baselineOf, learnerState, nextHint, summarize, type LearnerState, type Utterance } from "./speech";
 import { Face, type FaceState } from "./face/Face";
@@ -38,6 +39,8 @@ type Call = {
   fills: number; // fillers played, so each turn picks the next one
   running: boolean; over: boolean; opened: boolean; micOn: boolean; paused: boolean; failed: TutorEvent | null;
   cut: (() => void) | null; // stops the reply being spoken, when the learner talks over it (SPR-17)
+  lastSay: string; // the last line spoken to the learner, so a hands-free "repeat" has something to replay (#32)
+  handsfree: boolean; // hands-free mode: voice commands on, touch controls hidden (#32)
   speaking: boolean; micStarting: boolean; camStarting: boolean; // the tutor is talking; a device start is in flight
   pr: PracticeState | null; pending: TutorEvent | null; pxp: number; // practice panel state; a practice event waiting for the tutor; practice XP
   judging: boolean; // the AI is checking word tiles in another order
@@ -57,7 +60,7 @@ export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
   const cue = useMemo(() => storyCue(profile?.id, who, ch), [profile?.id]); // #225: the next unlocked moment, read once per call
   const usual = useMemo(() => (profile ? db.speechBaseline(profile.id).catch(() => null) : Promise.resolve(null)), [profile?.id]);
 
-  const c = useRef<Call>({ hist: [], notes: "", last: null, queue: [], fixes: [], nudges: 0, fills: 0, running: false, over: false, opened: false, micOn: false, paused: false, failed: null, cut: null, speaking: false, micStarting: false, camStarting: false, pr: null, pending: null, pxp: 0, judging: false, speech: [], silences: 0, mood: { state: "neutral", turns: 0 } }).current;
+  const c = useRef<Call>({ hist: [], notes: "", last: null, queue: [], fixes: [], nudges: 0, fills: 0, running: false, over: false, opened: false, micOn: false, paused: false, failed: null, cut: null, lastSay: "", handsfree: false, speaking: false, micStarting: false, camStarting: false, pr: null, pending: null, pxp: 0, judging: false, speech: [], silences: 0, mood: { state: "neutral", turns: 0 } }).current;
   const mic = useRef<Listener | null>(null);
   const cam = useRef<MediaStream | null>(null);
   const ring = useRef<HTMLElement>(null);
@@ -74,6 +77,7 @@ export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
   const [showTr, setShowTr] = useState(false);
   const [micOn, setMicOn] = useState(false);
   const [micPaused, setMicPaused] = useState(false); // the learner held the mic: nothing is heard until they resume it
+  const [handsfree, setHandsfree] = useState(false); // hands-free mode (#32): voice commands, no touch controls
   const [micBlock, setMicBlock] = useState<string | null>(null); // i18n key: why the mic can't be used
   const [camOn, setCamOn] = useState(false);
   const [camOk, setCamOk] = useState(true);
@@ -136,13 +140,14 @@ export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
     }, sec * 1000);
   };
 
-  /** `started` gets the time the audio begins, or runs at the end if it never did. */
-  const voice = async (line: string, started?: (at: number) => void) => {
+  /** `started` gets the time the audio begins, or runs at the end if it never did. `speed` slows a hands-free replay. */
+  const voice = async (line: string, started?: (at: number) => void, speed?: number) => {
     if (!line.trim() || c.over) return;
+    c.lastSay = line; // "repeat"/"slower" replay this, streamed captions included (#32)
     let fired = false;
     const go = (at = performance.now()) => { if (!fired) { fired = true; setEngine(speakingWith() ?? ""); started?.(at); } };
     c.speaking = true; mic.current?.pause(s.bargeIn); setTalking(true); // the mic would hear the tutor; with barge-in it only listens harder
-    try { await speak(line, lang, { gender: ch.gender, kokoro: ch.kokoroVoice }, go); } catch { /* the caption still shows it */ }
+    try { await speak(line, lang, { gender: ch.gender, kokoro: ch.kokoroVoice }, go, speed); } catch { /* the caption still shows it */ }
     finally {
       go();
       c.speaking = false; setTalking(false);
@@ -262,8 +267,22 @@ export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
   const input = (kind: "user_said" | "user_typed", said: string) => {
     if (isNoise(said)) { if (!c.running) armSilence(); return; }
     c.nudges = 0;
-    const via = kind === "user_said" ? "voice" : "text";
     const text = said.trim();
+    // Hands-free (#32): a command is meta, not speech, so it never becomes a learner turn (no history, no scoring).
+    const command = voiceCommand(text, c.handsfree);
+    if (command) {
+      talk.current.event("command", command);
+      if (command.kind === "stop") return finish();
+      if (command.kind === "what_means") {
+        if (command.word) fire({ kind: "what_means", word: command.word });
+        return;
+      }
+      const replay = replayOf(command, c.lastSay);
+      if (replay) void voice(replay.line, undefined, replay.slow ? SPEED.slow : undefined).then(armSilence);
+      else armSilence(); // nothing to replay yet: no learner turn, and the call must not go quiet for good
+      return;
+    }
+    const via = kind === "user_said" ? "voice" : "text";
     push({ from: "me", text, via });
     const i = c.hist.length - 1;
     // `stt` keeps what the mic heard when trimming changed it, so a transcript can be matched against its turn.
@@ -366,6 +385,19 @@ export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
     else if (c.speaking && s.bargeIn) { mic.current?.resume(); mic.current?.pause(true); } // resumed mid-speech: strict listen, so only clearly speaking cuts in
     else if (c.speaking) mic.current?.pause(); // resumed mid-speech: the tutor's voice would be heard
     else mic.current?.resume();
+  };
+
+  /** Hands-free (#32): voice commands on, and the touch controls the mode doesn't need go away. Turning it on closes
+   *  what only those controls could close, starts the mic if it was off, and lets a quiet call nudge. */
+  const toggleHandsfree = () => {
+    const on = !c.handsfree;
+    c.handsfree = on; setHandsfree(on);
+    talk.current.event("handsfree", { on });
+    if (!on) return;
+    setDrawer(false);
+    if (c.pr) practiceClose(); // its panel would have no close button once hands-free hides it
+    if (!c.micOn && !c.micStarting && !micBlock) void micStart(false);
+    armSilence();
   };
 
   const camStop = () => { cam.current?.getTracks().forEach((x) => x.stop()); cam.current = null; setCamOn(false); };
@@ -504,11 +536,15 @@ export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
     );
     footer = (
       <div className="call-bar" style={enrollment ? biomeVars(enrollment.level) : undefined}>
-        <button className={`call-btn${drawer ? " on" : ""}`} onClick={() => setDrawer((d) => !d)} aria-pressed={drawer} aria-expanded={drawer} aria-label={t("tutor.message")} data-tip={t("tutor.message")}><Icon name="chat" /></button>
-        <button className={`call-btn${captions ? " on" : ""}`} onClick={() => setCaptions((v) => !v)} aria-pressed={captions} aria-label={capLabel} data-tip={capLabel}><Icon name="captions" /></button>
-        <button className={`call-btn${pr ? " on" : ""}`} onClick={() => (pr ? practiceClose() : practiceOpen(true))} aria-pressed={!!pr} aria-label={prLabel} data-tip={prLabel}><Icon name="book" /></button>
-        <button className={`call-btn${micOn ? " on" : " off"}`} disabled={!!micBlock} onClick={toggleMic} aria-pressed={micOn} aria-label={micLabel} data-tip={micBlock ? t(micBlock) : micLabel}><Icon name="mic" /></button>
-        <button className={`call-btn${micPaused ? " on" : " off"}`} disabled={!micOn} onClick={hold} aria-pressed={micPaused} aria-label={holdLabel} data-tip={holdLabel}><Icon name={micPaused ? "play" : "pause"} /></button>
+        {handsfree && <p className="call-hint small muted">{t("tutor.handsfreeHint")}</p>}
+        <button className={`call-btn${handsfree ? " on" : ""}`} onClick={toggleHandsfree} aria-pressed={handsfree} aria-label={t("tutor.handsfree")} data-tip={t("tutor.handsfree")}><Icon name="headphones" /></button>
+        {!handsfree && <>
+          <button className={`call-btn${drawer ? " on" : ""}`} onClick={() => setDrawer((d) => !d)} aria-pressed={drawer} aria-expanded={drawer} aria-label={t("tutor.message")} data-tip={t("tutor.message")}><Icon name="chat" /></button>
+          <button className={`call-btn${captions ? " on" : ""}`} onClick={() => setCaptions((v) => !v)} aria-pressed={captions} aria-label={capLabel} data-tip={capLabel}><Icon name="captions" /></button>
+          <button className={`call-btn${pr ? " on" : ""}`} onClick={() => (pr ? practiceClose() : practiceOpen(true))} aria-pressed={!!pr} aria-label={prLabel} data-tip={prLabel}><Icon name="book" /></button>
+          <button className={`call-btn${micOn ? " on" : " off"}`} disabled={!!micBlock} onClick={toggleMic} aria-pressed={micOn} aria-label={micLabel} data-tip={micBlock ? t(micBlock) : micLabel}><Icon name="mic" /></button>
+          <button className={`call-btn${micPaused ? " on" : " off"}`} disabled={!micOn} onClick={hold} aria-pressed={micPaused} aria-label={holdLabel} data-tip={holdLabel}><Icon name={micPaused ? "play" : "pause"} /></button>
+        </>}
         <button className={`call-btn${camOn ? " on" : " off"}`} disabled={!camOk} onClick={toggleCam} aria-pressed={camOn} aria-label={camLabel} data-tip={camOk ? camLabel : t("tutor.camDenied")}><Icon name={camOn ? "video" : "camera-off"} /></button>
         <button className="call-btn end" onClick={end} aria-label={t("tutor.end")} data-tip={t("tutor.end")}><Icon name="phone" /></button>
       </div>

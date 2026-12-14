@@ -1122,6 +1122,8 @@
     "corrections": "Korrekturen aus dieser Stunde",
     "transcriptOn": "Transkript anzeigen",
     "transcriptOff": "Transkript ausblenden",
+    "handsfree": "Freihändig",
+    "handsfreeHint": "Freihändig: sprich einfach. Sage „wiederholen“, „langsamer“, „stopp“ oder frage, was ein Wort bedeutet.",
     "noMessages": "Noch keine Nachrichten",
     "practice": "Gemeinsam üben",
     "practiceClose": "Übung schließen",

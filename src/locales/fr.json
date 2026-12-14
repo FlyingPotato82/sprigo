@@ -1154,6 +1154,8 @@
     "corrections": "Corrections de ce cours",
     "transcriptOn": "Afficher la transcription",
     "transcriptOff": "Masquer la transcription",
+    "handsfree": "Mains libres",
+    "handsfreeHint": "Mains libres : parle simplement. Dis « répète », « plus lentement », « arrête » ou demande ce que veut dire un mot.",
     "noMessages": "Pas encore de messages",
     "practice": "Pratiquer ensemble",
     "practiceClose": "Fermer la pratique",

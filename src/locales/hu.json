@@ -1122,6 +1122,8 @@
     "corrections": "Javítások ebből az órából",
     "transcriptOn": "Átirat megjelenítése",
     "transcriptOff": "Átirat elrejtése",
+    "handsfree": "Kéz nélküli mód",
+    "handsfreeHint": "Kéz nélkül: csak beszélj. Mondd, hogy „ismételd”, „lassabban”, „állj”, vagy kérdezd meg, mit jelent egy szó.",
     "noMessages": "Még nincsenek üzenetek",
     "practice": "Gyakoroljunk együtt",
     "practiceClose": "Gyakorlás bezárása",

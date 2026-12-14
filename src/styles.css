@@ -738,6 +738,7 @@ html[data-theme="dark"]:not([data-contrast="high"]) .call-fix{color:var(--gold)}
 .call-btn.off{color:var(--red)}
 .call-btn.end{background:var(--red);color:var(--on-accent)}
 .call-btn:disabled{opacity:.4;cursor:not-allowed}
+.call-bar .call-hint{flex-basis:100%;margin:0;text-align:center}
 @media (max-width:767px){.call-grid{grid-template-columns:1fr;grid-template-rows:1fr 1fr}}
 /* Practice together: the panel on the left with tutor and learner stacked right; on phones the panel on top, the two side by side below */
 .call-grid.practice-open{grid-template-columns:2fr 1fr;grid-template-rows:1fr 1fr}

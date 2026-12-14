@@ -1114,6 +1114,8 @@
     "corrections": "Bu dersteki düzeltmeler",
     "transcriptOn": "Transkripti göster",
     "transcriptOff": "Transkripti gizle",
+    "handsfree": "Eller serbest mod",
+    "handsfreeHint": "Eller serbest: sadece konuş. “Tekrar”, “yavaş”, “dur” de ya da bir kelimenin anlamını sor.",
     "noMessages": "Henüz mesaj yok",
     "practice": "Birlikte pratik",
     "practiceClose": "Pratiği kapat",
