@@ -5,7 +5,7 @@ import { commandOf, DEFAULT_PHRASES, MEANING_MAX, normalizeCommand, type Command
 const cmd = (text: string, phrases: CommandPhrases = DEFAULT_PHRASES) => commandOf(text, phrases);
 
 test("repeat is recognized in English and Turkish, whatever the case, punctuation and diacritics", () => {
-  for (const t of ["repeat", "Repeat.", "repeat that", "say that again", "Say it again!", "again", "one more time", "Could you say that again?"]) {
+  for (const t of ["repeat", "Repeat.", "repeat that", "say that again", "Say it again!", "Could you say that again?"]) {
     assert.deepEqual(cmd(t), { kind: "repeat" }, t);
   }
   for (const t of ["tekrar", "Tekrar eder misin?", "tekrar söyle", "tekrar soyle", "bir daha", "Bir daha söyle."]) {
@@ -24,11 +24,19 @@ test("slower is recognized in both languages, including a diacritic-free transcr
 });
 
 test("stop ends the call only when it is the whole utterance", () => {
-  for (const t of ["stop", "STOP!", "Please stop.", "stop the call", "end the call", "goodbye", "Bye bye."]) {
+  for (const t of ["stop", "STOP!", "Please stop.", "stop the lesson", "end the call"]) {
     assert.deepEqual(cmd(t), { kind: "stop" }, t);
   }
-  for (const t of ["dur", "Dur.", "görüşürüz", "GÖRÜŞÜRÜZ", "dersi bitir", "hoşça kal"]) {
+  for (const t of ["dur", "Dur.", "dersi bitir"]) {
     assert.deepEqual(cmd(t), { kind: "stop" }, t);
+  }
+});
+
+test("standalone phrases that are ordinary lesson words stay conversation", () => {
+  // "kapat"/"bitir" are how a learner closes a window or says they finished; "bye"/"goodbye" are spoken to the tutor,
+  // whose own `end` action handles them. "again"/"one more time" can answer the tutor's question.
+  for (const t of ["kapat", "bitir", "goodbye", "bye", "bye bye", "görüşürüz", "hoşça kal", "again", "one more time", "stop the call"]) {
+    assert.equal(cmd(t), null, t);
   }
 });
 

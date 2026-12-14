@@ -17,17 +17,16 @@ export type CommandPhrases = { repeat: string[]; slower: string[]; stop: string[
 /** En + tr seeded (owner decision, 2026-12-13); other languages arrive as translations. */
 export const DEFAULT_PHRASES: CommandPhrases = {
   repeat: [
-    "repeat|repeat that|repeat please|say that again|say it again|again|one more time|can you repeat that|could you repeat that|can you say that again|could you say that again",
+    "repeat|repeat that|repeat please|say that again|say it again|can you repeat that|could you repeat that|can you say that again|could you say that again",
     "tekrar|tekrar et|tekrar eder misin|tekrar söyle|bir daha|bir daha söyle|bir kez daha|yine söyle",
   ],
   slower: [
     "slower|slow down|speak slower|speak more slowly|more slowly|a bit slower|can you speak slower|could you speak slower|can you speak more slowly|could you speak more slowly",
     "yavaş|yavaş konuş|daha yavaş|biraz yavaş|daha yavaş konuş|yavaşça",
   ],
-  stop: [
-    "stop|stop the call|end the call|end the lesson|finish the call|goodbye|good bye|bye|bye bye",
-    "dur|bitir|kapat|görüşürüz|hoşça kal|dersi bitir|aramayı bitir|kapatabilirsin",
-  ],
+  // Whole-utterance only, and only phrases that cannot be the learner's answer to the tutor: "kapat"/"bitir" and
+  // "bye"/"goodbye" are ordinary words in a lesson, so the model's `end` action still handles those.
+  stop: ["stop|stop the lesson|end the call", "dur|dersi bitir"],
   whatMeans: {
     before: ["what does|what is|what are|whats", "ne demek|ne anlama geliyor"],
     after: ["mean|means", "ne demek|ne anlama geliyor|anlamı ne|ne demek oluyor"],
