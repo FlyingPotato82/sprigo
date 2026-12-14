@@ -194,4 +194,19 @@ CREATE TABLE turn_scores(
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
 CREATE INDEX turn_scores_profile_at ON turn_scores(profile_id, created_at)`,
   },
+  {
+    v: 15, // #225: per-character relationship XP (src/relationship.ts), independent of the enrollment's XP. `character_id` is
+    // a built-in id (`mia`) or `custom:<uuid>`, never the display name (a custom tutor's name can be edited). `seen` counts
+    // the story moments already shown. `memories.character_id` tags a saved fact with the character it came from: NULL keeps
+    // it in the shared profile pool, as every memory written before this step stays.
+    sql: `
+CREATE TABLE character_relationship(
+  profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+  character_id TEXT NOT NULL,
+  xp INTEGER NOT NULL DEFAULT 0,
+  seen INTEGER NOT NULL DEFAULT 0,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY(profile_id, character_id));
+ALTER TABLE memories ADD COLUMN character_id TEXT`,
+  },
 ];

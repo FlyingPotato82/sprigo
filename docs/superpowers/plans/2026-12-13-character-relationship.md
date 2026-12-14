@@ -14,8 +14,9 @@ Every PR: `pnpm test`, `pnpm build` (tsc), `pnpm test:e2e` when UI changes; loca
 - Relationship is keyed by **character id**, not name: built-in `BuiltinId` or `custom:<uuid>` (`src/characters.ts:89`).
   `speech_sessions.who` already stores the id (`src/db.ts:469-475`), whereas `turn_scores.character` stores the name
   (`src/TutorCall.tsx:115`, `src/Talk.tsx:404`) — names can be edited on custom tutors, so the id is the stable key.
-- New table `character_relationship(profile_id, character_id, xp, level, seen, updated_at)` (migration v15), plus
-  `ALTER TABLE memories ADD COLUMN character` (nullable). Both additive — no `PRAGMA foreign_keys` rebuild needed.
+- New table `character_relationship(profile_id, character_id, xp, seen, updated_at)` (migration v15), plus
+  `ALTER TABLE memories ADD COLUMN character_id` (nullable). `character_id` stores the id (`mia`, `custom:<uuid>`),
+  never the display name. The level is never stored: it is always `levelOf(xp)`. Both additive — no `PRAGMA foreign_keys` rebuild needed.
 - XP/level math and unlock rules are a pure module (`src/relationship.ts`), tested with `node --test`, like
   `memory.ts` / `turnScore.ts`. Level is derived from XP by thresholds (no stored level changes).
 - Character XP is awarded at talk/call finish, independently of enrollment XP (which stays untouched): the same
@@ -35,31 +36,33 @@ Every PR: `pnpm test`, `pnpm build` (tsc), `pnpm test:e2e` when UI changes; loca
 ## 1. Core: migration, accessors, relationship math — `feat/rel-core`
 `src/migrations.ts` (append after v14, `:176-196`)
 - v15: `CREATE TABLE character_relationship(profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
-  character_id TEXT NOT NULL, xp INTEGER NOT NULL DEFAULT 0, level INTEGER NOT NULL DEFAULT 0, seen INTEGER NOT NULL
-  DEFAULT 0, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(profile_id, character_id));` plus
-  `ALTER TABLE memories ADD COLUMN character TEXT;` (keep `memories.character` nullable so shared profile memory
-  stays shared when empty).
-- `src/memory.ts`: add `character: string | null` to `Memory` (`:8`); `cleanOps` unchanged (tags are per-session).
-- `src/db.ts`: `listMemories` (`:398-400`) selects the new `character` column; `applyMemoryOps` (`:418-424`) takes an
-  optional `character?` and writes it on `INSERT` (`:422`).
-- New `src/relationship.ts` (pure): `LEVEL_XP_BASE`/threshold table, `levelOf(xp): number`, `xpToNext(level, xp)`,
-  `unlockedMoments(level, story?)` returning the moments whose `level <= level` and not already `seen`, and
-  `nextMoment(level, seen, story?)`. Imported/local tutors use the same thresholds.
-- New `src/relationship.test.ts`: level boundaries, `xpToNext`, unlock rules, and that a character with no `story`
-  array unlocks nothing.
+  character_id TEXT NOT NULL, xp INTEGER NOT NULL DEFAULT 0, seen INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL
+  DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(profile_id, character_id));` plus
+  `ALTER TABLE memories ADD COLUMN character_id TEXT;` (keep `memories.character_id` nullable so shared profile memory
+  stays shared when empty; it stores the character id, never the name).
+- `src/memory.ts`: add `character_id: string | null` to `Memory` (`:8`); `cleanOps` unchanged (tags are per-session).
+- `src/db.ts`: `listMemories` (`:398-400`) selects the new `character_id` column; `applyMemoryOps` (`:418-424`) takes an
+  optional `characterId?` and writes it on `INSERT` (`:422`).
+- New `src/relationship.ts` (pure): `LEVEL_XP_BASE`/threshold table with a `MAX_LEVEL` cap, `levelOf(xp): number` (closed
+  form plus a float correction step: extreme input like `Infinity` or `1e300` returns at once), `xpToNext(xp)` (derives
+  the level itself), `unlockedMoments(level, story?)` returning *every* moment whose `level <= level`, and
+  `nextMoment(level, seen, story?)` applying the positional `seen` cursor. `StoryMoment` is defined here so steps 3–4
+  share one type. Imported/local tutors use the same thresholds.
+- New `src/relationship.test.ts`: level boundaries, extreme input, `xpToNext`, unlock rules, and that a character with
+  no `story` array unlocks nothing.
 
 ## 2. Award + memory tag — `feat/rel-award`
 `src/db.ts` (next to `addXp` `:179-181` and the turn-score bindings `:507-513`)
-- `addCharacterXp(profileId, characterId, xp)`: `INSERT ... ON CONFLICT DO UPDATE SET xp = xp + $3, level = <from
-  relationship math>, updated_at = CURRENT_TIMESTAMP`, returning the new `{ xp, level, leveledUp: boolean }` so the
-  caller can toast. `listRelationships(profileId)`, `relationshipFor(profileId, characterId)` for the UI.
+- `addCharacterXp(profileId, characterId, xp)`: `INSERT ... ON CONFLICT DO UPDATE SET xp = xp + $3, updated_at =
+  CURRENT_TIMESTAMP`, returning the new `{ xp, level: levelOf(xp), leveledUp: boolean }` (the level is derived, never
+  stored) so the caller can toast. `listRelationships(profileId)`, `relationshipFor(profileId, characterId)` for the UI.
 - `src/Talk.tsx` `finish` (`:491-503`) and `stepOut` (`:473-490`): after `gainXp(xp)` (and only when `xp > 0` and
   `profile` present), `void db.addCharacterXp(profile.id, talk.who, xp).then(rel => rel.leveledUp && toastOf(...))`.
   Skip drills (`finish` can be a drill end with the same `talk.who`; a drill is practice, not a relationship — gate
   on `!drill` like `remember` does at `:466-471`).
 - `src/TutorCall.tsx` `finish` (`:384-397`): same `addCharacterXp(profile.id, who, xp)` after `gainXp(xp)`.
-- Memory tagging: `src/lessons.ts` `rememberSession` (`:415-424`) gains a `character: string | null` param, passed to
-  `applyMemoryOps`; `Talk.tsx:469` passes `rehearse ? undefined : who`… but a rehearsal is a scene where the learner
+- Memory tagging: `src/lessons.ts` `rememberSession` (`:415-424`) gains a `characterId: string | null` param, passed to
+  `applyMemoryOps`; `Talk.tsx:469` passes `rehearse ? null : who`… but a rehearsal is a scene where the learner
   plays a role, so tag only real chats/calls. `TutorCall.tsx:395` passes `who`. Keep the `remembersLearner(ch)`
   guard in place (imported tutors pass `undefined`). `learnerFacts` (`:404-411`) still reads the shared pool
   (`pickMemories` unchanged).
@@ -68,7 +71,7 @@ Every PR: `pnpm test`, `pnpm build` (tsc), `pnpm test:e2e` when UI changes; loca
 
 ## 3. Story moments — `feat/rel-story`
 `src/characters.ts`
-- `export type StoryMoment = { level: number; text: string }` (English cue; see decisions). Add `story?: StoryMoment[]`
+- Reuse `StoryMoment` from `src/relationship.ts` (one type for data, math and UI). Add `story?: StoryMoment[]`
   to `Character` (`:15`) and seed a few characters with 2-3 cues (`mia`, `kai`, `emma`, `leo`) so the UI and unlock
   toast have real data; leave the rest undefined to prove backward compatibility.
 - `src/tutors.ts`: add an optional `story` array to `fields` (`:80-88`) with `level: z.int().min(1)` +
@@ -118,11 +121,11 @@ Every PR: `pnpm test`, `pnpm build` (tsc), `pnpm test:e2e` when UI changes; loca
   seen" per moment matters later.
 
 ## Risks / notes
-- The `memories.character` column is nullable; existing rows keep `NULL` and stay shared. `listMemories` and the
+- The `memories.character_id` column is nullable; existing rows keep `NULL` and stay shared. `listMemories` and the
   memory prompt do not change behavior for them.
-- Character XP is independent of `enrollments.xp`; deleting a profile cascades the relationship rows (REFERENCES
-  profiles), and deleting a custom tutor leaves the relationship row orphaned (harmless; `characterOf` just won't
-  resolve it) — acceptable for v1, note it in DECISIONS.
+- Character XP is independent of `enrollments.xp`; deleting a profile removes the relationship rows explicitly in
+  `src/profileDelete.ts` (and would cascade via REFERENCES profiles), and deleting a custom tutor leaves the
+  relationship row orphaned (harmless; `characterOf` just won't resolve it) — acceptable for v1, note it in DECISIONS.
 - Awarding on `finish` only (not per turn) means an abandoned call gains nothing; matches XP behavior today.
 
 ## Owner decisions (2026-12-13)

@@ -259,6 +259,37 @@ VALUES ('s2', 1, NULL, 'tutor', 'talk:2', 1, 'Hola', '', '', 90, 90, 90)`);
   assert.deepEqual(await db.select("SELECT id FROM turn_scores"), [], "cascade");
 });
 
+test("v15: a character gets its own XP row and an old memory stays shared", async () => {
+  const db = fresh();
+  await runMigrations(db, MIGRATIONS.filter((m) => m.v < 15));
+  await db.execute(`
+INSERT INTO profiles(id, name, color, ui_lang, native_lang, stats) VALUES (1, 'a', 'green', 'en', 'en', '{}');
+INSERT INTO memories(profile_id, kind, text, source) VALUES (1, 'interest', 'Likes trains', 'chat')`);
+  const before = await db.select<{ name: string }>("PRAGMA table_info(memories)");
+  assert.equal(before.find((c) => c.name === "character_id"), undefined, "v14 has no character_id column");
+
+  await runMigrations(db, MIGRATIONS);
+  const cols = await db.select<{ name: string; notnull: number }>("PRAGMA table_info(memories)");
+  assert.equal(cols.find((c) => c.name === "character_id")?.notnull, 0, "character_id is nullable");
+  assert.equal((await db.select<{ character_id: string | null }>("SELECT character_id FROM memories"))[0].character_id, null, "an old memory stays shared");
+
+  await db.execute("INSERT INTO memories(profile_id, kind, text, source, character_id) VALUES (1, 'goal', 'Wants to visit Rome', 'chat', 'mia')");
+  await db.execute("INSERT INTO character_relationship(profile_id, character_id, xp) VALUES (1, 'mia', 60)");
+  await db.execute("INSERT INTO character_relationship(profile_id, character_id) VALUES (1, 'custom:t-1')");
+  const rel = await db.select<{ character_id: string; xp: number; seen: number }>(
+    "SELECT character_id, xp, seen FROM character_relationship ORDER BY character_id");
+  assert.deepEqual(rel, [
+    { character_id: "custom:t-1", xp: 0, seen: 0 },
+    { character_id: "mia", xp: 60, seen: 0 },
+  ]);
+  const relCols = (await db.select<{ name: string }>("PRAGMA table_info(character_relationship)")).map((c) => c.name);
+  assert.equal(relCols.includes("level"), false, "the level is derived, never stored");
+  assert.deepEqual(await db.select("PRAGMA foreign_key_check"), []);
+
+  await db.execute("DELETE FROM profiles WHERE id = 1");
+  assert.deepEqual(await db.select("SELECT character_id FROM character_relationship"), [], "cascade");
+});
+
 test("v11: a v10 database with no orphans comes through untouched", async () => {
   const db = fresh();
   await runMigrations(db, MIGRATIONS.filter((m) => m.v < 11));

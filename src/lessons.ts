@@ -411,14 +411,15 @@ export async function learnerFacts(profileId: number): Promise<string[]> {
 }
 
 /** Background work after a finished call or chat; resolves to the number of new facts (for a toast).
+ *  `characterId` tags what is added with the character it came from; null/undefined keeps it in the shared pool (a rehearsal is a role, not the learner).
  *  Never throws: a lost memory must not break the lesson. */
-export async function rememberSession(profileId: number, native: string, source: MemorySource, otherName: string, lines: { from: "me" | "other"; text: string }[]) {
+export async function rememberSession(profileId: number, native: string, source: MemorySource, otherName: string, lines: { from: "me" | "other"; text: string }[], characterId?: string | null) {
   try {
     if (!lines.some((l) => l.from === "me") || !(await memoryOn(profileId))) return 0;
     const saved = await listMemories(profileId);
     const raw = await generate(memorySchema, memorySystem(langEn(native)), memoryPrompt(saved, lines, otherName), "memory", undefined, looseMemory);
     const ops = cleanOps(saved, raw);
-    await applyMemoryOps(profileId, source, ops);
+    await applyMemoryOps(profileId, source, ops, characterId);
     return ops.add.length;
   } catch (e) { log.error("memory", "failed", e); return 0; }
 }

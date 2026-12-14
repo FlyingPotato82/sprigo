@@ -19,6 +19,7 @@ import { evictIds, type Memory, type MemoryOps, type MemorySource } from "./memo
 import { grade, newCard, review, strengthOf, type Grade, type WordCard } from "./srs";
 import { USAGE_SQL, type AiFeature, type UsageRow } from "./usage";
 import { newTutorId, parseTutorPackage, type CustomTutor, type TutorPackage, type TutorProfile, type TutorSource } from "./tutors";
+import { addCharacterXp as addCharacterXpDb, listRelationships as listRelationshipsDb, relationshipFor as relationshipForDb, type AwardedXp, type CharacterRelationship } from "./relationshipStore";
 import { cleanEntry, cleanNote, isDayKey } from "./notes";
 export { NEW_STATS, type Stats };
 
@@ -396,7 +397,7 @@ export async function listWords(enrollmentId: number): Promise<Word[]> {
 /** The profile's own switch (Stats.memoryOn, on for new and older profiles). */
 export const memoryOn = async (profileId: number) => (await getProfile(profileId))?.stats.memoryOn ?? false;
 export async function listMemories(profileId: number) {
-  return (await db()).select<Memory>("SELECT id, kind, text, source, hits, last_seen_at FROM memories WHERE profile_id = $1 ORDER BY id", [profileId]);
+  return (await db()).select<Memory>("SELECT id, kind, text, source, hits, last_seen_at, character_id FROM memories WHERE profile_id = $1 ORDER BY id", [profileId]);
 }
 export async function updateMemory(id: number, text: string) {
   await (await db()).execute("UPDATE memories SET text = $1, last_seen_at = CURRENT_TIMESTAMP WHERE id = $2", [text, id]);
@@ -414,12 +415,12 @@ export async function enrollmentProfile(enrollmentId: number) {
   const r = await (await db()).select<{ profile_id: number }>("SELECT profile_id FROM enrollments WHERE id = $1", [enrollmentId]);
   return r[0]?.profile_id ?? null;
 }
-/** Applies cleaned ops (cleanOps), then drops the least used past MEMORY_MAX. */
-export async function applyMemoryOps(profileId: number, source: MemorySource, ops: MemoryOps) {
+/** Applies cleaned ops (cleanOps), then drops the least used past MEMORY_MAX. `characterId` tags what is added with the character it came from; omitted stays shared. */
+export async function applyMemoryOps(profileId: number, source: MemorySource, ops: MemoryOps, characterId?: string | null) {
   const d = await db();
   for (const id of ops.forget) await d.execute("DELETE FROM memories WHERE id = $1 AND profile_id = $2", [id, profileId]);
   for (const u of ops.update) await d.execute("UPDATE memories SET text = $1, last_seen_at = CURRENT_TIMESTAMP WHERE id = $2 AND profile_id = $3", [u.text, u.id, profileId]);
-  for (const a of ops.add) await d.execute("INSERT INTO memories(profile_id, kind, text, source) VALUES ($1, $2, $3, $4)", [profileId, a.kind, a.text, source]);
+  for (const a of ops.add) await d.execute("INSERT INTO memories(profile_id, kind, text, source, character_id) VALUES ($1, $2, $3, $4, $5)", [profileId, a.kind, a.text, source, characterId ?? null]);
   for (const id of evictIds(await listMemories(profileId))) await d.execute("DELETE FROM memories WHERE id = $1", [id]);
 }
 
@@ -511,6 +512,14 @@ export type { NewTurnScore, TurnScoreRow, TurnScoreSource } from "./turnScores";
 export const saveTurnScore = async (x: NewTurnScore) => saveTurnScoreDb(await db(), x);
 export const listTurnScores = async (profileId: number, enrollmentId: number, limit = 20) => listTurnScoresDb(await db(), profileId, enrollmentId, limit);
 export const listTalkScores = async (talkId: string) => listTalkScoresDb(await db(), talkId);
+
+// ---- Character relationships (#225, src/relationshipStore.ts; per profile, independent of enrollments.xp) ----
+
+/** The SQL and its Node test live in src/relationshipStore.ts; these bind the app's database. */
+export type { AwardedXp, CharacterRelationship } from "./relationshipStore";
+export const addCharacterXp = async (profileId: number, characterId: string, xp: number): Promise<AwardedXp | null> => addCharacterXpDb(await db(), profileId, characterId, xp);
+export const listRelationships = async (profileId: number): Promise<CharacterRelationship[]> => listRelationshipsDb(await db(), profileId);
+export const relationshipFor = async (profileId: number, characterId: string): Promise<CharacterRelationship | null> => relationshipForDb(await db(), profileId, characterId);
 
 // ---- PIN (DECISIONS E4: a privacy lock between people sharing a device, not real security) ----
 

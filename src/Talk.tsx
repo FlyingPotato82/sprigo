@@ -463,10 +463,15 @@ export function Chat({ talk, ch }: { talk: Talk; ch: Character }) {
     dev.current.event("turn", { who: "learner", index: msgs.length, via: said === undefined ? "text" : "voice", text: v });
     turn([...msgs, { from: "me", text: v }]);
   };
+  /** The character's own XP (#225): the session's XP once the talk finishes, never a drill (practice, not a relationship). */
+  const awardCharacter = (xp: number) => {
+    if (drill || !profile || !xp) return;
+    void db.addCharacterXp(profile.id, who, xp).catch(() => {}); // background: a lost award must not break the end screen
+  };
   const remember = () => {
     // ponytail: only free-topic chats and rehearsals, never drills; in a scene the learner plays a role, so "I'm a doctor" is not about them.
     // An imported tutor's package is not the learner's: it must not write their memory (M5).
-    if (profile && !drill && remembersLearner(ch) && (rehearse || topic.goal.startsWith(FREE_GOAL))) void rememberSession(profile.id, profile.native_lang, "chat", rehearse ? name : inlineName(ch), msgs.map((m) => ({ from: m.from === "me" ? "me" : "other", text: m.text })))
+    if (profile && !drill && remembersLearner(ch) && (rehearse || topic.goal.startsWith(FREE_GOAL))) void rememberSession(profile.id, profile.native_lang, "chat", rehearse ? name : inlineName(ch), msgs.map((m) => ({ from: m.from === "me" ? "me" : "other", text: m.text })), rehearse ? null : who)
       .then((n) => { if (n) toast(t("memory.saved", { count: n })); });
   };
   const turns = msgs.filter((m) => m.from === "me").map((m) => m.text);
@@ -480,6 +485,7 @@ export function Chat({ talk, ch }: { talk: Talk; ch: Character }) {
       const xp = (mine * 5 + 10) * xpMult(s);
       setS((s) => recordSession(s, { xp, gems: 0, kind: "practice" }, today()));
       gainXp(xp);
+      awardCharacter(xp);
       sfx("done");
       setDeb(d);
       setResult({ xp, gems: 0 });
@@ -494,6 +500,7 @@ export function Chat({ talk, ch }: { talk: Talk; ch: Character }) {
     const clean = msgs.filter((m) => m.from === "me" && !m.correction).length;
     const xp = (mine * 5 + clean * 5 + (goal ? 20 : 0)) * xpMult(s), gems = goal ? 10 : 0;
     if (xp) { setS((s) => recordSession(s, { xp, gems, kind: "practice" }, today())); gainXp(xp); } // a drill can time out with nothing said
+    awardCharacter(xp);
     if (drill) stopSpeaking();
     sfx("done");
     setResult({ xp, gems });

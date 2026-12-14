@@ -5,7 +5,7 @@ import { z } from "zod";
 export const MEMORY_KINDS = ["interest", "goal", "background", "learning"] as const;
 export type MemoryKind = (typeof MEMORY_KINDS)[number];
 export type MemorySource = "tutor" | "chat";
-export type Memory = { id: number; kind: MemoryKind; text: string; source: MemorySource; hits: number; last_seen_at: string };
+export type Memory = { id: number; kind: MemoryKind; text: string; source: MemorySource; hits: number; last_seen_at: string; character_id: string | null };
 
 export const MEMORY_MAX = 50; // per profile; past it the least used go (see evictIds)
 export const MEMORY_IN_PROMPT = 10; // ponytail: newest only; pick by relevance to the unit if prompts need sharper focus
