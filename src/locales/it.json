@@ -1149,6 +1149,7 @@
     "handsfree": "Modalità vivavoce",
     "handsfreeHint": "Vivavoce: parla e basta. Comandi: «repeat», «slower», «stop», «what does … mean».",
     "handsfreeMuted": "Vivavoce: il microfono è disattivato — toccalo per parlare di nuovo.",
+    "handsfreeLeft": "{{time}} rimasti",
     "micChecking": "Controllo del microfono…",
     "noMessages": "Ancora nessun messaggio",
     "practice": "Allenati insieme",

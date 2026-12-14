@@ -1126,6 +1126,7 @@
     "handsfree": "Freihändig",
     "handsfreeHint": "Freihändig: sprich einfach. Befehle: „repeat“, „slower“, „stop“, „what does … mean“.",
     "handsfreeMuted": "Freihändig: Das Mikrofon ist stumm — tippe es an, um zu sprechen.",
+    "handsfreeLeft": "noch {{time}}",
     "micChecking": "Mikrofon wird geprüft…",
     "noMessages": "Noch keine Nachrichten",
     "practice": "Gemeinsam üben",

@@ -40,3 +40,10 @@ export function routeCommand(text: string, state: CommandState, phrases: Command
   const replay = replayOf(command, state.lastSay ?? "");
   return replay && !state.speaking && !state.busy ? { action: "replay", ...replay } : { action: "drop" };
 }
+
+/** The time a hands-free session has left, as m:ss for the call bar's unobtrusive hint (#32). Rounds up, so it reads
+ *  10:00 when the session starts and 0:00 exactly when it ends. */
+export function timeLeft(endsAt: number, now: number): string {
+  const seconds = Math.ceil(Math.max(0, endsAt - now) / 1000);
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+}

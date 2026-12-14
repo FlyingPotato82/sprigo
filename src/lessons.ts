@@ -7,7 +7,7 @@ import { applyMemoryOps, cachedGuides, enrollmentProfile, getCached, listMemorie
 import { REGISTRY, givesAway, langEn, lessonPrompt, mistakeLine, lessonSchema, plannedActivities, checkPrompt, checkSchema, rejected, reviewSystem, shuffleAnswer, solvePrompt, solveSchema, solveSystem, systemPrompt, toItems, type Item, type LessonContext, isEchoCorrection } from "./activities";
 import { CHAT_MAX_TURNS, CHAT_MIN_TURNS, FREE_GOAL, type Character } from "./characters";
 import { CEFR, guideId, levelsOf, storyId, type Course, type CourseLevel, type Cefr } from "./course";
-import { looseTutor, tutorPrompt, tutorSchema, tutorSystem, type TutorEvent, type TutorMsg } from "./tutor";
+import { cutLine, looseTutor, tutorPrompt, tutorSchema, tutorSystem, type TutorEvent, type TutorMsg } from "./tutor";
 import { cleanOps, looseMemory, memoryPrompt, memorySchema, memorySystem, pickMemories, type MemorySource } from "./memory";
 import { practiceId, practicePrompt, practiceSchema, toPracticeSet, type PracticeSet } from "./practice";
 import { cleanDebrief, debriefPrompt, debriefSchema, debriefSystem, looseDebrief, looseRoleTurn, rehearsalSystem, roleTurnSchema, type RehearsalBrief } from "./rehearsal";
@@ -398,6 +398,21 @@ export function tutorTurn(c: Base & { about?: string[]; coach?: string; cue?: st
   });
   const prompt = tutorPrompt(inlineName(ch), history, notes, event, screen, c.coach, langEn(c.native));
   return onText ? generateStream(tutorSchema, system, prompt, "tutor", onText, looseTutor) : generate(tutorSchema, system, prompt, "tutor", undefined, looseTutor);
+}
+
+/** Hands-free end-of-call recap (#32): the session's corrections as 1–3 short sentences in the learner's native language,
+ *  to be said aloud before the result screen. Empty when there is nothing to recap; a failed call throws, and the caller
+ *  keeps the on-screen corrections list. */
+export const RECAP_MAX = 200; // characters: a recap is heard, not read, so it stays short even when the model rambles
+export async function callRecap(native: string, fixes: string[]) {
+  const list = fixes.filter(Boolean).slice(-8); // a long call need not repeat every slip; the newest few are the useful ones
+  if (!list.length) return "";
+  const text = await generatePlain(
+    `You close a language lesson. Write 1-2 short sentences in ${langEn(native)}, to be said aloud to the learner: the most useful corrections from this session, warmly and specifically. No greeting, no list, no bullet points, no new teaching, and do not address the learner as if they had just spoken.`,
+    `Corrections from this session:\n${list.map((f) => `- ${f}`).join("\n")}`,
+    "tutor",
+  );
+  return cutLine(text.trim().replace(/\s+/g, " "), RECAP_MAX);
 }
 
 // ---- Story moments (#225): the next unlocked cue joins the persona prompt at the start of a talk ----
