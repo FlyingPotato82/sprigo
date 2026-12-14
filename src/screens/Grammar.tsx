@@ -10,6 +10,7 @@ import { log } from "../devlog";
 import { CEFR } from "../course";
 import { SpeakButton } from "../SpeakButton";
 import { filterGrammar, grammarIndex, type GrammarEntry } from "../grammar";
+import { dirOf } from "../textDir";
 
 export function Grammar() {
   const { t } = useTranslation();
@@ -42,7 +43,7 @@ export function Grammar() {
                 </summary>
                 <div className="od-stack" style={{ "--od-gap": "var(--s-3)" } as React.CSSProperties}>
                   {u.patterns.map((e) => (
-                    <button key={e.pattern} className="card row-item" lang={course!.iso} onClick={() => openSheet(<GrammarSheet entry={e} />)}>
+                    <button key={e.pattern} className="card row-item" lang={course!.iso} dir={dirOf(course!.iso)} onClick={() => openSheet(<GrammarSheet entry={e} />)}>
                       <span className="od-fill"><b>{e.pattern}</b></span><Icon name="book" />
                     </button>
                   ))}
@@ -76,12 +77,12 @@ function GrammarSheet({ entry }: { entry: GrammarEntry }) {
       .finally(() => setBusy(false));
   };
   return <div className="guide">
-    <h3 lang={lang}>{entry.pattern}</h3>
+    <h3 lang={lang} dir={dirOf(lang)}>{entry.pattern}</h3>
     <p className="muted small">{t("grammar.from", { level: first.level, unit: first.title })}</p>
     {g ? (
       <div className="card" style={{ marginBottom: "var(--s-4)" }}>
         <p className="small" style={{ margin: "0 0 var(--s-3)" }}>{g.explanation}</p>
-        {g.example && <SpeakButton className="prompt-word" text={g.example} lang={lang}><Icon name="headphones" /> {g.example}</SpeakButton>}
+        {g.example && <SpeakButton className="prompt-word" text={g.example} lang={lang} dir={dirOf(lang)}><Icon name="headphones" /> {g.example}</SpeakButton>}
       </div>
     ) : !ai ? <p className="small">{t("learn.guideNoAi")}</p> : (
       <>

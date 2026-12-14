@@ -1,0 +1,623 @@
+# Persian (Farsi) course. Hierarchy: levels (CEFR) > units > steps > activities.
+# Activities name only a type (+ optional count and hints like scenario/goal); the AI writes the content
+# from the step's title, description, vocabulary, grammar and the level. Types: see src/course.ts.
+# The text is standard written Persian, written without casual spoken forms. It has not been checked by a
+# native speaker yet: a native review is needed before the course is called finished.
+# Ezafe is written ۀ (U+06C0) after a silent ه (خانۀ, هفتۀ) and marked with a kasra (ِ) only where a step
+# deliberately shows it after a consonant; the rest of the text leaves it unwritten.
+name: Persian
+native_name: فارسی
+iso: fa
+flag: 🇮🇷
+
+# Step and unit ids are ASCII-only transliterations (regex in src/course.ts); they key user
+# progress and must never be renamed once shipped.
+# Persian text uses Persian letters only: yeh U+06CC and kaf U+06A9, never the Arabic
+# look-alikes U+064A and U+0643, and ZWNJ (U+200C) in words like می‌روم and خانه‌ها.
+levels:
+  A1:
+    title: Beginner
+    description: >
+      Understand and use familiar everyday expressions and very basic phrases
+      about yourself, your family and your surroundings.
+
+    units:
+      - id: greetings
+        title: Greetings & Taarof
+        description: Greet people, be polite and say goodbye.
+        icon: 👋
+        steps:
+          - id: fa-basic-greetings
+            title: Basic Greetings
+            description: Common greetings for different times of day, and simple farewells.
+            vocabulary: [سلام, "صبح بخیر", "ظهر بخیر", "عصر بخیر", "شب بخیر", خداحافظ, "به سلامت", "تا فردا"]
+            grammar:
+              - pattern: "سلام! صبح بخیر."
+              - pattern: "سلام، حال شما چطور است؟"
+              - pattern: "خداحافظ! تا فردا."
+            activities:
+              - { type: learn, count: 3 }
+              - { type: word_select, count: 2 }
+              - { type: match }
+              - { type: listen_select, count: 2 }
+              - { type: speak }
+          - id: fa-taarof
+            title: Please, Thank You & Taarof
+            description: Polite words and the everyday taarof of offering and accepting.
+            vocabulary: [لطفاً, ممنون, متشکرم, "خواهش می‌کنم", بفرمایید, ببخشید, "معذرت می‌خواهم", تعارف]
+            grammar:
+              - pattern: "لطفاً یک چای بدهید."
+              - pattern: "بفرمایید، این برای شماست."
+              - pattern: "خیلی ممنون. — خواهش می‌کنم."
+            activities:
+              - { type: learn, count: 2 }
+              - { type: translate, count: 2 }
+              - { type: fill_blank, count: 2 }
+              - { type: word_bank, count: 2 }
+              - type: dialogue
+                scenario: polite_offer
+                goal: Offer something with taarof, accept politely and thank the person.
+          - id: fa-how-are-you
+            title: How Are You?
+            description: Ask and answer how someone is, using تو informally and شما politely.
+            vocabulary: [خوبم, ممنون, "شما چطورید؟", "تو چطوری؟", "خیلی خوب", "بد نیستم", خسته, "حال شما"]
+            grammar:
+              - pattern: "حال شما چطور است؟"
+              - pattern: "خوبم، ممنون. شما چطورید؟"
+              - pattern: "بد نیستم، ممنون."
+            activities:
+              - { type: learn, count: 2 }
+              - { type: multiple_choice, count: 2 }
+              - { type: word_bank, count: 2 }
+              - { type: listen_type }
+              - type: dialogue
+                scenario: friend_on_the_street
+          - id: fa-formal-informal
+            title: Informal or Polite You?
+            description: Choose informal تو with friends and polite شما with strangers and elders.
+            vocabulary: [تو, شما, آقا, خانم, "شما بفرمایید", "آقای رضایی"]
+            grammar:
+              - pattern: "تو چطوری؟ — خوبم، ممنون."
+              - pattern: "شما چطورید؟"
+              - pattern: "آقا، ببخشید! خانم، سلام!"
+            activities:
+              - { type: learn, count: 2 }
+              - { type: word_select, count: 2 }
+              - { type: match }
+              - { type: sentence_complete, count: 2 }
+              - { type: listen_select }
+
+      - id: introductions
+        title: Introduce Yourself
+        description: Say your name, where you are from and what you do.
+        icon: 🙋
+        steps:
+          - id: fa-whats-your-name
+            title: What's Your Name?
+            description: Ask someone's name and give yours, politely and informally.
+            vocabulary: [اسم, نام, "اسم من", "اسم شما چیست؟", "اسمم سارا است", "خوشوقتم"]
+            grammar:
+              - pattern: "اسم شما چیست؟"
+              - pattern: "اسم من سارا است."
+              - pattern: "خوشوقتم! اسم من رضا است."
+            activities:
+              - { type: learn, count: 3 }
+              - { type: match }
+              - { type: listen_select, count: 2 }
+              - { type: speak }
+          - id: fa-where-from
+            title: Where Are You From?
+            description: Name countries and say where you come from and where you live.
+            vocabulary: [اهل, کشور, ایران, آلمان, آمریکا, "اهل کجا", "زندگی می‌کنم", تهران]
+            grammar:
+              - pattern: "شما اهل کجا هستید؟"
+              - pattern: "من اهل ایران هستم."
+              - pattern: "من در تهران زندگی می‌کنم."
+            activities:
+              - { type: learn, count: 2 }
+              - { type: image_select, count: 2 }
+              - { type: match }
+              - { type: multiple_choice, count: 2 }
+              - { type: speak }
+          - id: fa-what-you-do
+            title: What Do You Do?
+            description: Talk about your job and studies, and ask about someone else's.
+            vocabulary: [دانشجو, کارمند, معلم, پزشک, مهندس, "چه کار می‌کنید؟", "کار می‌کنم"]
+            grammar:
+              - pattern: "شما چه کار می‌کنید؟"
+              - pattern: "من دانشجو هستم."
+              - pattern: "من در یک شرکت کار می‌کنم."
+            activities:
+              - { type: learn, count: 2 }
+              - { type: word_select, count: 2 }
+              - { type: fill_blank, count: 2 }
+              - { type: listen_type }
+          - id: fa-nationalities
+            title: Nationalities
+            description: Say where people are from with words like ایرانی and آلمانی.
+            vocabulary: [ایرانی, آلمانی, آمریکایی, فرانسوی, ژاپنی, "من ایرانی هستم", "او اهل ایران است"]
+            grammar:
+              - pattern: "من ایرانی هستم."
+              - pattern: "او آلمانی است."
+              - pattern: "ما اهل ایران هستیم."
+            activities:
+              - { type: learn, count: 2 }
+              - { type: listen_type, count: 2 }
+              - { type: image_select, count: 2 }
+              - { type: word_select }
+
+      - id: numbers
+        title: Numbers & Counting
+        description: Count, say your age and make nouns plural.
+        icon: 🔢
+        steps:
+          - id: fa-numbers-1-10
+            title: Numbers 1–10
+            vocabulary: [یک, دو, سه, چهار, پنج, شش, هفت, هشت, نه, ده]
+            grammar:
+              - pattern: "یک، دو، سه…"
+              - pattern: "یک کتاب — دو کتاب"
+              - pattern: "سه نفر"
+            activities:
+              - { type: learn, count: 3 }
+              - { type: match }
+              - { type: listen_select, count: 2 }
+              - { type: listen_type }
+          - id: fa-numbers-11-100
+            title: Numbers 11–100
+            vocabulary: [یازده, دوازده, بیست, سی, چهل, پنجاه, صد]
+            grammar:
+              - pattern: "بیست و پنج"
+              - pattern: "سی و دو"
+              - pattern: "اتاق من شمارۀ سی و دو است."
+            activities:
+              - { type: learn, count: 2 }
+              - { type: word_select, count: 2 }
+              - { type: listen_type, count: 2 }
+              - { type: match }
+          - id: fa-age
+            title: How Old Are You?
+            description: Say your age with سال دارم, not "I am … years".
+            vocabulary: [سال, "چند سال", دارم, دارد, "سی سال", "شما چند سالتان است؟"]
+            grammar:
+              - pattern: "چند سال داری؟"
+              - pattern: "بیست سال دارم."
+              - pattern: "او سی سال دارد."
+            activities:
+              - { type: learn }
+              - { type: word_bank, count: 2 }
+              - { type: translate, count: 2 }
+              - { type: error_correct }
+          - id: fa-plurals
+            title: Making Nouns Plural
+            description: Make nouns plural with ها and ان, and link them with the ezafe.
+            vocabulary: [کتاب, کتاب‌ها, خانه, خانه‌ها, مرد, مردان, دانشجو, دانشجویان]
+            grammar:
+              - pattern: "کتاب → کتاب‌ها، خانه → خانه‌ها"
+              - pattern: "مرد → مردان، دانشجو → دانشجویان"
+              - pattern: "کتاب‌های من"
+            activities:
+              - { type: learn, count: 2 }
+              - { type: image_select, count: 2 }
+              - { type: word_select, count: 2 }
+              - { type: fill_blank }
+
+      - id: family
+        title: Family & Possession
+        description: Talk about your family and say what belongs to whom.
+        icon: 👨‍👩‍👧
+        steps:
+          - id: fa-family-members
+            title: Family Members
+            vocabulary: [مادر, پدر, خواهر, برادر, پدربزرگ, مادربزرگ, بچه]
+            grammar:
+              - pattern: "من یک خواهر و یک برادر دارم."
+              - pattern: "این مادر من است."
+              - pattern: "او دو بچه دارد."
+            activities:
+              - { type: learn, count: 3 }
+              - { type: match }
+              - { type: word_select, count: 2 }
+              - { type: listen_select }
+          - id: fa-possessive-suffixes
+            title: Possessive Suffixes
+            description: "-م, -ت, -ش: say my, your and his or her by attaching them to the noun."
+            vocabulary: [مادرم, مادرت, مادرش, "خانه‌ام", "خانه‌ات", "خانه‌اش", خواهرم]
+            grammar:
+              - pattern: "مادر → مادرم، مادرت، مادرش"
+              - pattern: "خانه → خانه‌ام، خانه‌ات، خانه‌اش"
+              - pattern: "اسمم رضا است."
+            activities:
+              - { type: learn, count: 2 }
+              - { type: translate, count: 2 }
+              - { type: fill_blank, count: 2 }
+              - type: error_correct
+                hint: Choose the suffix that matches the person.
+          - id: fa-ezafe
+            title: The Ezafe Link
+            description: The little -e- that joins a noun to its owner or to a describing word.
+            vocabulary: ["کتابِ من", "خانۀ بزرگ", "مادرِ سارا", "اسمِ شما", "شهرِ تهران"]
+            grammar:
+              - pattern: "کتابِ من روی میز است."
+              - pattern: "خانۀ ما بزرگ است."
+              - pattern: "اسمِ شما چیست؟"
+            activities:
+              - { type: learn, count: 2 }
+              - { type: multiple_choice, count: 2 }
+              - { type: listen_type }
+              - { type: fill_blank }
+          - id: fa-describing-family
+            title: Describing Family
+            description: Say what your relatives are like and how old they are.
+            vocabulary: [بزرگ, کوچک, مهربان, جوان, پیر, "خواهر کوچک", "پدرم مهربان است"]
+            grammar:
+              - pattern: "خواهر کوچکِ من دانشجو است."
+              - pattern: "پدرم مهربان است."
+              - pattern: "مادربزرگم هفتاد سال دارد."
+            activities:
+              - { type: learn, count: 2 }
+              - { type: word_select, count: 2 }
+              - { type: translate, count: 2 }
+              - { type: match }
+
+      - id: food
+        title: Food & Ordering
+        description: Name everyday food, order at a restaurant and say what you like.
+        icon: 🍎
+        steps:
+          - id: fa-food-basics
+            title: Food Basics
+            vocabulary: [نان, برنج, گوشت, مرغ, ماهی, سیب, ماست, پنیر]
+            grammar:
+              - pattern: "من نان و پنیر می‌خورم."
+              - pattern: "این برنج خوشمزه است."
+              - pattern: "گوشت نمی‌خورم."
+            activities:
+              - { type: learn, count: 3 }
+              - { type: match }
+              - { type: word_select, count: 2 }
+              - { type: listen_select }
+          - id: fa-drinks
+            title: Drinks
+            description: Order a drink politely and say what you drink.
+            vocabulary: [آب, چای, قهوه, شیر, دوغ, نوشابه, "آب‌پرتقال"]
+            grammar:
+              - pattern: "یک چای، لطفاً."
+              - pattern: "من قهوه می‌نوشم."
+              - pattern: "آب‌پرتقال می‌خواهی؟"
+            activities:
+              - { type: learn, count: 2 }
+              - { type: fill_blank, count: 3 }
+              - { type: error_correct, count: 2 }
+              - { type: word_bank }
+          - id: fa-ordering
+            title: Ordering Food
+            description: Ask for a dish, choose your food and call for the bill.
+            vocabulary: [منو, سفارش, غذا, "می‌خواهم", لطفاً, "چه میل دارید؟", حساب]
+            grammar:
+              - pattern: "من غذای گرم می‌خواهم."
+              - pattern: "لطفاً یک پرس برنج با مرغ."
+              - pattern: "حساب، لطفاً."
+            activities:
+              - { type: learn, count: 2 }
+              - { type: fill_blank, count: 3 }
+              - { type: multiple_choice, count: 2 }
+              - { type: word_bank }
+          - id: fa-restaurant
+            title: At the Restaurant
+            description: Take a table, comment on the food and be polite across the meal.
+            vocabulary: [رستوران, میز, گارسون, غذا, خوشمزه, "نوش جان", "خیلی خوشمزه بود"]
+            grammar:
+              - pattern: "یک میز برای دو نفر، لطفاً."
+              - pattern: "این غذا خوشمزه است."
+              - pattern: "نوش جان!"
+            activities:
+              - { type: learn, count: 2 }
+              - { type: image_select, count: 2 }
+              - { type: translate, count: 2 }
+              - { type: sentence_complete }
+
+      - id: directions
+        title: Around Town
+        description: Name places, ask the way and take a taxi or the metro.
+        icon: 🏙️
+        steps:
+          - id: fa-places
+            title: Places in Town
+            description: Name city places and ask where they are.
+            vocabulary: [بازار, پارک, بیمارستان, مدرسه, دانشگاه, خیابان, میدان]
+            grammar:
+              - pattern: "بازار کجاست؟"
+              - pattern: "بیمارستان نزدیک است."
+              - pattern: "این خیابان اصلی است."
+            activities:
+              - { type: learn, count: 3 }
+              - { type: image_select, count: 2 }
+              - { type: match }
+              - { type: listen_select }
+          - id: fa-directions
+            title: Asking the Way
+            description: Give and follow simple directions.
+            vocabulary: [راست, چپ, مستقیم, دور, نزدیک, اینجا, "آن‌جا", کجاست]
+            grammar:
+              - pattern: "ببخشید، بازار کجاست؟"
+              - pattern: "مستقیم بروید، بعد به راست بپیچید."
+              - pattern: "دور است؟ — نه، نزدیک است."
+            activities:
+              - { type: learn, count: 2 }
+              - { type: word_select, count: 2 }
+              - { type: fill_blank, count: 2 }
+              - { type: listen_type }
+          - id: fa-transport
+            title: Transport
+            description: Metro, bus, taxi and how you get around.
+            vocabulary: [مترو, اتوبوس, تاکسی, قطار, ماشین, دوچرخه, بلیت]
+            grammar:
+              - pattern: "من با مترو می‌روم."
+              - pattern: "بلیت چند است؟"
+              - pattern: "تاکسی تا فرودگاه چقدر است؟"
+            activities:
+              - { type: learn, count: 2 }
+              - { type: translate, count: 2 }
+              - { type: fill_blank, count: 2 }
+              - { type: sentence_complete, count: 2 }
+          - id: fa-asking-way
+            title: Finding Your Way
+            description: Put the questions and directions together on the street.
+            vocabulary: [نزدیک, دور, پیاده, ایستگاه, "به راست", "به چپ", "خیلی متشکرم"]
+            grammar:
+              - pattern: "پیاده بروم؟"
+              - pattern: "ایستگاه مترو نزدیک است."
+              - pattern: "خیلی متشکرم."
+            activities:
+              - { type: learn, count: 2 }
+              - { type: word_bank, count: 2 }
+              - { type: listen_select }
+              - type: dialogue
+                scenario: asking_directions
+                goal: Ask the way to the bazaar, understand the answer and thank the person.
+
+      - id: time
+        title: Time & Days
+        description: Tell the time, name the days and talk about parts of the day.
+        icon: ⏰
+        steps:
+          - id: fa-telling-time
+            title: Telling the Time
+            description: Ask and say the time.
+            vocabulary: [ساعت, دقیقه, "ساعت چند است؟", "ساعت سه", یک, نیم, "و ربع"]
+            grammar:
+              - pattern: "ساعت چند است؟"
+              - pattern: "ساعت سه است."
+              - pattern: "ساعت دو و نیم است."
+            activities:
+              - { type: learn, count: 2 }
+              - { type: listen_type, count: 2 }
+              - { type: multiple_choice, count: 2 }
+              - { type: fill_blank }
+          - id: fa-days-of-week
+            title: Days of the Week
+            vocabulary: [شنبه, یکشنبه, دوشنبه, سه‌شنبه, چهارشنبه, پنجشنبه, جمعه]
+            grammar:
+              - pattern: "شنبه به دانشگاه می‌روم."
+              - pattern: "جمعه تعطیل است."
+              - pattern: "دوشنبه وقت دارم."
+            activities:
+              - { type: learn, count: 3 }
+              - { type: multiple_choice, count: 2 }
+              - { type: word_bank, count: 2 }
+              - { type: listen_select }
+          - id: fa-months-seasons
+            title: Seasons & Months
+            description: The four seasons and the words for month and year.
+            vocabulary: [بهار, تابستان, پاییز, زمستان, ماه, سال, "ماه بعد"]
+            grammar:
+              - pattern: "تابستان هوا گرم است."
+              - pattern: "بهار خیلی زیبا است."
+              - pattern: "زمستان سرد است."
+            activities:
+              - { type: learn, count: 2 }
+              - { type: multiple_choice, count: 2 }
+              - { type: fill_blank, count: 2 }
+              - { type: listen_select }
+          - id: fa-parts-of-day
+            title: Parts of the Day
+            description: Morning, noon, afternoon, evening and night.
+            vocabulary: [صبح, ظهر, بعدازظهر, عصر, شب, امروز, فردا, دیروز]
+            grammar:
+              - pattern: "صبح ساعت شش بیدار می‌شوم."
+              - pattern: "بعدازظهر کار می‌کنم."
+              - pattern: "شب ساعت ده می‌خوابم."
+            activities:
+              - { type: learn, count: 2 }
+              - { type: word_bank, count: 2 }
+              - { type: translate, count: 2 }
+              - { type: speak }
+
+      - id: shopping
+        title: Shopping & Prices
+        description: Buy things, ask the price and talk about toman.
+        icon: 🛒
+        steps:
+          - id: fa-shops
+            title: Shops & Things
+            description: Name the shops on your street and what you buy there.
+            vocabulary: [فروشگاه, نانوایی, "میوه‌فروشی", داروخانه, بازار, خرید, میوه]
+            grammar:
+              - pattern: "از نانوایی نان می‌خرم."
+              - pattern: "میوه‌فروشی باز است."
+              - pattern: "من خرید می‌کنم."
+            activities:
+              - { type: learn, count: 3 }
+              - { type: image_select, count: 2 }
+              - { type: match }
+              - { type: listen_select }
+          - id: fa-how-much
+            title: How Much Is It?
+            description: Ask the price and talk about cheap and expensive.
+            vocabulary: [چقدر, قیمت, گران, ارزان, این, آن, "می‌خرم"]
+            grammar:
+              - pattern: "قیمت این چقدر است؟"
+              - pattern: "این خیلی گران است."
+              - pattern: "من این را می‌خرم."
+            activities:
+              - { type: learn, count: 2 }
+              - { type: translate, count: 2 }
+              - { type: fill_blank, count: 2 }
+              - { type: listen_select }
+          - id: fa-money
+            title: Money & Toman
+            description: Prices in toman, cash or card.
+            vocabulary: [تومان, ریال, پول, "هزار تومان", "پنجاه هزار تومان", نقد, کارت]
+            grammar:
+              - pattern: "بیست هزار تومان است."
+              - pattern: "کارت قبول می‌کنید؟"
+              - pattern: "پول نقد ندارم."
+            activities:
+              - { type: learn, count: 2 }
+              - { type: image_select, count: 2 }
+              - { type: word_select, count: 2 }
+              - { type: listen_type }
+          - id: fa-bazaar
+            title: At the Bazaar
+            description: Buy fruit, ask for a discount and pay.
+            vocabulary: ["چقدر است؟", "گران است", تخفیف, "می‌خرم", بفرمایید, مرسی]
+            grammar:
+              - pattern: "یک کیلو سیب چند است؟"
+              - pattern: "گران است. تخفیف می‌دهید؟"
+              - pattern: "بله، بفرمایید."
+            activities:
+              - { type: learn, count: 2 }
+              - { type: word_select, count: 2 }
+              - { type: translate, count: 2 }
+              - type: dialogue
+                scenario: bazaar_shopping
+                goal: Ask the price of fruit, bargain a little and pay in toman.
+
+      - id: daily-routine
+        title: Daily Routine
+        description: Describe your day with everyday present-tense verbs.
+        icon: 🌅
+        steps:
+          - id: fa-my-day
+            title: My Day
+            description: From waking up to going to bed.
+            vocabulary: ["بیدار می‌شوم", "صبحانه می‌خورم", "سر کار می‌روم", "به خانه برمی‌گردم", "شام می‌خورم", "می‌خوابم"]
+            grammar:
+              - pattern: "صبح ساعت هفت بیدار می‌شوم."
+              - pattern: "سر کار می‌روم."
+              - pattern: "شب ساعت یازده می‌خوابم."
+            activities:
+              - { type: learn, count: 3 }
+              - { type: image_select, count: 2 }
+              - { type: match }
+              - { type: listen_select }
+          - id: fa-daily-actions
+            title: Daily Actions
+            description: Everyday verbs with the present prefix می‌-, for what you do again and again.
+            vocabulary: [می‌خورم, می‌نوشم, می‌خوانم, می‌نویسم, می‌بینم, "گوش می‌دهم"]
+            grammar:
+              - pattern: "صبحانه می‌خورم."
+              - pattern: "کتاب می‌خوانم."
+              - pattern: "به موسیقی گوش می‌دهم."
+            activities:
+              - { type: learn, count: 2 }
+              - { type: image_select, count: 2 }
+              - { type: word_bank, count: 2 }
+              - { type: sentence_complete, count: 2 }
+          - id: fa-present-stem
+            title: Present Stem & Endings
+            description: Build the present from the stem with -م, -ی, -د, -یم, -ید, -ند.
+            vocabulary: [می‌روم, می‌روی, می‌رود, می‌رویم, می‌روید, می‌روند, رفتن]
+            grammar:
+              - pattern: "رفتن → می‌روم، می‌روی، می‌رود"
+              - pattern: "ما هر روز به مدرسه می‌رویم."
+              - pattern: "آن‌ها با اتوبوس می‌روند."
+            activities:
+              - { type: learn, count: 2 }
+              - { type: fill_blank, count: 3 }
+              - { type: word_select, count: 2 }
+              - { type: listen_select }
+          - id: fa-object-ra
+            title: Everyday Objects & the Object Marker
+            description: Name the things you use daily and put را after the thing you act on.
+            vocabulary: [کتاب, نامه, نان, چای, تلفن, کیف, را]
+            grammar:
+              - pattern: "نان را می‌خرم."
+              - pattern: "کتاب را می‌خوانم."
+              - pattern: "این نامه را می‌نویسم."
+            activities:
+              - { type: learn, count: 2 }
+              - { type: image_select, count: 2 }
+              - { type: translate, count: 2 }
+              - { type: word_select }
+
+      - id: past-basics
+        title: Past Basics
+        description: Say where you were and what you did yesterday.
+        icon: 📅
+        steps:
+          - id: fa-where-i-was
+            title: Where I Was
+            description: Say where you were with بودم, بودی, بود.
+            vocabulary: [بودم, بودی, بود, بودیم, بودید, بودند, دیروز, خانه]
+            grammar:
+              - pattern: "دیروز خانه بودم."
+              - pattern: "کجا بودی؟"
+              - pattern: "او دیروز سر کار بود."
+            activities:
+              - { type: learn, count: 2 }
+              - { type: translate, count: 2 }
+              - { type: fill_blank, count: 2 }
+              - { type: listen_select }
+          - id: fa-what-i-did
+            title: What I Did
+            description: A few very common past forms you can reuse everywhere.
+            vocabulary: [رفتم, خوردم, دیدم, خریدم, نوشتم, "با دوستانم", دیشب]
+            grammar:
+              - pattern: "دیشب با دوستانم بیرون رفتم."
+              - pattern: "من چای خوردم."
+              - pattern: "دیروز کتاب خریدم."
+            activities:
+              - { type: learn, count: 2 }
+              - { type: error_correct, count: 2 }
+              - { type: word_bank, count: 2 }
+              - { type: listen_select }
+          - id: fa-asking-past
+            title: Asking About the Past
+            description: Ask what someone did and when.
+            vocabulary: ["چه کار کردی؟", "کجا رفتی؟", دیروز, دیشب, "هفتۀ پیش", "خوب بود"]
+            grammar:
+              - pattern: "دیروز چه کار کردی؟"
+              - pattern: "کجا رفتی؟"
+              - pattern: "هفتۀ پیش به شیراز رفتم."
+            activities:
+              - { type: learn, count: 2 }
+              - { type: translate, count: 2 }
+              - { type: fill_blank, count: 2 }
+              - { type: word_bank, count: 2 }
+          - id: fa-last-weekend
+            title: Last Weekend
+            description: Put it together in a short conversation about the past.
+            vocabulary: ["آخر هفته", "به پارک رفتم", "فیلم دیدم", "خوش گذشت", "عالی بود", "تو چطور؟"]
+            grammar:
+              - pattern: "آخر هفته به پارک رفتم."
+              - pattern: "یک فیلم خوب دیدم."
+              - pattern: "خیلی خوش گذشت. تو چطور؟"
+            activities:
+              - { type: learn, count: 2 }
+              - { type: translate, count: 2 }
+              - { type: error_correct }
+              - type: dialogue
+                scenario: weekend_catchup
+                goal: Tell a friend what you did last weekend and ask what they did.
+
+    checkpoint:
+      title: A1 Checkpoint
+      required_score: 80
+      activities:
+        - { type: word_select, count: 3 }
+        - { type: fill_blank, count: 3 }
+        - { type: listen_select, count: 3 }
+        - { type: translate, count: 3 }
+        - { type: dialogue }

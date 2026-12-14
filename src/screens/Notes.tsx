@@ -12,6 +12,7 @@ import { levelsOf, unitRef, type Cefr, type CourseLevel } from "../course";
 import { checkWriting } from "../lessons";
 import type { Feedback } from "../writing";
 import { useLangName } from "./Profiles";
+import { dirOf } from "../textDir";
 
 const gap = (g: string) => ({ "--od-gap": g }) as React.CSSProperties;
 
@@ -161,7 +162,7 @@ function UnitNotes() {
             <button key={ref} className="card row-item" onClick={() => openSheet(<UnitNoteSheet level={level} unitId={unit.id} title={unit.title} />)}>
               <Icon name="pen" />
               <span className="od-field od-fill"><b>{unit.title}</b>
-                <span className="muted small" lang={note ? course.iso : i18n.language}>{note ? snippet(note) : `${level} · ${t("notes.noNote")}`}</span></span>
+                <span className="muted small" lang={note ? course.iso : i18n.language} dir={note ? dirOf(course.iso) : undefined}>{note ? snippet(note) : `${level} · ${t("notes.noNote")}`}</span></span>
             </button>
           );
         })}
@@ -186,7 +187,7 @@ function UnitNoteSheet({ level, unitId, title }: { level: Cefr; unitId: string; 
     <form className="od-stack sheet-wide" style={gap("var(--s-4)")} onSubmit={(e) => { e.preventDefault(); save(); }}>
       <h3>{title}</h3>
       <span className="muted small">{t("notes.unitLabel", { level })}</span>
-      <textarea className="input" rows={6} maxLength={NOTE_MAX} value={text} autoFocus lang={course?.iso}
+      <textarea className="input" rows={6} maxLength={NOTE_MAX} value={text} autoFocus lang={course?.iso} dir={dirOf(course?.iso)}
         aria-label={t("notes.noteLabel", { unit: title })} placeholder={t("notes.notePlaceholder")}
         onChange={(e) => setText(e.target.value)} />
       <div className="od-row" style={gap("var(--s-3)")}>
@@ -208,12 +209,12 @@ function CheckSheet({ fb, lang }: { fb: Feedback; lang: string }) {
       {fb.comment && <p className="small" style={{ margin: 0 }}>{fb.comment}</p>}
       {fb.corrections.length
         ? <ul className="mem-list">{fb.corrections.map((c, i) => (
-            <li key={i}><span className="mem-item"><span><s>{c.original}</s> → <b lang={lang}>{c.corrected}</b>
+            <li key={i}><span className="mem-item"><span><s lang={lang} dir={dirOf(lang)}>{c.original}</s> → <b lang={lang} dir={dirOf(lang)}>{c.corrected}</b>
               <span className="muted small" style={{ display: "block" }}>{c.why}</span></span></span></li>
           ))}</ul>
         : <p className="small" style={{ margin: 0 }}>{t("write.noCorrections")}</p>}
       <div><b className="small">{t("write.rewritten")}</b>
-        <p lang={lang} style={{ margin: "var(--s-2) 0 0", whiteSpace: "pre-wrap" }}>{fb.rewritten}</p></div>
+        <p lang={lang} dir={dirOf(lang)} style={{ margin: "var(--s-2) 0 0", whiteSpace: "pre-wrap" }}>{fb.rewritten}</p></div>
       <button className="btn btn-ghost" onClick={closeSheet}>{t("sheet.close")}</button>
     </div>
   );
