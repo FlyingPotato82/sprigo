@@ -7,7 +7,7 @@
 - **Speaking coach:** live lessons measure how you speak (response time, pauses, answer length, switching to your own language), the tutor adapts during the call, and your profile shows your progress. No audio is recorded.
 - **Speaking:** speech recognition runs inside the app (whisper.cpp), with no extra service to install. Deepgram and any OpenAI-compatible transcription endpoint are optional alternatives, and **Try it** lets you check it with your own voice.
 - **Natural voices:** besides the system voice, Piper (fast, local) and Kokoro (most natural, English only) run on your machine and are downloaded on first use.
-- **Stories and roleplay:** chat or call characters in real-life scenes, and get corrections as you go.
+- **Stories and roleplay:** chat or call characters in real-life scenes, and get corrections as you go. A rehearsal plays someone you actually need to talk to, with optional reference material — paste a job ad, an agenda or a plan, or pick a PDF — that the character knows as untrusted data.
 - **Practice hub:** fix your mistakes, speaking and listening practice, your word list, Match Madness, a timed challenge, and the units, guidebooks and stories you saved.
 - **Your garden:** a tree that grows with your lessons, stays green while you keep your streak (days of roots) and grows a fruit for every level you pass. Each level has its own landscape, from meadow to summit.
 - **Gamification:** XP, coins, drops, daily quests, a shop, friends and a local league.

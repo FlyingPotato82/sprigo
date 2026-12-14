@@ -21,9 +21,9 @@ keep key parity (`src/locales.test.ts`).
 - Rehearsal is the only consumer; debrief, chat and drills are untouched.
 
 ## Steps
-- [ ] 1. Pure model + prompt wiring (`reference` field, trim, bounded block) — `feat/reference-model`
-- [ ] 2. RehearseSheet textarea (paste, character count, remove) + e2e — `feat/reference-ui`
-- [ ] 3. PDF pick + text extraction (`unpdf`), same trim/bound path — `feat/reference-pdf` (Closes #226)
+- [x] 1. Pure model + prompt wiring (`reference` field, trim, bounded block) — `feat/reference-model`
+- [x] 2. RehearseSheet textarea (paste, character count, remove) + e2e — `feat/reference-ui`
+- [x] 3. PDF pick + text extraction (`unpdf`), same trim/bound path — `feat/reference-pdf` (Closes #226)
 
 ## 1. Pure model + prompt wiring — `feat/reference-model`
 `src/rehearsal.ts`
@@ -96,10 +96,17 @@ node_modules` is empty). A native Rust PDF extractor (`lopdf`, `pdf-extract`) is
 
 ## Risks / notes
 - Reference material is the learner's own text going into a local/cloud prompt. It is trimmed and delimited as data;
-  documented as untrusted in the same place tutor personas are (DECISIONS). No reference text is ever stored beyond
-  the talk id, which is session-local and not written to disk (dev logs write only `talk/<…>.jsonl` metadata fields).
-- The encoded id grows with `reference` (~3× chars via `encodeURIComponent`); a 2000-char cap keeps it ~6 KB, fine
-  for an internal route string and for `parseTalkId` round-trips, but it shows in dev-log `talkId` fields.
+  the DECISIONS entry documenting it as untrusted lands in step 3 (nothing there claims otherwise today). It gets no
+  table, but it does not stay only in the talk id either: with developer mode on, the full system prompt — this block
+  included — is written to `logs/talk/<…>.jsonl` prompt traces (14-day retention), and a tutor reply that repeats one of
+  its details can be summarised into per-profile long-term memory by `rememberSession`. Clearing the reference before
+  starting is the only way to keep a detail out of both. *(Corrected 2026-12-13: an earlier draft said reference text is
+  never stored beyond the talk id, which the dev-log prompt trace and memory review made false.)*
+- The encoded id grows with `reference` — up to 2000 code points and at most 6000 UTF-8 bytes, and `encodeURIComponent`
+  writes a non-ASCII byte as `%XX` (3 characters). Measured worst case with a full brief (`who` 80 + `about` 120
+  characters) is an 18,325-character id for 3-byte script (2000 `€` = 6000 bytes, 18,000 encoded characters); the same
+  brief with 2000 ASCII characters is 2,325. Fine for an internal route string and for `parseTalkId` round-trips, but it
+  shows in dev-log `talkId` fields.
 - `unpdf`'s serverless PDF.js requires the global `Iterator` (Safari 18.4+); older WKWebView builds could throw on
   import. Gate the pick behind a feature detect and fall back to the paste-only message if `extractText` is absent.
 

@@ -23,7 +23,10 @@ import { DOUBLE_XP_MS, rollDay, today } from "../progress";
 import { LEGEND_PRICE, unitGrammar } from "../lessons";
 import { CHARACTERS, talkId, type BuiltinId, type Character, type CharacterId } from "../characters";
 import { isTutorId, toCharacter, type CustomTutor } from "../tutors";
-import { rehearseId, type Formality } from "../rehearsal";
+import {
+  REFERENCE_INPUT_MAX, REFERENCE_MAX, referenceLength, referenceOverCap, rehearseId, trimReference, type Formality,
+} from "../rehearsal";
+import { extractPdfText, pdfExtractionSupported } from "../pdftotext";
 import { currentUnit } from "../tutor";
 import { DRILL_MINUTES, FOUR_THREE_TWO_MINUTES, type Drill, drillId, goalToName, ladderDrill, nextPlanningSec, planningHistory, structureDrill } from "../drills";
 import { Face } from "../face/Face";
@@ -635,13 +638,35 @@ function RehearseSheet() {
   const speakBlock = useSpeakBlock();
   const [who, setWho] = useState("");
   const [about, setAbout] = useState("");
+  const [reference, setReference] = useState("");
+  const [pdfErr, setPdfErr] = useState("");
+  const [pdfBusy, setPdfBusy] = useState(false);
+  const referenceBox = useRef<HTMLTextAreaElement>(null);
+  const pdfPick = useRef<HTMLInputElement>(null);
+  const pdfSupported = pdfExtractionSupported();
+  // A picked PDF is just another way to fill the box: its text goes through the same trim and bound path on `go`.
+  const addPdf = async (file: File) => {
+    setPdfErr("");
+    setPdfBusy(true);
+    try {
+      setReference(await extractPdfText(file));
+      referenceBox.current?.focus();
+    } catch (e) {
+      log.warn("rehearsal pdf", "failed", e);
+      setPdfErr(e instanceof Error ? e.message : String(e));
+    } finally { setPdfBusy(false); }
+  };
   const [formality, setFormality] = useState<Formality>("neutral");
   const [cast, setCast] = useState<CharacterId>("tom");
+  // The count is what the prompt gets; once the source runs past a cap (code points or bytes) the counter shows the
+  // kept text and the note says so. Both read the same helper as `trimReference` itself.
+  const referenceChars = referenceLength(reference);
+  const referenceTrimmed = referenceOverCap(reference);
   const go = (voice: boolean) => {
     if (!who.trim()) return;
     if (voice && speakBlock) return toast(t(speakBlock));
     closeSheet();
-    start(rehearseId(voice, cast, { who: who.trim(), about: about.trim() || undefined, formality }));
+    start(rehearseId(voice, cast, { who: who.trim(), about: about.trim() || undefined, formality, reference: trimReference(reference) || undefined }));
   };
   const field = { "--od-gap": "var(--s-3)" } as React.CSSProperties;
   return (
@@ -657,6 +682,26 @@ function RehearseSheet() {
         <input className="input" value={about} maxLength={120} placeholder={t("roleplay.briefAboutPlaceholder")}
           onChange={(e) => setAbout(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") go(false); }} />
       </label>
+      <div className="od-field" style={field}>
+        <b id="rh-reference">{t("roleplay.briefReference")}</b>
+        <textarea ref={referenceBox} className="input" rows={4} value={reference} maxLength={REFERENCE_INPUT_MAX} aria-labelledby="rh-reference"
+          aria-describedby={referenceTrimmed ? "rh-reference-note rh-reference-trimmed" : "rh-reference-note"}
+          placeholder={t("roleplay.briefReferencePlaceholder")}
+          style={{ resize: "vertical", minHeight: 88 }} onChange={(e) => setReference(e.target.value)} />
+        <span className="od-row muted small" style={{ ...field, flexWrap: "wrap" }}>
+          <span id="rh-reference-note">{referenceChars} / {REFERENCE_MAX}</span>
+          {referenceTrimmed && <span id="rh-reference-trimmed" role="status">{t("roleplay.referenceTrimmed", { max: referenceChars })}</span>}
+          {reference && <button type="button" className="btn btn-ghost"
+            onClick={() => { setReference(""); setPdfErr(""); referenceBox.current?.focus(); }}>{t("roleplay.referenceRemove")}</button>}
+          {pdfSupported && <>
+            <button type="button" className="link-btn small" disabled={pdfBusy} aria-busy={pdfBusy} onClick={() => pdfPick.current?.click()}>
+              {t(pdfBusy ? "roleplay.referencePdfBusy" : "roleplay.referencePdf")}</button>
+            <input ref={pdfPick} type="file" accept=".pdf,application/pdf" hidden
+              onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void addPdf(f); }} />
+          </>}
+          {pdfErr && <span role="alert" style={{ color: "var(--red)" }}>{pdfErr}</span>}
+        </span>
+      </div>
       <div className="od-field" style={field}>
         <b id="rh-formality">{t("roleplay.briefFormality")}</b>
         <div className="seg" role="radiogroup" aria-labelledby="rh-formality">
