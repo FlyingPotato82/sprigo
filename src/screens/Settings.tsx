@@ -22,7 +22,7 @@ import { InfoTip, SttRow, TtsRow } from "./VoiceSettings";
 import { Icon, type IconName } from "../icons";
 import { HelpButton, HelpSheet, openLink } from "../Help";
 import { SURVEYS_CHECK, surveyCheckOn } from "../feedback";
-import { FeedbackSheet, forgetSurvey } from "../Feedback";
+import { FeedbackSheet, forgetSurvey } from "../FeedbackUi";
 
 const TEXT_SIZES = [1, 1.15, 1.3];
 const gap = (g: string) => ({ "--od-gap": g }) as React.CSSProperties;
