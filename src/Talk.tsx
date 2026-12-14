@@ -13,6 +13,7 @@ import { inlineName, isTutorId, remembersLearner } from "./tutors";
 import { avoidancePass, chatTurn, debrief, learnerFacts, loadStory, rehearseTurn, rememberSession, storyCue, translateReply, type ChatMsg, type Story as StoryData } from "./lessons";
 import { translationFor } from "./activities";
 import { REHEARSE_LONG, type Debrief } from "./rehearsal";
+import { dirOf } from "./textDir";
 import * as db from "./db";
 import { recordSession, today, xpMult } from "./progress";
 import { FREE_CONTEXT, summarize, type Conditions, type Utterance } from "./speech";
@@ -222,12 +223,12 @@ export function Story({ level, unit: unitId }: { level: Cefr; unit: string }) {
     footer = <><span /><button className="btn btn-primary" onClick={quit}>{t("lesson.end")}</button></>;
   } else {
     body = <>
-      <h2 className="ex-title" lang={lang}>{story.title}</h2>
+      <h2 className="ex-title" lang={lang} dir={dirOf(lang)}>{story.title}</h2>
       <div className="chat">
         {story.lines.slice(0, lastLine + 1).map((l, li) => (
           <SpeakButton key={li} className="bubble story-line" text={l.text} lang={lang} onClick={() => setShown((s) => new Set(s).add(li))}>
             <b className="small" style={{ color: "var(--blue)" }}>{l.speaker}</b>
-            <span><Words text={l.text} lang={lang} /></span>
+            <span dir={dirOf(lang)}><Words text={l.text} lang={lang} /></span>
             {shown.has(li) && <small>{l.translation}</small>}
           </SpeakButton>
         ))}
@@ -243,7 +244,7 @@ export function Story({ level, unit: unitId }: { level: Cefr; unit: string }) {
               setSel(oi);
             }} onDoubleClick={() => { if (finePointer() && !checked && picked.current === oi) check(); }}
               className={`opt ${checked ? (oi === q.answer ? "correct" : oi === sel ? "wrong" : "") : oi === sel ? "sel" : ""}`}>
-              <span className="opt-num">{oi + 1}</span><span lang={lang}>{o}</span>
+              <span className="opt-num">{oi + 1}</span><span lang={lang} dir={dirOf(lang)}>{o}</span>
             </button>
           ))}
         </div>
@@ -286,7 +287,7 @@ function DebriefCard({ d, r, turns, items }: { d: Debrief; r: Result; turns: str
         {d.stuck.length ? d.stuck.map((x, i) => (
           <div className="card" key={i}>
             <b className="small" style={{ color: "var(--blue)" }}>{t("roleplay.turnN", { n: x.turn + 1 })}</b>
-            <p className="muted small" lang={lang}>“{turns[x.turn]}”</p>
+            <p className="muted small" lang={lang} dir={dirOf(lang)}>“{turns[x.turn]}”</p>
             <p>{x.moment}</p><p className="muted small">{x.why}</p>
           </div>
         )) : <p className="muted">{t("roleplay.debriefSmooth")}</p>}
@@ -295,7 +296,7 @@ function DebriefCard({ d, r, turns, items }: { d: Debrief; r: Result; turns: str
           <div className="od-row" style={{ ...gap("var(--s-3)"), flexWrap: "wrap" }}>
             {d.phrases.map((p, i) => (
               <button key={i} className="word-chip" disabled={saved.has(i)} aria-pressed={saved.has(i)} onClick={() => save(i)} title={p.translation} style={{ textAlign: "start" }}>
-                <Icon name={saved.has(i) ? "check" : "book"} /><span lang={lang}>{p.text}</span><span className="muted small">{p.translation}</span>
+                <Icon name={saved.has(i) ? "check" : "book"} /><span lang={lang} dir={dirOf(lang)}>{p.text}</span><span className="muted small">{p.translation}</span>
               </button>
             ))}
           </div>
@@ -566,12 +567,12 @@ export function Chat({ talk, ch }: { talk: Talk; ch: Character }) {
       <div className="chat">
         {msgs.map((m, i) => m.from === "ai" ? (
           <button key={i} className="bubble" lang={lang} aria-busy={voicing === i} onClick={() => { say(m.text, i); setOpen((s) => new Set(s).add(i)); }}>
-            <span>{m.text}</span>{open.has(i) && <small>{m.translation || t("roleplay.noTranslation")}</small>}
+            <span dir={dirOf(lang)}>{m.text}</span>{open.has(i) && <small>{m.translation || t("roleplay.noTranslation")}</small>}
             {voicing === i && <small className="voicing gen-pulse" role="status"><Icon name="headphones" /> {engine ? t("ai.speakingWith", { engine: t(`voice.engine.${engine}`) }) : t("ai.speaking")}</small>}
           </button>
         ) : (
           <div key={i} className="bubble me" lang={lang}>
-            <span>{m.text}</span>{m.correction && <small className="fix"><Icon name="spark" /> {m.correction}</small>}
+            <span dir={dirOf(lang)}>{m.text}</span>{m.correction && <small className="fix"><Icon name="spark" /> {m.correction}</small>}
             {scores[i] && <ScoreBadge score={scores[i]} corrected={!!m.correction} />}
           </div>
         ))}
@@ -588,7 +589,7 @@ export function Chat({ talk, ch }: { talk: Talk; ch: Character }) {
         ? <><span className="muted small">{t("roleplay.callHint")}</span>{mine > 0 ? <button className="btn btn-ghost" disabled={busy} onClick={end}>{endLabel}</button> : <span />}</>
         : <><span className="muted small">{t("roleplay.tapHint")}</span><button className="btn btn-primary" disabled={busy} onClick={finish}>{t("lesson.finish")}</button></>
       : <>
-        <input className="input" style={{ flex: 1, fontSize: "var(--fs-17)" }} lang={lang} value={text} autoFocus aria-label={t("roleplay.message")} placeholder={t("roleplay.placeholder")}
+        <input className="input" style={{ flex: 1, fontSize: "var(--fs-17)" }} lang={lang} dir={dirOf(lang)} value={text} autoFocus aria-label={t("roleplay.message")} placeholder={t("roleplay.placeholder")}
           onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") send(); }} />
         <span className="od-row" style={gap("var(--s-4)")}>
           {mine > 0 && <button className="btn btn-ghost" disabled={busy} onClick={end}>{endLabel}</button>}

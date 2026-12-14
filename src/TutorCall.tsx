@@ -29,6 +29,7 @@ import { Done, Failed, Shell, useQuit, usePrewarm, type Result } from "./Talk";
 import { scoreTurn, type TurnScore } from "./turnScore";
 import { ScoreBadge, ScoreSummary } from "./ScoreBadge";
 import type { ScoreItem } from "./scoreSummary";
+import { dirOf } from "./textDir";
 
 const BONUS_MS = 5 * 60_000; // a call this long earns +20 XP
 const RESUME_MS = 400; // the mic waits this long after the tutor's last word before it listens again
@@ -630,10 +631,10 @@ export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
           <b className="call-name">{ch.name}</b>
           {talking && engine && <small className="muted small" role="status">{t("ai.speakingWith", { engine: t(`voice.engine.${engine}`) })}</small>}
           {last?.correction.trim() && <p className="call-fix small"><Icon name="spark" /> {last.correction}</p>}
-          {captions && lastTutor && !replay && <div className="call-transcript" lang={lang} aria-live="polite">
+          {captions && lastTutor && !replay && <div className="call-transcript" lang={lang} dir={dirOf(lang)} aria-live="polite">
             <button className="call-line" onClick={() => setShowTr((v) => !v)}><Words text={spokenText(lastTutor)} lang={lang} />{showTr && last?.translation && <small>{last.translation}</small>}</button>
           </div>}
-          {replay && <div className="call-transcript" lang={lang} aria-live="polite">
+          {replay && <div className="call-transcript" lang={lang} dir={dirOf(lang)} aria-live="polite">
             <p className="call-line">{replay}</p>
           </div>}
         </section>
@@ -642,7 +643,7 @@ export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
             ? <video className="call-video" autoPlay muted playsInline ref={(el) => { if (el && el.srcObject !== cam.current) el.srcObject = cam.current; }} />
             : profile && <Avatar p={profile} size={96} />}
           {profile && <b className="call-name">{profile.name}</b>}
-          {captions && lastMine && <div className="call-transcript" lang={lang}>
+          {captions && lastMine && <div className="call-transcript" lang={lang} dir={dirOf(lang)}>
             <p className="call-line">{spokenText(lastMine)}</p>
             {scores[lastMineAt] && <ScoreBadge score={scores[lastMineAt]} corrected={lastMine === latestMe && !!last?.correction.trim()} />}
           </div>}
@@ -657,14 +658,14 @@ export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
               const i = msgs.lastIndexOf(m);
               return (
                 <div key={i} className="bubble me" lang={lang}>
-                  <span>{m.text}</span>
+                  <span dir={dirOf(lang)}>{m.text}</span>
                   {scores[i] && <ScoreBadge score={scores[i]} corrected={m === latestMe && !!last?.correction.trim()} />}
                 </div>
               );
             }) : <p className="small muted">{t("tutor.noMessages")}</p>}
           </div>
           <form className="od-row" style={{ "--od-gap": "var(--s-3)" } as React.CSSProperties} onSubmit={(e) => { e.preventDefault(); send(); }}>
-            <input className="input od-fill" lang={lang} value={text} autoFocus aria-label={t("roleplay.message")} placeholder={t("tutor.placeholder")}
+            <input className="input od-fill" lang={lang} dir={dirOf(lang)} value={text} autoFocus aria-label={t("roleplay.message")} placeholder={t("tutor.placeholder")}
               onChange={(e) => setText(e.target.value)} />
             <button className="btn btn-primary" type="submit" disabled={!text.trim()} aria-label={t("tutor.send")} data-tip={t("tutor.send")}><Icon name="send" /></button>
           </form>

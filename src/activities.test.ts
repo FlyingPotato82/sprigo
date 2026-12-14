@@ -132,6 +132,19 @@ test("Turkish İ/I match their lowercase forms, ı and i stay different (#96)", 
   assert.equal(normalize("Işık", "en"), "işık");
 });
 
+test("Persian: Arabic letter shapes, tatweel, ZWNJ and harakat match the plain spelling (#235)", () => {
+  const fa = { answer: "میروم", accepted: [] };
+  assert.ok(matchesAnswer("میروم", fa, "fa"), "ZWNJ is not part of the word");
+  assert.ok(!matchesAnswer("می روم", fa, "fa"), "a space is a word break, not a ZWNJ");
+  assert.ok(matchesAnswer("كتاب", { answer: "کتاب", accepted: [] }, "fa"), "Arabic kaf");
+  assert.ok(matchesAnswer("مصطفى", { answer: "مصطفی", accepted: [] }, "fa"), "Arabic alef maqsura / yeh");
+  assert.ok(matchesAnswer("کــتاب", { answer: "کتاب", accepted: [] }, "fa"), "tatweel");
+  assert.ok(matchesAnswer("کِتاب", { answer: "کتاب", accepted: [] }, "fa"), "harakat");
+  assert.ok(matchesAnswer("کِتَاب", { answer: "کتاب", accepted: [] }, "fa"), "all harakat");
+  assert.ok(!matchesAnswer("کتوب", { answer: "کتاب", accepted: [] }, "fa"), "a real vowel mistake still fails");
+  assert.ok(!matchesAnswer("كتاب", { answer: "کتاب", accepted: [] }), "without the language, the letters stay different");
+});
+
 test("sameWords: the answer's words in any order, nothing more or less", () => {
   assert.ok(sameWords("Anna a nevem", "A nevem Anna."));
   assert.ok(!sameWords("A nevem Anna Anna", "A nevem Anna"));
