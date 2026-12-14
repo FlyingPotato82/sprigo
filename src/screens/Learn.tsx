@@ -15,7 +15,7 @@ import { buildPath, checkpointId, levelsOf, unitRef, type Cefr, type PathNode, t
 import { cachedTitleTranslations, missingTitles, translateTitles } from "../titleTranslations";
 import { searchCourse, type Guidebook, type SearchHit, type SearchKind } from "../search";
 import { WrappedCard } from "../WrappedCard";
-import { SurveyCard } from "../Feedback";
+import { SurveyCard } from "../FeedbackUi";
 import * as db from "../db";
 import { dirOf } from "../textDir";
 
