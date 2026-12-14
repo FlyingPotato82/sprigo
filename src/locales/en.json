@@ -1124,6 +1124,8 @@
     "transcriptOff": "Hide transcript",
     "handsfree": "Hands-free mode",
     "handsfreeHint": "Hands-free: just speak. Say “repeat”, “slower”, “stop”, or “what does … mean”.",
+    "handsfreeMuted": "Hands-free: the mic is muted — tap the mic to speak again.",
+    "micChecking": "Checking the microphone…",
     "noMessages": "No messages yet",
     "practice": "Practice together",
     "practiceClose": "Close practice",

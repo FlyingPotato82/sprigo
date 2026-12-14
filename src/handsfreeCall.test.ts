@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { replayOf, voiceCommand } from "./handsfreeCall.ts";
+import { replayOf, routeCommand, voiceCommand } from "./handsfreeCall.ts";
 import { DEFAULT_PHRASES } from "./handsfree.ts";
 
 test("commands count only in hands-free mode, so a normal call keeps every word as conversation", () => {
@@ -30,4 +30,35 @@ test("nothing to replay yet, and commands that are not a replay, give null", () 
   assert.equal(replayOf({ kind: "slower" }, "   "), null);
   assert.equal(replayOf({ kind: "stop" }, "Hola"), null);
   assert.equal(replayOf({ kind: "what_means", word: "libro" }, "Hola"), null);
+});
+
+test("a normal call, ordinary speech and an echo all take today's turn path", () => {
+  const hf = { handsfree: true, lastSay: "Hola" };
+  assert.deepEqual(routeCommand("I would like a coffee", hf), { action: "turn" });
+  assert.deepEqual(routeCommand("repeat", { ...hf, handsfree: false }), { action: "turn" });
+  // The VAD start happened under the tutor's voice: it may be the tutor heard through the speakers, so never a command.
+  assert.deepEqual(routeCommand("stop", { ...hf, echo: true }), { action: "turn" });
+  assert.deepEqual(routeCommand("what does libro mean", { ...hf, echo: true }), { action: "turn" });
+});
+
+test("each command gets its action, and a replay carries the line and speed", () => {
+  const hf = { handsfree: true, lastSay: "Hola, ¿qué tal?" };
+  assert.deepEqual(routeCommand("repeat", hf), { action: "replay", line: "Hola, ¿qué tal?", slow: false });
+  assert.deepEqual(routeCommand("slower", hf), { action: "replay", line: "Hola, ¿qué tal?", slow: true });
+  assert.deepEqual(routeCommand("what does libro mean", hf), { action: "ask", word: "libro" });
+  assert.deepEqual(routeCommand("stop", hf), { action: "end" });
+});
+
+test("a question to answer is routed even while the tutor is busy, so the call can queue it", () => {
+  // The call queues this until the current turn ends; the route must still say what it is, never drop it.
+  assert.deepEqual(
+    routeCommand("libro ne demek", { handsfree: true, lastSay: "Hola", speaking: true, busy: true }),
+    { action: "ask", word: "libro" },
+  );
+});
+
+test("a replay never races the tutor: nothing said yet, or still speaking, is dropped not turned", () => {
+  assert.deepEqual(routeCommand("repeat", { handsfree: true, lastSay: "" }), { action: "drop" });
+  assert.deepEqual(routeCommand("slower", { handsfree: true, lastSay: "Hola", speaking: true }), { action: "drop" });
+  assert.deepEqual(routeCommand("repeat", { handsfree: true, lastSay: "Hola", busy: true }), { action: "drop" });
 });

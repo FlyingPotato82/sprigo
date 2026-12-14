@@ -10,7 +10,7 @@ import { openTalk, noTalk } from "./talklog";
 import { log, type TalkLog } from "./devlog";
 import { sfx } from "./Lesson";
 import { SPEED, speak, speakingWith, stopSpeaking } from "./tts";
-import { replayOf, voiceCommand } from "./handsfreeCall";
+import { routeCommand } from "./handsfreeCall";
 import { listen, sttReady, type Listener } from "./stt";
 import { FREE_CONTEXT, RECENT, baselineOf, learnerState, nextHint, summarize, type LearnerState, type Utterance } from "./speech";
 import { Face, type FaceState } from "./face/Face";
@@ -31,6 +31,9 @@ import { ScoreBadge, ScoreSummary } from "./ScoreBadge";
 import type { ScoreItem } from "./scoreSummary";
 
 const BONUS_MS = 5 * 60_000; // a call this long earns +20 XP
+const RESUME_MS = 400; // the mic waits this long after the tutor's last word before it listens again
+const ECHO_MS = RESUME_MS; // an utterance starting this soon after playback may be the tutor's own voice (#32)
+const GOODBYE_MS = 5_000; // hands-free "stop": the tutor's goodbye gets this long, then the call ends
 
 /** Mutable call state read by async callbacks (timers, the mic), so it lives in a ref, not in React state. */
 type Call = {
@@ -39,8 +42,12 @@ type Call = {
   fills: number; // fillers played, so each turn picks the next one
   running: boolean; over: boolean; opened: boolean; micOn: boolean; paused: boolean; failed: TutorEvent | null;
   cut: (() => void) | null; // stops the reply being spoken, when the learner talks over it (SPR-17)
-  lastSay: string; // the last line spoken to the learner, so a hands-free "repeat" has something to replay (#32)
+  lastSay: string; // the whole tutor turn heard so far, so a hands-free "repeat" replays it (#32)
   handsfree: boolean; // hands-free mode: voice commands on, touch controls hidden (#32)
+  echo: boolean; // this utterance's VAD start was under the tutor's own voice: never a command (#32)
+  muted: boolean; // the learner muted the mic by hand: hands-free never forces it back on
+  asks: string[]; // "what does X mean" questions that wait for the tutor's current turn to finish
+  spokeAt: number; // when the last spoken line ended, for the echo window (#32)
   speaking: boolean; micStarting: boolean; camStarting: boolean; // the tutor is talking; a device start is in flight
   pr: PracticeState | null; pending: TutorEvent | null; pxp: number; // practice panel state; a practice event waiting for the tutor; practice XP
   judging: boolean; // the AI is checking word tiles in another order
@@ -60,7 +67,9 @@ export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
   const cue = useMemo(() => storyCue(profile?.id, who, ch), [profile?.id]); // #225: the next unlocked moment, read once per call
   const usual = useMemo(() => (profile ? db.speechBaseline(profile.id).catch(() => null) : Promise.resolve(null)), [profile?.id]);
 
-  const c = useRef<Call>({ hist: [], notes: "", last: null, queue: [], fixes: [], nudges: 0, fills: 0, running: false, over: false, opened: false, micOn: false, paused: false, failed: null, cut: null, lastSay: "", handsfree: false, speaking: false, micStarting: false, camStarting: false, pr: null, pending: null, pxp: 0, judging: false, speech: [], silences: 0, mood: { state: "neutral", turns: 0 } }).current;
+  const c = useRef<Call>({ hist: [], notes: "", last: null, queue: [], fixes: [], nudges: 0, fills: 0, running: false, over: false, opened: false, micOn: false, paused: false, failed: null, cut: null, lastSay: "", handsfree: false, echo: false, muted: false, asks: [], spokeAt: 0, speaking: false, micStarting: false, camStarting: false, pr: null, pending: null, pxp: 0, judging: false, speech: [], silences: 0, mood: { state: "neutral", turns: 0 } }).current;
+  const voiceGen = useRef(0); // which voice() call owns the mic: a cut line must not resume it during the next one
+  const micOpen = useRef<Promise<boolean> | null>(null); // a mic start in flight: a second caller shares its result
   const mic = useRef<Listener | null>(null);
   const cam = useRef<MediaStream | null>(null);
   const ring = useRef<HTMLElement>(null);
@@ -78,6 +87,8 @@ export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
   const [micOn, setMicOn] = useState(false);
   const [micPaused, setMicPaused] = useState(false); // the learner held the mic: nothing is heard until they resume it
   const [handsfree, setHandsfree] = useState(false); // hands-free mode (#32): voice commands, no touch controls
+  const [sttOk, setSttOk] = useState(false); // speech is ready: hands-free can't be turned on before this answers (#32)
+  const [replay, setReplay] = useState(""); // a hands-free replay, captioned for a learner who reads rather than listens
   const [micBlock, setMicBlock] = useState<string | null>(null); // i18n key: why the mic can't be used
   const [camOn, setCamOn] = useState(false);
   const [camOk, setCamOk] = useState(true);
@@ -140,20 +151,25 @@ export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
     }, sec * 1000);
   };
 
-  /** `started` gets the time the audio begins, or runs at the end if it never did. `speed` slows a hands-free replay. */
-  const voice = async (line: string, started?: (at: number) => void, speed?: number) => {
+  /** `started` gets the time the audio begins, or runs at the end if it never did. `speed` slows a hands-free replay.
+   *  `track` appends the line to this turn's `lastSay` (a filler is not part of the turn); only the voice generation
+   *  that still owns the mic resets the speaking state, so a cut line never resumes it during the next one (#32). */
+  const voice = async (line: string, started?: (at: number) => void, speed?: number, track = true) => {
     if (!line.trim() || c.over) return;
-    c.lastSay = line; // "repeat"/"slower" replay this, streamed captions included (#32)
+    const gen = ++voiceGen.current;
+    if (track) c.lastSay = c.lastSay ? `${c.lastSay} ${line}` : line;
     let fired = false;
     const go = (at = performance.now()) => { if (!fired) { fired = true; setEngine(speakingWith() ?? ""); started?.(at); } };
     c.speaking = true; mic.current?.pause(s.bargeIn); setTalking(true); // the mic would hear the tutor; with barge-in it only listens harder
     try { await speak(line, lang, { gender: ch.gender, kokoro: ch.kokoroVoice }, go, speed); } catch { /* the caption still shows it */ }
     finally {
+      if (gen !== voiceGen.current) return; // a newer line owns the mic and the caption; this one is over
       go();
       c.speaking = false; setTalking(false);
+      c.spokeAt = performance.now();
       // The speakers are still ringing out when playback ends: resumed at once, the mic heard the tutor's last words
       // as the learner's (a second "hello"). ponytail: fixed 400 ms, measure the output latency if a headset still echoes.
-      setTimeout(() => { if (!c.speaking && !c.paused) mic.current?.resume(); }, 400);
+      setTimeout(() => { if (gen === voiceGen.current && !c.speaking && !c.paused) mic.current?.resume(); }, RESUME_MS);
     }
   };
 
@@ -177,7 +193,7 @@ export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
     };
     return {
       add: (line: string) => { if (cut) return; q.push(line); busy ??= drain(); },
-      filler: (line: string) => { if (!busy && at < 0 && !cut) busy = voice(line).then(drain); },
+      filler: (line: string) => { if (!busy && at < 0 && !cut) busy = voice(line, undefined, undefined, false).then(drain); }, // a filler is not part of the turn "repeat" replays
       end: () => busy ?? Promise.resolve(),
     };
   };
@@ -193,6 +209,8 @@ export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
     // during it queues more lines for the next reply.
     const ats = e.kind === "user_said" || e.kind === "user_typed" ? [...want.current] : [];
     const sp = speaker();
+    c.lastSay = ""; // a new turn: "repeat" replays what the tutor says from here on (#32)
+    setReplay("");
     let n = 0; // sentences handed to the speaker
     const onText = (raw: string) => {
       if (c.over) return false;
@@ -250,8 +268,10 @@ export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
   /** Runs events one at a time; a waiting practice event goes first, learner input that arrived meanwhile is merged into one event. */
   const run = async (first: TutorEvent) => {
     c.running = true; clearSilence();
+    // A queued "what does X mean" is a question the learner asked: it goes before the rest and is never dropped (#32).
+    const nextAsk = (): TutorEvent | null => { const word = c.asks.shift(); return word ? { kind: "what_means", word } : null; };
     let e: TutorEvent | null = first;
-    while (e && !c.over && (await step(e))) { e = c.pending ?? mergeInput(c.queue.splice(0)); c.pending = null; }
+    while (e && !c.over && (await step(e))) { e = nextAsk() ?? c.pending ?? mergeInput(c.queue.splice(0)); c.pending = null; }
     c.running = false;
     armSilence();
   };
@@ -264,23 +284,25 @@ export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
     else if (e.kind.startsWith("practice_")) c.pending = e; // ponytail: only the latest practice event waits; the screen already shows the rest
     // silence and toggles while busy are dropped
   };
-  const input = (kind: "user_said" | "user_typed", said: string) => {
+  const input = (kind: "user_said" | "user_typed", said: string, echo = false) => {
     if (isNoise(said)) { if (!c.running) armSilence(); return; }
     c.nudges = 0;
     const text = said.trim();
     // Hands-free (#32): a command is meta, not speech, so it never becomes a learner turn (no history, no scoring).
-    const command = voiceCommand(text, c.handsfree);
-    if (command) {
-      talk.current.event("command", command);
-      if (command.kind === "stop") return finish();
-      if (command.kind === "what_means") {
-        if (command.word) fire({ kind: "what_means", word: command.word });
-        return;
+    // An utterance whose VAD start was under the tutor's voice takes today's path: it may be the tutor's own words.
+    const heard = echo && kind === "user_said";
+    const route = routeCommand(text, { handsfree: c.handsfree, echo: heard, speaking: c.speaking, busy: c.running, lastSay: c.lastSay });
+    if (route.action !== "turn") {
+      talk.current.event("command", route.action === "replay" ? { action: route.action, slow: route.slow }
+        : route.action === "ask" ? { action: route.action, word: route.word } : { action: route.action, echo: heard });
+      switch (route.action) {
+        case "end": return sayGoodbye();
+        case "ask": return askWhat(route.word);
+        case "replay":
+          setReplay(route.line); // the replay is spoken too: caption it, in case the first line went by
+          return void voice(route.line, undefined, route.slow ? SPEED.slow : undefined, false).then(armSilence);
+        case "drop": if (!c.running) armSilence(); return; // never a learner turn, and the call must not go quiet
       }
-      const replay = replayOf(command, c.lastSay);
-      if (replay) void voice(replay.line, undefined, replay.slow ? SPEED.slow : undefined).then(armSilence);
-      else armSilence(); // nothing to replay yet: no learner turn, and the call must not go quiet for good
-      return;
     }
     const via = kind === "user_said" ? "voice" : "text";
     push({ from: "me", text, via });
@@ -348,35 +370,51 @@ export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
     else void submit(a);
   };
 
-  const micStart = async (announce: boolean) => {
-    if (c.micStarting) return;
-    c.micStarting = true;
-    try {
-      const m = await listen(lang, {
-        utterance: (x, m) => { if (m) { c.speech.push(m); talk.current.event("speech", m); } input("user_said", x); },
-        speech: () => {
-          clearSilence(); // the learner started talking: no nudge mid-sentence
-          if (c.speaking && s.bargeIn) { c.cut?.(); stopSpeaking(); } // ...over the tutor: the tutor stops (SPR-17)
-        },
-        level: (r) => ring.current?.style.setProperty("--level", String(Math.min(1, r * 10))),
-        error: (x) => { talk.current.event("error", { where: "stt", message: x.message }); toast(x.message); if (!c.running) armSilence(); },
-      }, s.speechOn ? profile?.native_lang : undefined); // voice analysis off: nothing measured, saved or adapted to
-      if (c.over) return void m.stop();
-      c.paused = false; setMicPaused(false); // a new listener starts listening, however the last one was left
-      if (c.speaking) m.pause(s.bargeIn); // turned on mid-speech: the tutor's voice would be heard
-      mic.current = m; c.micOn = true; setMicOn(true);
-      if (announce) fire({ kind: "mic", on: true });
-      else if (!c.running) armSilence();
-    } catch { setMicBlock("tutor.micDenied"); }
-    finally { c.micStarting = false; }
+  /** Starts listening; false when it could not, so a caller that needs it (hands-free) can leave its mode off.
+   *  A start already in flight is shared, never opened twice. */
+  const micStart = (announce: boolean) => {
+    micOpen.current ??= (async (): Promise<boolean> => {
+      c.micStarting = true;
+      try {
+        const m = await listen(lang, {
+          utterance: (x, m) => {
+            if (m) { c.speech.push(m); talk.current.event("speech", m); }
+            const heard = c.echo; c.echo = false; // the VAD start's echo flag travels with its own utterance (#32)
+            input("user_said", x, heard);
+          },
+          speech: () => {
+            // The VAD start happened under the tutor's voice or just after playback: this utterance may be the tutor heard
+            // through the speakers, so it is never a command (#32).
+            c.echo = c.speaking || performance.now() - c.spokeAt < ECHO_MS;
+            clearSilence(); // the learner started talking: no nudge mid-sentence
+            if (c.speaking && s.bargeIn) { c.cut?.(); stopSpeaking(); } // ...over the tutor: the tutor stops (SPR-17)
+          },
+          level: (r) => ring.current?.style.setProperty("--level", String(Math.min(1, r * 10))),
+          error: (x) => { talk.current.event("error", { where: "stt", message: x.message }); toast(x.message); if (!c.running) armSilence(); },
+        }, s.speechOn ? profile?.native_lang : undefined); // voice analysis off: nothing measured, saved or adapted to
+        if (c.over) { void m.stop(); return false; }
+        c.paused = false; setMicPaused(false); // a new listener starts listening, however the last one was left
+        if (c.speaking) m.pause(s.bargeIn); // turned on mid-speech: the tutor's voice would be heard
+        mic.current = m; c.micOn = true; setMicOn(true);
+        if (announce) fire({ kind: "mic", on: true });
+        else if (!c.running) armSilence();
+        return true;
+      } catch { setMicBlock("tutor.micDenied"); return false; }
+      finally { c.micStarting = false; }
+    })().finally(() => { micOpen.current = null; });
+    return micOpen.current;
   };
   const micStop = () => {
     c.micOn = false; setMicOn(false); c.paused = false; setMicPaused(false); clearSilence();
+    c.echo = false; // a VAD start from the stopped listener must not mark the next utterance (#32)
     ring.current?.style.setProperty("--level", "0");
     const m = mic.current; mic.current = null;
     return m?.stop();
   };
-  const toggleMic = () => { if (micOn) { void micStop(); fire({ kind: "mic", on: false }); } else void micStart(true); };
+  const toggleMic = () => {
+    if (micOn) { c.muted = true; void micStop(); fire({ kind: "mic", on: false }); }
+    else { c.muted = false; void micStart(true); }
+  };
 
   /** Holds the mic so practising a sentence aloud doesn't reach the tutor; resuming hands it back (barge-in still on). */
   const hold = () => {
@@ -387,16 +425,23 @@ export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
     else mic.current?.resume();
   };
 
-  /** Hands-free (#32): voice commands on, and the touch controls the mode doesn't need go away. Turning it on closes
-   *  what only those controls could close, starts the mic if it was off, and lets a quiet call nudge. */
-  const toggleHandsfree = () => {
-    const on = !c.handsfree;
-    c.handsfree = on; setHandsfree(on);
-    talk.current.event("handsfree", { on });
-    if (!on) return;
+  /** Hands-free (#32): voice commands on, and the touch controls the mode doesn't need go away. The learner's own mute
+   *  stays respected; a mic that was never opened is tried once, and a failed start leaves the mode off with a toast. */
+  const toggleHandsfree = async () => {
+    if (c.handsfree) { c.handsfree = false; setHandsfree(false); talk.current.event("handsfree", { on: false }); return; }
+    c.handsfree = true; setHandsfree(true);
+    talk.current.event("handsfree", { on: true });
     setDrawer(false);
     if (c.pr) practiceClose(); // its panel would have no close button once hands-free hides it
-    if (!c.micOn && !c.micStarting && !micBlock) void micStart(false);
+    if (!c.micOn && !c.muted) {
+      const ok = await micStart(false);
+      if (!ok) {
+        c.handsfree = false; setHandsfree(false);
+        talk.current.event("handsfree", { on: false, failed: "mic" });
+        toast(t("tutor.micDenied"));
+        return;
+      }
+    }
     armSilence();
   };
 
@@ -434,6 +479,22 @@ export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
     if (profile && remembersLearner(ch)) void rememberSession(profile.id, profile.native_lang, "tutor", inlineName(ch), c.hist.map((m) => ({ from: m.from === "me" ? "me" : "other", text: m.text })), who)
       .then((n) => { if (n) toast(t("memory.saved", { count: n })); });
   };
+  /** Hands-free "stop": the tutor says a short goodbye first, then the call ends — capped, so a late or failed reply
+   *  can never keep the learner on the line (#32). */
+  const sayGoodbye = () => {
+    if (c.over) return;
+    let done = false;
+    const stop = () => { if (done) return; done = true; clearTimeout(cap); clearInterval(tick); finish(); };
+    const cap = setTimeout(stop, GOODBYE_MS);
+    const tick = setInterval(() => { if (!c.running && !c.speaking) stop(); }, 100);
+    c.queue.length = 0; // the goodbye is the last turn: queued learner input goes with the call
+    if (c.running) c.pending = { kind: "voice_stop" }; else fire({ kind: "voice_stop" });
+  };
+  /** A "what does X mean" asked while the tutor is busy: queued for its own turn, never dropped, never a learner turn. */
+  const askWhat = (word: string) => {
+    if (c.running) { c.asks.push(word); return; }
+    fire({ kind: "what_means", word });
+  };
   const end = () => (c.hist.some((m) => m.from === "me") || c.pxp ? finish() : quit());
 
   useEffect(() => {
@@ -445,6 +506,7 @@ export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
     if (!c.opened) {
       c.opened = true;
       sttReady().then((ok) => {
+        setSttOk(ok); // hands-free waits for this answer before it can be turned on (#32)
         if (ok && s.speakOn) return micStart(false);
         setMicBlock(ok ? "stt.off" : "stt.unavailable");
       });
@@ -474,6 +536,7 @@ export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
   const send = () => { if (text.trim()) { input("user_typed", text); setText(""); } };
   const prLabel = t(pr ? "tutor.practiceClose" : "tutor.practice");
   const capLabel = t(captions ? "tutor.transcriptOff" : "tutor.transcriptOn");
+  const hfWhy = micBlock ?? (sttOk ? null : "tutor.micChecking"); // the hands-free toggle's reason, when it can't be used
   let body: React.ReactNode, footer: React.ReactNode;
   if (result) {
     body = <>
@@ -496,8 +559,11 @@ export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
           <b className="call-name">{ch.name}</b>
           {talking && engine && <small className="muted small" role="status">{t("ai.speakingWith", { engine: t(`voice.engine.${engine}`) })}</small>}
           {last?.correction.trim() && <p className="call-fix small"><Icon name="spark" /> {last.correction}</p>}
-          {captions && lastTutor && <div className="call-transcript" lang={lang} aria-live="polite">
+          {captions && lastTutor && !replay && <div className="call-transcript" lang={lang} aria-live="polite">
             <button className="call-line" onClick={() => setShowTr((v) => !v)}><Words text={spokenText(lastTutor)} lang={lang} />{showTr && last?.translation && <small>{last.translation}</small>}</button>
+          </div>}
+          {replay && <div className="call-transcript" lang={lang} aria-live="polite">
+            <p className="call-line">{replay}</p>
           </div>}
         </section>
         <section className="call-pane me" ref={ring} aria-label={profile?.name}>
@@ -536,15 +602,16 @@ export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
     );
     footer = (
       <div className="call-bar" style={enrollment ? biomeVars(enrollment.level) : undefined}>
-        {handsfree && <p className="call-hint small muted">{t("tutor.handsfreeHint")}</p>}
-        <button className={`call-btn${handsfree ? " on" : ""}`} onClick={toggleHandsfree} aria-pressed={handsfree} aria-label={t("tutor.handsfree")} data-tip={t("tutor.handsfree")}><Icon name="headphones" /></button>
+        {handsfree && <p className="call-hint small muted">{t(micOn ? "tutor.handsfreeHint" : "tutor.handsfreeMuted")}</p>}
+        <button className={`call-btn${handsfree ? " on" : ""}`} disabled={!!hfWhy} onClick={toggleHandsfree} aria-pressed={handsfree}
+          aria-label={hfWhy ? `${t("tutor.handsfree")} — ${t(hfWhy)}` : t("tutor.handsfree")} data-tip={hfWhy ? t(hfWhy) : t("tutor.handsfree")}><Icon name="headphones" /></button>
         {!handsfree && <>
           <button className={`call-btn${drawer ? " on" : ""}`} onClick={() => setDrawer((d) => !d)} aria-pressed={drawer} aria-expanded={drawer} aria-label={t("tutor.message")} data-tip={t("tutor.message")}><Icon name="chat" /></button>
           <button className={`call-btn${captions ? " on" : ""}`} onClick={() => setCaptions((v) => !v)} aria-pressed={captions} aria-label={capLabel} data-tip={capLabel}><Icon name="captions" /></button>
           <button className={`call-btn${pr ? " on" : ""}`} onClick={() => (pr ? practiceClose() : practiceOpen(true))} aria-pressed={!!pr} aria-label={prLabel} data-tip={prLabel}><Icon name="book" /></button>
-          <button className={`call-btn${micOn ? " on" : " off"}`} disabled={!!micBlock} onClick={toggleMic} aria-pressed={micOn} aria-label={micLabel} data-tip={micBlock ? t(micBlock) : micLabel}><Icon name="mic" /></button>
-          <button className={`call-btn${micPaused ? " on" : " off"}`} disabled={!micOn} onClick={hold} aria-pressed={micPaused} aria-label={holdLabel} data-tip={holdLabel}><Icon name={micPaused ? "play" : "pause"} /></button>
         </>}
+        <button className={`call-btn${micOn ? " on" : " off"}`} disabled={!!micBlock} onClick={toggleMic} aria-pressed={micOn} aria-label={micLabel} data-tip={micBlock ? t(micBlock) : micLabel}><Icon name="mic" /></button>
+        {!handsfree && <button className={`call-btn${micPaused ? " on" : " off"}`} disabled={!micOn} onClick={hold} aria-pressed={micPaused} aria-label={holdLabel} data-tip={holdLabel}><Icon name={micPaused ? "play" : "pause"} /></button>}
         <button className={`call-btn${camOn ? " on" : " off"}`} disabled={!camOk} onClick={toggleCam} aria-pressed={camOn} aria-label={camLabel} data-tip={camOk ? camLabel : t("tutor.camDenied")}><Icon name={camOn ? "video" : "camera-off"} /></button>
         <button className="call-btn end" onClick={end} aria-label={t("tutor.end")} data-tip={t("tutor.end")}><Icon name="phone" /></button>
       </div>
