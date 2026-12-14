@@ -17,7 +17,7 @@ import { searchCourse, type Guidebook, type SearchHit, type SearchKind } from ".
 import { WrappedCard } from "../WrappedCard";
 import { SurveyCard } from "../FeedbackUi";
 import * as db from "../db";
-import { dirOf } from "../textDir";
+import { dirOf, nativeDir } from "../textDir";
 
 const CHEST_GEMS = 20;
 
@@ -103,7 +103,7 @@ function UnitSection({ u, level, subs, native }: { u: PathUnit; level: Cefr; sub
       <div className="unit-head">
         <div className="uh-row">
           <div><span className="uh-kicker">{t("learn.kicker", { level, unit: u.index })}</span><h2>{u.title}</h2>
-            {subs[u.title] && <p className="unit-sub" lang={native}>{subs[u.title]}</p>}</div>
+            {subs[u.title] && <p className="unit-sub" lang={native} dir={nativeDir(native)}>{subs[u.title]}</p>}</div>
           <div className="od-row" style={{ "--od-gap": "var(--s-3)" } as React.CSSProperties}>
             <BookmarkButton kind="unit" target={unitRef(level, u.id)} title={u.title} />
             <button className="guidebook" onClick={() => openSheet(<GuideSheet unitId={u.id} level={level} />)}><Icon name="book" /><span>{t("learn.guidebook")}</span></button>
@@ -133,7 +133,7 @@ function UnitSection({ u, level, subs, native }: { u: PathUnit; level: Cefr; sub
                 <Icon name={gold ? "star" : ICON[n.kind][n.state]} />
               </button>
               {n.state === "current" && n.kind === "step" && <span className="start-tag">{t("learn.start")}</span>}
-              <span className="node-label">{name}{subs[n.title] && <span className="node-sub" lang={native}>{subs[n.title]}</span>}</span>
+              <span className="node-label">{name}{subs[n.title] && <span className="node-sub" lang={native} dir={nativeDir(native)}>{subs[n.title]}</span>}</span>
             </div>
           );
         })}
@@ -174,8 +174,8 @@ export function GuideSheet({ unitId, level }: { unitId: string; level: Cefr }) {
     <div className="guide-words">
       {words.map((w) => (
         <SpeakButton key={w.word} className="card guide-word" text={w.word} lang={lang}>
-          <b lang={lang} dir={dirOf(lang)}><Icon name="headphones" /> {w.word}</b>{w.translation && <span className="muted">{w.translation}</span>}
-          {w.example && <small lang={lang} dir={dirOf(lang)}>{w.example}</small>}{w.example_translation && <small className="muted">{w.example_translation}</small>}
+          <b lang={lang} dir={dirOf(lang)}><Icon name="headphones" /> {w.word}</b>{w.translation && <span className="muted" dir={nativeDir(profile?.native_lang)}>{w.translation}</span>}
+          {w.example && <small lang={lang} dir={dirOf(lang)}>{w.example}</small>}{w.example_translation && <small className="muted" dir={nativeDir(profile?.native_lang)}>{w.example_translation}</small>}
         </SpeakButton>
       ))}
     </div>
@@ -183,7 +183,7 @@ export function GuideSheet({ unitId, level }: { unitId: string; level: Cefr }) {
     {grammar.map((g) => (
       <div key={g.pattern} className="card" style={{ marginBottom: "var(--s-4)" }}>
         <b lang={lang} dir={dirOf(lang)}>{g.pattern}</b>
-        {g.explanation && <p className="small" style={{ margin: "var(--s-2) 0" }}>{g.explanation}</p>}
+        {g.explanation && <p className="small" dir={nativeDir(profile?.native_lang)} style={{ margin: "var(--s-2) 0" }}>{g.explanation}</p>}
         {g.example && <SpeakButton className="prompt-word" text={g.example} lang={lang} dir={dirOf(lang)}><Icon name="headphones" /> {g.example}</SpeakButton>}
       </div>
     ))}
@@ -330,11 +330,11 @@ function SearchBox({ levelName, subs, native }: { levelName: (l: Cefr) => string
           <button className="card row-item" key={`${h.level}:${h.unitId}:${h.kind}:${h.text}`} onClick={() => open(h)}>
             <span className="od-field od-fill">
               <b lang={course?.iso} dir={dirOf(course?.iso)}>{h.text}</b>
-              {h.translation && <span className="unit-sub" lang={native}>{h.translation}</span>}
+              {h.translation && <span className="unit-sub" lang={native} dir={nativeDir(native)}>{h.translation}</span>}
               <span className="muted small">
                 {h.unitTitle} · {h.level} · {levelName(h.level)} · {t(`search.${h.kind}`)}{future(h) ? ` · ${t("grammar.later")}` : ""}
               </span>
-              {h.note && <span className="small">{h.note}</span>}
+              {h.note && <span className="small" lang={native} dir={nativeDir(native)}>{h.note}</span>}
             </span>
             <Icon name={SEARCH_ICON[h.kind]} />
           </button>

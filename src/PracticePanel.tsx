@@ -5,10 +5,10 @@ import { useTranslation } from "react-i18next";
 import { Icon } from "./icons";
 import { hideAnswer, type Item } from "./activities";
 import { currentItem, type Answered, type PracticeState, type Topic } from "./practice";
-import { dirOf } from "./textDir";
+import { dirOf, nativeDir } from "./textDir";
 
 type Props = {
-  pr: PracticeState; topics: Topic[]; loading: boolean; error: string; lang: string;
+  pr: PracticeState; topics: Topic[]; loading: boolean; error: string; lang: string; native?: string;
   onTopic: (t: Topic) => void; onAnswer: (given: string) => void; onNext: () => void; onHint: () => void; onRetry: () => void; onClose: () => void;
 };
 
@@ -41,7 +41,7 @@ export function PracticePanel(p: Props) {
     </ol>
     <div className="practice-actions"><button className="btn btn-primary" onClick={p.onNext}>{t("tutor.next")}</button></div>
   </>;
-  else if (it) body = <Exercise key={`${pr.stage}${pr.i}`} it={it} last={pr.last} lang={p.lang} onAnswer={p.onAnswer} onHint={p.onHint} />;
+  else if (it) body = <Exercise key={`${pr.stage}${pr.i}`} it={it} last={pr.last} lang={p.lang} native={p.native} onAnswer={p.onAnswer} onHint={p.onHint} />;
   return (
     <section className="call-practice" aria-label={t("tutor.practice")}>
       <header className="practice-head">
@@ -54,12 +54,12 @@ export function PracticePanel(p: Props) {
 }
 
 /** One exercise, answered once: a choice answers on click, word tiles on "Check". */
-function Exercise({ it, last, lang, onAnswer, onHint }: { it: Item; last: Answered | null; lang: string; onAnswer: (g: string) => void; onHint: () => void }) {
+function Exercise({ it, last, lang, native, onAnswer, onHint }: { it: Item; last: Answered | null; lang: string; native?: string; onAnswer: (g: string) => void; onHint: () => void }) {
   const { t } = useTranslation();
   const [sel, setSel] = useState<number[]>([]);
   const hint = !last && <button className="btn" onClick={onHint}>{t("tutor.hint")}</button>;
   if (it.kind === "choice") return <>
-    <h2 className="ex-title">{it.prompt}</h2>
+    <h2 className="ex-title" dir={nativeDir(native)}>{it.prompt}</h2>
     {it.context && <div className="card" lang={lang} dir={dirOf(lang)} style={{ whiteSpace: "pre-wrap", fontWeight: 700, fontSize: "var(--fs-20)" }}>{it.context}</div>}
     <div className="opt-grid">
       {it.options.map((o, oi) => {
@@ -70,7 +70,7 @@ function Exercise({ it, last, lang, onAnswer, onHint }: { it: Item; last: Answer
     <div className="practice-actions">{hint}</div>
   </>;
   if (it.kind === "bank") return <>
-    <h2 className="ex-title">{hideAnswer(it.prompt, it.answer.join(" "))}</h2>
+    <h2 className="ex-title" dir={nativeDir(native)}>{hideAnswer(it.prompt, it.answer.join(" "))}</h2>
     <div className="bank-area" lang={lang} dir={dirOf(lang)}>
       {sel.map((j) => <button className="tok" key={j} disabled={!!last} onClick={() => setSel(sel.filter((x) => x !== j))}>{it.bank[j]}</button>)}
     </div>

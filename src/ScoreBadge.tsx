@@ -5,12 +5,15 @@ import { useTranslation } from "react-i18next";
 import { Icon } from "./icons";
 import { goodShare, scoreVerdict, topCorrections, type ScoreItem } from "./scoreSummary";
 import { scoreLabel, type TurnScore } from "./turnScore";
+import { useApp } from "./store";
+import { nativeDir } from "./textDir";
 
 const AXES = ["grammar", "vocab", "fluency"] as const;
 
 /** Under one learner bubble: a check or a spark, tap for the correction, the note and per-axis labels. */
 export function ScoreBadge({ score, corrected }: { score: TurnScore; corrected?: boolean }) {
   const { t } = useTranslation();
+  const { profile } = useApp();
   const [open, setOpen] = useState(false);
   const detailId = useId();
   const verdict = scoreVerdict(score, corrected);
@@ -26,7 +29,7 @@ export function ScoreBadge({ score, corrected }: { score: TurnScore; corrected?:
       <div className="score-detail" id={detailId} hidden={!open}>
         {/* The tutor's inline correction already shows the fix; do not print the same sentence twice. */}
         {score.corrected && !corrected && <p className="score-corrected"><b>{t("score.corrected")}</b> {score.corrected}</p>}
-        {score.note && <p className="muted small">{score.note}</p>}
+        {score.note && <p className="muted small" dir={nativeDir(profile?.native_lang)}>{score.note}</p>}
         <div className="score-axes">
           {AXES.map((a) => {
             const good = scoreLabel(score[a]) === "good";

@@ -10,7 +10,7 @@ import { sfx } from "./Lesson";
 import { SpeakButton } from "./SpeakButton";
 import { Icon } from "./icons";
 import { Done, Shell, useQuit, type Result } from "./Talk";
-import { dirOf } from "./textDir";
+import { dirOf, nativeDir } from "./textDir";
 
 const GRADES = [[1, "again"], [2, "hard"], [3, "good"], [4, "easy"]] as const;
 
@@ -76,7 +76,7 @@ export function Flashcards({ deck }: { deck: string }) {
     body = (
       <button className="card flashcard" onClick={() => setFlipped(true)} aria-label={flipped ? undefined : t("cards.flip")}>
         <span lang={lang} dir={dirOf(lang)} className="flashcard-front">{card.word}</span>
-        {flipped ? <span className="flashcard-back">{card.translation}</span> : <span className="muted small">{t("cards.flipHint")}</span>}
+        {flipped ? <span className="flashcard-back" dir={nativeDir(profile?.native_lang)}>{card.translation}</span> : <span className="muted small">{t("cards.flipHint")}</span>}
       </button>
     );
     footer = flipped
@@ -98,7 +98,7 @@ export function Flashcards({ deck }: { deck: string }) {
 /** Picks a deck, or adds a card of the learner's own. */
 export function CardsSheet({ onAdded }: { onAdded: () => void }) {
   const { t } = useTranslation();
-  const { course, enrollment, startLesson, closeSheet, toast } = useApp();
+  const { course, enrollment, profile, startLesson, closeSheet, toast } = useApp();
   const [word, setWord] = useState("");
   const [meaning, setMeaning] = useState("");
   const [words, setWords] = useState<db.Word[]>([]);
@@ -133,7 +133,7 @@ export function CardsSheet({ onAdded }: { onAdded: () => void }) {
         <b>{t("cards.addTitle")}</b>
         <div className="od-row" style={{ "--od-gap": "var(--s-3)" } as React.CSSProperties}>
           <input className="input od-fill" lang={course?.iso} dir={dirOf(course?.iso)} value={word} onChange={(e) => setWord(e.target.value)} placeholder={t("cards.word")} aria-label={t("cards.word")} />
-          <input className="input od-fill" value={meaning} onChange={(e) => setMeaning(e.target.value)} placeholder={t("cards.meaning")} aria-label={t("cards.meaning")} />
+          <input className="input od-fill" value={meaning} dir={nativeDir(profile?.native_lang)} onChange={(e) => setMeaning(e.target.value)} placeholder={t("cards.meaning")} aria-label={t("cards.meaning")} />
         </div>
         <button className="btn btn-ghost btn-block" disabled={!word.trim() || !meaning.trim()}>{t("cards.add")}</button>
       </form>

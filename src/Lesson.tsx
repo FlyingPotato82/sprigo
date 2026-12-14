@@ -17,7 +17,7 @@ import { LEGEND_PASS, UNIT_TEST_PASS, unitTestOf, appeal, examLevel, explain, gr
 import { recordSession, tally, today, xpMult, type Graded } from "./progress";
 import { acceptAppeal } from "./appeal";
 import { bankMatch, inField, keyAction, type KeyAction, type KeyState } from "./keys";
-import { dirOf } from "./textDir";
+import { dirOf, nativeDir } from "./textDir";
 
 /** Opens a lesson, or the out-of-hearts sheet (design behaviour). Steps need an AI provider (DECISIONS C6). */
 export function useStartLesson() {
@@ -230,8 +230,8 @@ export function Lesson({ id }: { id: string }) {
     setFb((f) => f && { ...f, ok: true, note: r.reason, judged: false, appealed: true, verdict: undefined });
   };
 
-  const openExplain = () => { if (it && ctx && fb) openSheet(<ExplainSheet run={() => explain(ctx, questionOf(it), fb.correct, fb.given)} />); };
-  const openAppeal = () => openSheet(<AppealSheet onSend={submitAppeal} />);
+  const openExplain = () => { if (it && ctx && fb) openSheet(<ExplainSheet native={native} run={() => explain(ctx, questionOf(it), fb.correct, fb.given)} />); };
+  const openAppeal = () => openSheet(<AppealSheet native={native} onSend={submitAppeal} />);
 
   const check = async () => {
     if (!it) return;
@@ -333,6 +333,8 @@ export function Lesson({ id }: { id: string }) {
   // The language the learner answers in: a "translate into your language" item is written in the native language,
   // so its box must not take the course's right-to-left direction.
   const replyLang = (x: { answer: string; context: string }) => profile ? answerLang(x, lang, profile.native_lang) : lang;
+  // The line an exercise quotes is the other side of that answer, so a native source sentence reads RTL as well.
+  const sourceLang = (x: { answer: string; context: string }) => replyLang(x) === lang ? native ?? lang : lang;
 
   let body: React.ReactNode;
   if (load.state === "loading") body = (
@@ -377,9 +379,9 @@ export function Lesson({ id }: { id: string }) {
       <h2 className="ex-title">{t("lesson.newPhrase")}</h2>
       <div className="card" style={{ textAlign: "center", padding: "var(--s-7)" }}>
         <p lang={lang} dir={dirOf(lang)} style={{ fontSize: "var(--fs-34)", fontWeight: 900 }}><Words text={it.phrase} lang={lang} /></p>
-        <p className="muted" style={{ fontSize: "var(--fs-20)", fontWeight: 700, margin: "var(--s-3) 0 var(--s-5)" }}>{it.translation}</p>
+        <p className="muted" dir={nativeDir(native)} style={{ fontSize: "var(--fs-20)", fontWeight: 700, margin: "var(--s-3) 0 var(--s-5)" }}>{it.translation}</p>
         {listenBtn(it.phrase)}
-        {it.note && <p className="small" style={{ marginTop: "var(--s-5)" }}>{it.note}</p>}
+        {it.note && <p className="small" dir={nativeDir(native)} style={{ marginTop: "var(--s-5)" }}>{it.note}</p>}
       </div>
     </>
   );
@@ -389,7 +391,7 @@ export function Lesson({ id }: { id: string }) {
       <p className="ex-sub">{t("lesson.speakSub")}</p>
       <div className="card" style={{ textAlign: "center", padding: "var(--s-6)" }}>
         <p lang={lang} dir={dirOf(lang)} style={{ fontSize: "var(--fs-24)", fontWeight: 900 }}><Words text={it.phrase} lang={lang} missed={heard ? speechMisses(it.phrase, heard, lang) : undefined} /></p>
-        <p className="muted" style={{ fontWeight: 700, margin: "var(--s-2) 0 var(--s-4)" }}>{it.translation}</p>
+        <p className="muted" dir={nativeDir(native)} style={{ fontWeight: 700, margin: "var(--s-2) 0 var(--s-4)" }}>{it.translation}</p>
         {listenBtn(it.phrase)}
       </div>
       <MicButton item={i} playback lang={lang} disabled={!!fb} trigger={micPress} onText={(txt) => {
@@ -403,7 +405,7 @@ export function Lesson({ id }: { id: string }) {
   );
   else if (it.kind === "choice") body = (
     <>
-      <h2 className="ex-title">{it.prompt}</h2>
+      <h2 className="ex-title" dir={nativeDir(native)}>{it.prompt}</h2>
       {it.listen && listenBtn(it.listen)}
       {it.context && (it.big
         ? <div aria-hidden="true" style={{ fontSize: 72, textAlign: "center", margin: "var(--s-3) 0 var(--s-5)" }}>{it.context}</div>
@@ -428,7 +430,7 @@ export function Lesson({ id }: { id: string }) {
   );
   else if (it.kind === "bank") body = (
     <>
-      <h2 className="ex-title">{hideAnswer(it.prompt, it.answer.join(" "))}</h2>
+      <h2 className="ex-title" dir={nativeDir(native)}>{hideAnswer(it.prompt, it.answer.join(" "))}</h2>
       <div className="bank-area" dir={dirOf(lang)}>
         {bankSel.map((j) => <button className="tok" key={j} disabled={!!fb} onClick={() => setBankSel(bankSel.filter((x) => x !== j))}>{it.bank[j]}</button>)}
       </div>
@@ -442,10 +444,10 @@ export function Lesson({ id }: { id: string }) {
   );
   else if (it.kind === "input") body = (
     <>
-      <h2 className="ex-title">{it.prompt}</h2>
+      <h2 className="ex-title" dir={nativeDir(native)}>{it.prompt}</h2>
       {it.listen && listenBtn(it.listen)}
       {it.cells ? <div className="card ctx-cells">{it.cells.map((c, n) => <span key={n}>{c}<small className="muted">{t(`conjugate.cells.${n}`)}</small></span>)}</div>
-        : it.context && <div className="card" dir={dirOf(lang)} style={{ fontWeight: 700, fontSize: "var(--fs-20)", marginBottom: "var(--s-5)" }}>{it.context}</div>}
+        : it.context && <div className="card" dir={dirOf(sourceLang(it))} style={{ fontWeight: 700, fontSize: "var(--fs-20)", marginBottom: "var(--s-5)" }}>{it.context}</div>}
       <textarea key={i} className="input" rows={3} value={text} disabled={!!fb || checking} autoFocus aria-label={t("lesson.yourAnswer")} placeholder={t("lesson.typeHere")}
         lang={replyLang(it)} dir={dirOf(replyLang(it))} style={{ width: "100%", resize: "none", fontSize: "var(--fs-20)" }}
         onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); if (canCheck) check(); } }} />
@@ -496,10 +498,10 @@ export function Lesson({ id }: { id: string }) {
               <>
                 {fb.ok ? (
                   <span className="fb good"><span className="fb-ico" style={{ color: "var(--green)" }}><Icon name="check" /></span>
-                    <span>{t("lesson.correct")}{fb.note && <small>{fb.note}</small>}</span></span>
+                    <span>{t("lesson.correct")}{fb.note && <small dir={nativeDir(native)}>{fb.note}</small>}</span></span>
                 ) : (
                   <span className="fb bad"><span className="fb-ico" style={{ color: "var(--red)" }}><Icon name="x" /></span>
-                    <span>{t("lesson.wrong")}{fb.note && <small>{fb.note}</small>}<small>{t("lesson.answer", { answer: fb.correct })}</small>
+                    <span>{t("lesson.wrong")}{fb.note && <small dir={nativeDir(native)}>{fb.note}</small>}<small>{t("lesson.answer", { answer: fb.correct })}</small>
                       {fb.verdict && <small role="status">{t("lesson.appealRejected", { reason: fb.verdict })}</small>}</span></span>
                 )}
                 <span className="od-row" style={gap("var(--s-4)")}>
@@ -522,20 +524,20 @@ export function Lesson({ id }: { id: string }) {
 }
 
 // C5: optional AI explanation after a wrong answer.
-function ExplainSheet({ run }: { run: () => Promise<string> }) {
+function ExplainSheet({ run, native }: { run: () => Promise<string>; native?: string }) {
   const { t } = useTranslation();
   const { closeSheet } = useApp();
   const [txt, setTxt] = useState<string | null>(null);
   useEffect(() => { run().then(setTxt, (e) => setTxt(`${t("ai.failed")}: ${(e as Error).message}`)); }, []);
   return <>
     <h3>{t("lesson.explain")}</h3>
-    <p role="status" className="selectable" style={{ margin: "var(--s-4) 0 var(--s-5)", whiteSpace: "pre-wrap" }}>{txt ?? t("ai.thinking")}</p>
+    <p role="status" className="selectable" dir={nativeDir(native)} style={{ margin: "var(--s-4) 0 var(--s-5)", whiteSpace: "pre-wrap" }}>{txt ?? t("ai.thinking")}</p>
     <button className="btn btn-primary btn-block" autoFocus onClick={closeSheet}>{t("lesson.gotIt")}</button>
   </>;
 }
 
 // F: why the learner thinks the answer is right; an AI failure stays in the sheet so they can resend.
-function AppealSheet({ onSend }: { onSend: (reason: string) => Promise<void> }) {
+function AppealSheet({ onSend, native }: { onSend: (reason: string) => Promise<void>; native?: string }) {
   const { t } = useTranslation();
   const { closeSheet } = useApp();
   const [reason, setReason] = useState("");
@@ -548,7 +550,7 @@ function AppealSheet({ onSend }: { onSend: (reason: string) => Promise<void> }) 
   };
   return <>
     <h3>{t("lesson.appealTitle")}</h3>
-    <textarea className="input" rows={3} value={reason} autoFocus disabled={busy} aria-label={t("lesson.appealTitle")}
+    <textarea className="input" rows={3} value={reason} autoFocus disabled={busy} aria-label={t("lesson.appealTitle")} dir={nativeDir(native)}
       style={{ width: "100%", resize: "none", margin: "var(--s-4) 0" }} onChange={(e) => setReason(e.target.value)} />
     {err && <p className="small" role="alert" style={{ color: "var(--red)", fontWeight: 800, marginBottom: "var(--s-4)" }}>{err}</p>}
     <button className="btn btn-primary btn-block" disabled={busy || !reason.trim()} onClick={send}>{t(busy ? "lesson.checking" : "lesson.appealSend")}</button>

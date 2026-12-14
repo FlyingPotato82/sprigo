@@ -605,7 +605,7 @@ button.bubble:hover{border-color:var(--blue)}
 .mem-list{list-style:disc;padding-left:var(--s-6);margin:var(--s-2) 0 0}
 .mem-list li::marker{color:var(--text-faint)}
 .mem-item{display:flex;align-items:flex-start;gap:var(--s-2)}
-.mem-text{flex:1;min-width:0;text-align:left;font:inherit;padding:var(--s-2) 0;overflow-wrap:anywhere}
+.mem-text{flex:1;min-width:0;text-align:start;font:inherit;padding:var(--s-2) 0;overflow-wrap:anywhere}
 .mem-text:hover{text-decoration:underline;text-decoration-color:var(--text-faint)}
 .mem-x{flex:none;width:26px;height:26px;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;color:var(--text-faint)}
 .mem-x:hover,.mem-x:focus-visible{background:var(--surface);color:var(--red)}
@@ -719,7 +719,7 @@ html[data-theme="dark"]:not([data-contrast="high"]) .rp-story-new{color:var(--go
 .call-pane.me{box-shadow:inset 0 0 0 calc(var(--level,0) * 6px) var(--green);transition:box-shadow .08s linear}
 .call-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
 .call-name{position:absolute;top:12px;left:12px;padding:var(--s-2) var(--s-3);border-radius:var(--r-pill);background:rgb(0 0 0 / .45);color:#fff;font-size:var(--fs-15)}
-.call-fix{position:absolute;top:12px;right:12px;max-width:60%;padding:var(--s-3) var(--s-4);border-radius:var(--r);background:var(--gold-tint);color:var(--gold-dark);text-align:left}
+.call-fix{position:absolute;top:12px;right:12px;max-width:60%;padding:var(--s-3) var(--s-4);border-radius:var(--r);background:var(--gold-tint);color:var(--gold-dark);text-align:start}
 html[data-theme="dark"]:not([data-contrast="high"]) .call-fix{color:var(--gold)} /* 5.93:1 on dark gold-tint */
 .call-transcript{position:absolute;left:12px;right:12px;bottom:12px;max-height:40%;overflow-y:auto;display:flex;flex-direction:column;gap:var(--s-3);padding:var(--s-4);border-radius:var(--r);background:rgb(0 0 0 / .6);color:#fff;text-align:start}
 .call-line{display:block;margin:0;font:inherit;font-weight:600;font-size:var(--fs-15);color:inherit;text-align:start}
