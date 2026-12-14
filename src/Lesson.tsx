@@ -343,7 +343,10 @@ export function Lesson({ id }: { id: string }) {
       <p className="muted small" style={{ maxWidth: 480, overflowWrap: "anywhere" }}>{load.msg}</p>
       <div className="od-row" style={gap("var(--s-4)")}>
         <button className="btn btn-primary" onClick={() => setGen((g) => g + 1)}>{t("ai.retry")}</button>
-        <button className="btn btn-ghost" onClick={() => { quit(); go("settings"); }}>{t("ai.openSettings")}</button>
+        {/* The phone has no AI tab (src/screens/Settings.tsx), so "AI settings" would be a dead end there. */}
+        {db.isCompanion && !db.isWeb
+          ? <span className="muted small">{t("ai.onComputer")}</span>
+          : <button className="btn btn-ghost" onClick={() => { quit(); go("settings"); }}>{t("ai.openSettings")}</button>}
       </div>
     </div>
   );

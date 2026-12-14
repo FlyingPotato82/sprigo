@@ -908,6 +908,7 @@
     "failed": "No se pudo generar la lección",
     "retry": "Reintentar",
     "openSettings": "Ajustes de IA",
+    "onComputer": "Los ajustes de IA están en tu ordenador.",
     "empty": "Esta lección no tiene ejercicios.",
     "regenerate": "Generar ejercicios nuevos",
     "thinking": "Pensando…",

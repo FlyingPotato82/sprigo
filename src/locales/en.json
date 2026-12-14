@@ -876,6 +876,7 @@
     "failed": "Lesson could not be generated",
     "retry": "Try again",
     "openSettings": "AI settings",
+    "onComputer": "AI settings are on your computer.",
     "empty": "This lesson has no exercises.",
     "regenerate": "Generate new exercises",
     "thinking": "Thinking…",

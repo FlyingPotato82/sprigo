@@ -876,6 +876,7 @@
     "failed": "Die Lektion konnte nicht erstellt werden",
     "retry": "Erneut versuchen",
     "openSettings": "KI-Einstellungen",
+    "onComputer": "Die KI-Einstellungen sind auf deinem Computer.",
     "empty": "Diese Lektion hat keine Übungen.",
     "regenerate": "Neue Übungen erstellen",
     "thinking": "Denkt nach…",
