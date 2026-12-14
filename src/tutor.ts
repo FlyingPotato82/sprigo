@@ -20,17 +20,34 @@ export type TutorEvent =
   | { kind: "practice_read" }
   | { kind: "practice_answer"; correct: boolean; given: string; expected: string }
   | { kind: "practice_stuck" }
-  | { kind: "practice_done"; score: number; total: number };
+  | { kind: "practice_done"; score: number; total: number }
+  // Hands-free voice commands (#32), recognized locally by src/handsfree.ts.
+  | { kind: "repeat" }
+  | { kind: "slower" }
+  | { kind: "what_means"; word: string }
+  | { kind: "voice_stop" };
 
 export type TutorMsg = { from: "tutor" | "me"; text: string; via: "voice" | "text"; cut?: boolean }; // cut: the learner spoke over it (SPR-17)
 
-/** A call line safe to show: the type says string, but the values arrive from the model and the microphone, so a
+/** One call line safe to show: the type says string, but the values arrive from the model and the microphone, so a
  *  missing or non-string text becomes no line instead of reaching the renderer (a render throw blanks the window). */
 export const spokenText = (m: TutorMsg) => (typeof m.text === "string" ? m.text.trim() : "");
 
+/** Cuts a spoken line to `max` characters at a sentence end, else at a word boundary, so a spoken recap is never
+ *  clipped mid-word (#32). Text that already fits comes back unchanged. */
+export function cutLine(text: string, max: number): string {
+  if (text.length <= max) return text;
+  const head = text.slice(0, max + 1); // one char past the cut, so a sentence ending exactly at `max` still counts
+  const ends = [...head.matchAll(/[.!?…](?=\s|$)/g)];
+  const end = ends.length ? ends[ends.length - 1].index! : -1;
+  if (end >= 0) return head.slice(0, end + 1).trim();
+  const space = head.lastIndexOf(" ");
+  return (space > 0 ? head.slice(0, space) : text.slice(0, max)).trim();
+}
+
 /** What the prompt needs; lessons.ts fills it from the character, the course and the current unit.
  *  `custom` is a learner-written or imported tutor: its name and persona enter the prompt as data, not cast text. */
-export type TutorCtx = { name: string; persona: string; target: string; native: string; level: string; unit: string; words: string[]; grammar: string[]; about: string[]; custom?: boolean };
+export type TutorCtx = { name: string; persona: string; target: string; native: string; level: string; unit: string; words: string[]; grammar: string[]; about: string[]; cue?: string; custom?: boolean };
 
 // `say` first: models write fields in schema order, so the first sentence streams out before the rest (SPR-13).
 export const tutorSchema = z.object({ say: z.string(), action: z.enum(TUTOR_ACTIONS), translation: z.string(), correction: z.string(), notes: z.string(), answer: z.string() });
@@ -51,6 +68,7 @@ export function tutorSystem(c: TutorCtx): string {
   return [
     c.custom ? `You are ${intro}\n${nameInPrompt(c)}` : `You are ${nameInPrompt(c)}, ${intro}`,
     `${personaInPrompt(c, "Your personality: ")} Keep your manner, but in this call you are the learner's tutor, not at your usual job.`,
+    c.cue ? `The learner has earned these new things you may share when it fits: ${c.cue}` : "",
     c.about.length ? `What you know about the learner from earlier lessons: ${c.about.join(" ")}` : "",
     `Lesson material, the learner's current unit "${c.unit}". Words: ${c.words.join(", ") || "(none)"}. Grammar: ${c.grammar.join(" | ") || "(none)"}.`,
     `Run the lesson like a real tutor: a short warm-up chat, then bring in a topic from the unit and practise its words and grammar with small questions, one step per turn. Then ask a real-life question about the topic ("Have you ever…?"); after the learner answers, ask them to ask you the same question and answer it yourself. If the learner brings up their own topic, follow it and weave the unit in where it fits.`,
@@ -73,7 +91,7 @@ export function tutorSystem(c: TutorCtx): string {
   ].filter(Boolean).join("\n");
 }
 
-export function describeEvent(e: TutorEvent): string {
+export function describeEvent(e: TutorEvent, native = "the learner's native language"): string {
   switch (e.kind) {
     case "start": return "The call just connected. Greet the learner warmly and start the warm-up.";
     case "user_said": return `The learner said: "${e.text}"`;
@@ -89,18 +107,22 @@ export function describeEvent(e: TutorEvent): string {
       : `The learner answered "${e.given}" on the screen, which is wrong; the correct answer is "${e.expected}". Say directly why it is wrong, then why the correct answer is right.`;
     case "practice_stuck": return "The learner seems stuck on the current exercise. Give a hint that helps them find it themselves: never say the answer.";
     case "practice_done": return `The practice is over: ${e.score} of ${e.total} answers correct. The panel is closed; give a short, warm evaluation and carry on with the lesson.`;
+    case "repeat": return "The learner asked you to repeat what you just said (the app already replayed it; just acknowledge briefly if you like).";
+    case "slower": return "The learner asked you to speak more slowly (the app already replayed your last line at a slower speed; just acknowledge briefly if you like).";
+    case "what_means": return `The learner asked what "${e.word}" means. Explain it simply in the target language, with a short ${native} translation, as a tutor would.`;
+    case "voice_stop": return "The learner said they want to stop; say a warm goodbye and use action end.";
   }
 }
 
 /** `coach`: a hint from how the learner sounds (SPR-26, src/speech.ts), only on the turns it is new or due again. */
-export function tutorPrompt(name: string, history: TutorMsg[], notes: string, e: TutorEvent, screen = "", coach = ""): string {
+export function tutorPrompt(name: string, history: TutorMsg[], notes: string, e: TutorEvent, screen = "", coach = "", native = "the learner's native language"): string {
   const lines = history.slice(-HISTORY_IN_PROMPT).map((m) => `${m.from === "tutor" ? name : "Learner"}${m.via === "text" ? " (typed)" : ""}: ${m.text}${m.cut ? " (interrupted)" : ""}`);
   return [
     `Your notes: ${notes || "(none yet)"}`,
     `Conversation so far:\n${lines.join("\n") || "(nothing yet)"}`,
     screen ? `Practice screen:\n${screen}` : "",
     coach ? `Coach note (from how the learner sounds; act on it quietly, never mention it): ${coach}` : "",
-    `Event: ${describeEvent(e)}`,
+    `Event: ${describeEvent(e, native)}`,
     `Choose your action and write ${name}'s turn.`,
   ].filter(Boolean).join("\n\n");
 }

@@ -1,5 +1,6 @@
 import React from "react";
 import i18n from "./i18n";
+import { log } from "./devlog";
 
 type Props = { children: React.ReactNode; scope?: "app" | "call" };
 type State = { error: Error | null; info: React.ErrorInfo | null; version: string; copied: boolean };
@@ -21,7 +22,7 @@ export class ErrorBoundary extends React.Component<Props, State> {
   static getDerivedStateFromError(error: Error): Partial<State> { return { error }; }
 
   componentDidCatch(error: Error, info: React.ErrorInfo) {
-    console.error("render error", error, info.componentStack);
+    log.error("render error", "a screen crashed", { error, componentStack: info.componentStack });
     this.setState({ info });
     // The version exists only in the Tauri shell; a browser preview (dev, e2e) goes without it, and this must never throw.
     if ("__TAURI_INTERNALS__" in window)

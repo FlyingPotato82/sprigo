@@ -517,6 +517,12 @@
       }
     },
     "pickTopic": "Miről beszélgessen veled {{name}}?",
+    "levelRing": "{{name}}, {{level}}. szint",
+    "levelRingProgress": "{{xp}}/{{need}} XP a következő szintig",
+    "levelUp": "{{name}} elérte a {{level}}. szintet!",
+    "storyTitle": "A történeted {{name}} karakterrel",
+    "storyEmpty": "Még nincs semmi. Beszélgess {{name}} karakterrel, hogy elkezdődjön a történeted.",
+    "storyNew": "Új",
     "ownTopic": "Vagy add meg a saját témádat",
     "ownTopicPlaceholder": "pl. egy születésnapi buli megszervezése",
     "start": "Kezdés",
@@ -547,6 +553,12 @@
     "briefWhoPlaceholder": "pl. a főbérlőm",
     "briefAbout": "Miről?",
     "briefAboutPlaceholder": "pl. a kazánról, amit még mindig nem javítottak meg",
+    "briefReference": "Hivatkozási szöveg (nem kötelező)",
+    "briefReferencePlaceholder": "Illessz be egy álláshirdetést, napirendet vagy tervet — a részleteket, amiket tudnia kell.",
+    "referenceTrimmed": "{{max}} karakterre vágva.",
+    "referenceRemove": "A hivatkozási szöveg eltávolítása",
+    "referencePdf": "PDF kiválasztása",
+    "referencePdfBusy": "PDF olvasása…",
     "briefFormality": "Hogyan beszéltek egymással?",
     "formalityCasual": "Közvetlenül",
     "formalityNeutral": "Semlegesen",
@@ -668,6 +680,9 @@
     "edit": "Szerkesztés",
     "betaUpdates": "Bétafrissítések",
     "betaUpdatesDesc": "Mindenki más előtt megkapod a tesztverziókat. Lehetnek bennük hibák; a rendes kiadásokat továbbra is megkapod.",
+    "devMode": "Developer mode",
+    "devModeDesc": "Writes a local log of tutor calls, chats and app events to the data folder, so a problem can be looked at afterwards. Nothing is sent anywhere; files are deleted after 14 days.",
+    "devModeUnlocked": "Developer mode unlocked",
     "usage": {
       "title": "Tokenhasználat",
       "details": "Részletek",
@@ -693,7 +708,32 @@
         "garden": "Kertjegyzetek",
         "title": "Címek"
       }
-    }
+    },
+    "surveys": "Kérdőívek keresése",
+    "surveysDesc": "Amikor megnyitod a Tanulás képernyőt, a Sprigo legfeljebb egy rövid kérdést kér, és ott megjeleníti. Kapcsold ki, ha soha ne induljon ez a kérés.",
+    "sendFeedback": "Visszajelzés",
+    "sendFeedbackDesc": "Ötlet, hiba, valami hiányzó. Névtelen, és csak a Küldés gombra kattintva megy el."
+  },
+  "devLogs": {
+    "title": "Logs",
+    "open": "Open the logs",
+    "talk": "Tutor calls",
+    "app": "App",
+    "loading": "Loading…",
+    "empty": "No logs yet. With Developer mode on, a call or a chat writes one here.",
+    "emptyFile": "This file has no events.",
+    "failed": "That didn't work: {{error}}",
+    "openFolder": "Show in folder",
+    "copy": "Copy file",
+    "copied": "Copied to the clipboard",
+    "copyFailed": "Could not copy the file",
+    "back": "Back",
+    "deleteAll": "Delete all",
+    "deleteConfirm": "Every log file is deleted. This can't be undone.",
+    "deleted": "All logs deleted",
+    "truncated": "This file is large: showing the last {{shown}} of {{size}}.",
+    "capped": "Only the newest {{events}} events are shown.",
+    "raw": "Raw JSON"
   },
   "rail": {
     "label": "Haladás",
@@ -836,6 +876,7 @@
     "failed": "Nem sikerült elkészíteni a leckét",
     "retry": "Újra",
     "openSettings": "MI-beállítások",
+    "onComputer": "A MI-beállítások a számítógépeden vannak.",
     "empty": "Ebben a leckében nincsenek feladatok.",
     "regenerate": "Új feladatok készítése",
     "thinking": "Gondolkodik…",
@@ -1082,6 +1123,11 @@
     "corrections": "Javítások ebből az órából",
     "transcriptOn": "Átirat megjelenítése",
     "transcriptOff": "Átirat elrejtése",
+    "handsfree": "Kéz nélküli mód",
+    "handsfreeHint": "Kéz nélkül: csak beszélj. Parancsok: „repeat”, „slower”, „stop”, „what does … mean”.",
+    "handsfreeMuted": "Kéz nélkül: a mikrofon némítva — koppints rá az újabb beszédhez.",
+    "handsfreeLeft": "{{time}} van hátra",
+    "micChecking": "Mikrofon ellenőrzése…",
     "noMessages": "Még nincsenek üzenetek",
     "practice": "Gyakoroljunk együtt",
     "practiceClose": "Gyakorlás bezárása",
@@ -1411,5 +1457,35 @@
         "desc": "Sosem fogy ki belőled a szó."
       }
     }
+  },
+  "feedback": {
+    "open": "Írás",
+    "title": "Visszajelzés küldése",
+    "kind": "Milyen fajta?",
+    "feature": "Ötlet",
+    "bug": "Hiba",
+    "other": "Egyéb",
+    "placeholder": "Mitől lenne jobb a Sprigo? Mi romlott el?",
+    "counter": "{{n}}/{{max}}",
+    "anonymous": "Névtelen. Csak ez a szöveg, az alkalmazás verziója, a platform és a nyelv megy el.",
+    "send": "Küldés",
+    "sending": "Küldés…",
+    "sent": "Köszönjük!",
+    "sentDesc": "A visszajelzésed úton van. Segít jobbá tenni a Sprigót.",
+    "close": "Bezárás",
+    "error": "Nem sikerült elküldeni. Ellenőrizd a kapcsolatot, és próbáld újra.",
+    "empty": "Előbb írj néhány szót.",
+    "tooLong": "Maradj {{max}} karakter alatt.",
+    "github": "Inkább GitHub? Nyiss egy hibajegyet",
+    "survey": {
+      "title": "Egy rövid kérdés",
+      "dismiss": "Most nem",
+      "collapse": "Összecsukás",
+      "send": "Válasz küldése",
+      "thanks": "Köszönjük a választ.",
+      "comment": "Van hozzáfűznivalód? (Nem kötelező)",
+      "rejected": "A szerver nem fogadta el ezt a választ. Próbáld később."
+    },
+    "rejected": "A szerver nem fogadta el ezt az üzenetet. Rövidítsd le, vagy nyiss hibajegyet a GitHubon."
   }
 }

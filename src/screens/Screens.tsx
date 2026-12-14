@@ -7,6 +7,7 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Icon, type IconName } from "../icons";
 import { useApp } from "../store";
+import { log } from "../devlog";
 import { useStartLesson } from "../Lesson";
 import { CardsSheet } from "../Flashcards";
 import { WriteSheet } from "../Write";
@@ -22,9 +23,13 @@ import { DOUBLE_XP_MS, rollDay, today } from "../progress";
 import { LEGEND_PRICE, unitGrammar } from "../lessons";
 import { CHARACTERS, talkId, type BuiltinId, type Character, type CharacterId } from "../characters";
 import { isTutorId, toCharacter, type CustomTutor } from "../tutors";
-import { rehearseId, type Formality } from "../rehearsal";
+import {
+  REFERENCE_INPUT_MAX, REFERENCE_MAX, referenceLength, referenceOverCap, rehearseId, trimReference, type Formality,
+} from "../rehearsal";
+import { extractPdfText, pdfExtractionSupported } from "../pdftotext";
 import { currentUnit } from "../tutor";
 import { DRILL_MINUTES, FOUR_THREE_TWO_MINUTES, type Drill, drillId, goalToName, ladderDrill, nextPlanningSec, planningHistory, structureDrill } from "../drills";
+import { levelOf, nextMoment, unlockedMoments, xpForLevel } from "../relationship";
 import { Face } from "../face/Face";
 import { MemoryCard } from "./Memory";
 import { CoachCard } from "./Coach";
@@ -33,6 +38,7 @@ import { levelsOf, parseStoryId, parseUnitRef, storyId, type Cefr } from "../cou
 import { BOOKMARKS_CHANGED, BookmarkButton } from "../BookmarkButton";
 import { GuideSheet, jumpTo } from "./Learn";
 import { TutorsSheet } from "./Tutors";
+import { dirOf } from "../textDir";
 
 const iconBox = (bg: string, fg: string, size = 48, radius: number | string = "var(--r)"): React.CSSProperties => ({
   width: size, height: size, flex: "none", display: "flex", alignItems: "center", justifyContent: "center", borderRadius: radius, background: bg, color: fg,
@@ -217,7 +223,7 @@ export function Practice() {
             {words.map((w) => {
               const col = w.strength >= 4 ? "var(--green)" : w.strength >= 2 ? "var(--gold)" : "var(--red)";
               return (
-                <button className="word-chip" key={w.word} onClick={() => openSheet(<WordSheet word={w} example={exampleFor(w.word, cached)} lang={course?.iso ?? "en"} />)} aria-label={t("practice.wordAria", { word: w.word, meaning: w.translation, strength: w.strength })}>
+                <button className="word-chip" key={w.word} dir={dirOf(course?.iso)} onClick={() => openSheet(<WordSheet word={w} example={exampleFor(w.word, cached)} lang={course?.iso ?? "en"} />)} aria-label={t("practice.wordAria", { word: w.word, meaning: w.translation, strength: w.strength })}>
                   <span>{w.word}</span>
                   <span className="strength" aria-hidden="true"><i style={{ width: `${(w.strength / 5) * 100}%`, background: col }} /></span>
                 </button>
@@ -246,7 +252,7 @@ function WordSheet({ word: w, example, lang }: { word: db.Word; example?: { text
   const { closeSheet } = useApp();
   return (
     <div className="od-stack selectable" style={{ "--od-gap": "var(--s-4)" } as React.CSSProperties}>
-      <h3 style={{ margin: 0 }}>{w.word}</h3>
+      <h3 style={{ margin: 0 }} dir={dirOf(lang)}>{w.word}</h3>
       <div className="od-row" style={{ "--od-gap": "var(--s-3)", justifyContent: "center" } as React.CSSProperties}>
         <span>{w.translation}</span>
         <SpeakButton className="icon-btn" text={w.word} lang={lang} aria-label={t("lesson.listen")} title={t("lesson.listen")}><Icon name="headphones" /></SpeakButton>
@@ -254,7 +260,7 @@ function WordSheet({ word: w, example, lang }: { word: db.Word; example?: { text
       {example && <section className="od-stack" style={{ "--od-gap": "var(--s-2)" } as React.CSSProperties}>
         <span className="practice-group-title" style={{ margin: 0 }}>{t("practice.wordExample")}</span>
         <div className="card od-row" style={{ "--od-gap": "var(--s-3)", padding: "var(--s-4)" } as React.CSSProperties}>
-            <span className="od-field od-fill"><span>{example.text}</span>{example.translation && <span className="muted small">{example.translation}</span>}</span>
+            <span className="od-field od-fill"><span dir={dirOf(lang)}>{example.text}</span>{example.translation && <span className="muted small">{example.translation}</span>}</span>
             <SpeakButton className="icon-btn" text={example.text} lang={lang} aria-label={t("lesson.listen")} title={t("lesson.listen")}><Icon name="headphones" /></SpeakButton>
           </div>
       </section>}
@@ -299,10 +305,10 @@ function WordsFile({ enrollment, words, onImported }: { enrollment: db.Enrollmen
   return (
     <div className="words-toolbar">
       <span className="muted small od-fill">{t("practice.wordsHint")}</span>
-      <button className="link-btn small" disabled={!words.length} title={t("practice.wordsExport")} onClick={() => exportCsv().catch((e) => { console.error("export words", e); toast(t("practice.wordsFileFailed")); })}>{t("practice.wordsExportShort")}</button>
+      <button className="link-btn small" disabled={!words.length} title={t("practice.wordsExport")} onClick={() => exportCsv().catch((e) => { log.error("export words", "failed", e); toast(t("practice.wordsFileFailed")); })}>{t("practice.wordsExportShort")}</button>
       <button className="link-btn small" title={t("practice.wordsImport")} onClick={() => pick.current?.click()}>{t("practice.wordsImportShort")}</button>
       <input ref={pick} type="file" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain" hidden
-        onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) importFile(f).catch((err) => { console.error("import words", err); toast(t("practice.wordsFileFailed")); }); }} />
+        onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) importFile(f).catch((err) => { log.error("import words", "failed", err); toast(t("practice.wordsFileFailed")); }); }} />
     </div>
   );
 }
@@ -634,13 +640,35 @@ function RehearseSheet() {
   const speakBlock = useSpeakBlock();
   const [who, setWho] = useState("");
   const [about, setAbout] = useState("");
+  const [reference, setReference] = useState("");
+  const [pdfErr, setPdfErr] = useState("");
+  const [pdfBusy, setPdfBusy] = useState(false);
+  const referenceBox = useRef<HTMLTextAreaElement>(null);
+  const pdfPick = useRef<HTMLInputElement>(null);
+  const pdfSupported = pdfExtractionSupported();
+  // A picked PDF is just another way to fill the box: its text goes through the same trim and bound path on `go`.
+  const addPdf = async (file: File) => {
+    setPdfErr("");
+    setPdfBusy(true);
+    try {
+      setReference(await extractPdfText(file));
+      referenceBox.current?.focus();
+    } catch (e) {
+      log.warn("rehearsal pdf", "failed", e);
+      setPdfErr(e instanceof Error ? e.message : String(e));
+    } finally { setPdfBusy(false); }
+  };
   const [formality, setFormality] = useState<Formality>("neutral");
   const [cast, setCast] = useState<CharacterId>("tom");
+  // The count is what the prompt gets; once the source runs past a cap (code points or bytes) the counter shows the
+  // kept text and the note says so. Both read the same helper as `trimReference` itself.
+  const referenceChars = referenceLength(reference);
+  const referenceTrimmed = referenceOverCap(reference);
   const go = (voice: boolean) => {
     if (!who.trim()) return;
     if (voice && speakBlock) return toast(t(speakBlock));
     closeSheet();
-    start(rehearseId(voice, cast, { who: who.trim(), about: about.trim() || undefined, formality }));
+    start(rehearseId(voice, cast, { who: who.trim(), about: about.trim() || undefined, formality, reference: trimReference(reference) || undefined }));
   };
   const field = { "--od-gap": "var(--s-3)" } as React.CSSProperties;
   return (
@@ -656,6 +684,26 @@ function RehearseSheet() {
         <input className="input" value={about} maxLength={120} placeholder={t("roleplay.briefAboutPlaceholder")}
           onChange={(e) => setAbout(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") go(false); }} />
       </label>
+      <div className="od-field" style={field}>
+        <b id="rh-reference">{t("roleplay.briefReference")}</b>
+        <textarea ref={referenceBox} className="input" rows={4} value={reference} maxLength={REFERENCE_INPUT_MAX} aria-labelledby="rh-reference"
+          aria-describedby={referenceTrimmed ? "rh-reference-note rh-reference-trimmed" : "rh-reference-note"}
+          placeholder={t("roleplay.briefReferencePlaceholder")}
+          style={{ resize: "vertical", minHeight: 88 }} onChange={(e) => setReference(e.target.value)} />
+        <span className="od-row muted small" style={{ ...field, flexWrap: "wrap" }}>
+          <span id="rh-reference-note">{referenceChars} / {REFERENCE_MAX}</span>
+          {referenceTrimmed && <span id="rh-reference-trimmed" role="status">{t("roleplay.referenceTrimmed", { max: referenceChars })}</span>}
+          {reference && <button type="button" className="btn btn-ghost"
+            onClick={() => { setReference(""); setPdfErr(""); referenceBox.current?.focus(); }}>{t("roleplay.referenceRemove")}</button>}
+          {pdfSupported && <>
+            <button type="button" className="link-btn small" disabled={pdfBusy} aria-busy={pdfBusy} onClick={() => pdfPick.current?.click()}>
+              {t(pdfBusy ? "roleplay.referencePdfBusy" : "roleplay.referencePdf")}</button>
+            <input ref={pdfPick} type="file" accept=".pdf,application/pdf" hidden
+              onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void addPdf(f); }} />
+          </>}
+          {pdfErr && <span role="alert" style={{ color: "var(--red)" }}>{pdfErr}</span>}
+        </span>
+      </div>
       <div className="od-field" style={field}>
         <b id="rh-formality">{t("roleplay.briefFormality")}</b>
         <div className="seg" role="radiogroup" aria-labelledby="rh-formality">
@@ -749,9 +797,54 @@ function DrillsSheet() {
   );
 }
 
+/** #225: XP progress within the character's current level, as a ring on the card; hidden until the first finished talk. */
+function LevelRing({ rel, color, name }: { rel?: db.CharacterRelationship; color: string; name: string }) {
+  const { t } = useTranslation();
+  if (!rel || rel.xp <= 0) return null;
+  const level = levelOf(rel.xp), floor = xpForLevel(level), span = xpForLevel(level + 1) - floor;
+  const into = Math.min(span, Math.max(0, rel.xp - floor));
+  const pct = span > 0 ? into / span : 1;
+  const C = 2 * Math.PI * 15.5;
+  return (
+    <svg className="rp-ring" viewBox="0 0 40 40" role="progressbar"
+      aria-label={t("roleplay.levelRing", { name, level })}
+      aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct * 100)}
+      aria-valuetext={t("roleplay.levelRingProgress", { xp: into, need: span })}>
+      <circle className="rp-ring-track" cx="20" cy="20" r="15.5" />
+      <circle className="rp-ring-fill" cx="20" cy="20" r="15.5" stroke={color}
+        strokeDasharray={`${Math.max(0.001, pct) * C} ${C}`} transform="rotate(-90 20 20)" />
+      <text className="rp-ring-num" x="20" y="24" textAnchor="middle">{level}</text>
+    </svg>
+  );
+}
+
+/** #225: the moments a character has unlocked. It only lists them: a moment is seen once a talk shares it (storyCue). */
+function StoryList({ id, ch }: { id: CharacterId; ch: Character }) {
+  const { t } = useTranslation();
+  const { relationships, closeSheet } = useApp();
+  const rel = relationships[id];
+  const moments = unlockedMoments(levelOf(rel?.xp ?? 0), ch.story);
+  const seen = Math.min(rel?.seen ?? 0, moments.length); // the moments already shared in a talk, in this list's order
+  return (
+    <div className="od-stack" style={{ "--od-gap": "var(--s-4)" } as React.CSSProperties}>
+      <h3 style={{ textAlign: "center" }}>{t("roleplay.storyTitle", { name: ch.name })}</h3>
+      {moments.length
+        ? <ol className="story-list">
+            {moments.map((m, i) => (
+              <li key={m.level} className="story-moment">
+                <span>{m.text}</span>{i >= seen && <span className="rp-story-new">{t("roleplay.storyNew")}</span>}
+              </li>
+            ))}
+          </ol>
+        : <p className="muted">{t("roleplay.storyEmpty", { name: ch.name })}</p>}
+      <button className="btn btn-ghost btn-block" onClick={closeSheet}>{t("sheet.close")}</button>
+    </div>
+  );
+}
+
 export function Roleplay() {
   const { t } = useTranslation();
-  const { toast, openSheet, tutors } = useApp();
+  const { toast, openSheet, tutors, relationships } = useApp();
   const speakBlock = useSpeakBlock();
   return (
     <>
@@ -763,16 +856,27 @@ export function Roleplay() {
         <span className="btn btn-blue pe-none">{t("roleplay.start")}</span>
       </button>
       <div className="rp-grid">
-        {castOf(tutors).map(({ id, ch, tutor }) => (
-          <div className="card rp-card" key={id}>
-            <div className="rp-face"><Face spec={ch.face} color={ch.color} label={ch.name} scene={id} image={ch.avatar} sceneImage={ch.scene} /></div>
-            <span className="od-field"><b>{ch.name}</b><span className="muted">{tutor ? ch.topics[0]?.goal : t(`roleplay.roles.${id}`)}</span></span>
-            <span className="rp-actions">
-              <button className="btn btn-ghost" onClick={() => openSheet(<TopicSheet who={id} voice={false} />)}>{t("roleplay.chat")}</button>
-              <button className="btn btn-blue" onClick={() => speakBlock ? toast(t(speakBlock)) : openSheet(<TopicSheet who={id} voice />)}><Icon name="video" /> {t("roleplay.call")}</button>
-            </span>
-          </div>
-        ))}
+        {castOf(tutors).map(({ id, ch, tutor }) => {
+          const rel = relationships[id];
+          const fresh = rel && nextMoment(levelOf(rel.xp), rel.seen, ch.story);
+          return (
+            <div className="card rp-card" key={id}>
+              <div className="rp-face">
+                <Face spec={ch.face} color={ch.color} label={ch.name} scene={id} image={ch.avatar} sceneImage={ch.scene} />
+                <LevelRing rel={rel} color={ch.color} name={ch.name} />
+              </div>
+              <span className="od-field"><b>{ch.name}</b><span className="muted">{tutor ? ch.topics[0]?.goal : t(`roleplay.roles.${id}`)}</span></span>
+              <span className="rp-actions">
+                <button className="btn btn-ghost" onClick={() => openSheet(<TopicSheet who={id} voice={false} />)}>{t("roleplay.chat")}</button>
+                <button className="btn btn-blue" onClick={() => speakBlock ? toast(t(speakBlock)) : openSheet(<TopicSheet who={id} voice />)}><Icon name="video" /> {t("roleplay.call")}</button>
+                <button className="btn btn-ghost rp-story" onClick={() => openSheet(<StoryList id={id} ch={ch} />)}>
+                  <Icon name="story" /> {t("roleplay.storyTitle", { name: ch.name })}
+                  {fresh && <span className="rp-story-new">{t("roleplay.storyNew")}</span>}
+                </button>
+              </span>
+            </div>
+          );
+        })}
         {/* Add / manage tutors lives at the end of the cast, opening the same sheet the old "Manage" card did. */}
         <button className="card rp-card rp-add" onClick={() => openSheet(<TutorsSheet />)}>
           <span className="rp-face rp-add-face"><Icon name="user" /><b>+</b></span>

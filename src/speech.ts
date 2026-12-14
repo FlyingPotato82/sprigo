@@ -37,8 +37,8 @@ const COMMON: Record<string, string[]> = {
   ro: ["e", "nu", "sunt", "am", "și", "la", "de", "ce", "dar", "cu", "în", "da", "este", "mulțumesc", "bine"],
   nl: ["en", "ik", "is", "niet", "het", "een", "ja", "nee", "wat", "hoe", "jij", "maar", "met", "weet", "dank", "goed"],
 };
-// Natives without Latin letters: any word in their script counts.
-const SCRIPT: Record<string, RegExp> = { ru: /\p{Script=Cyrillic}/u, ar: /\p{Script=Arabic}/u, ja: /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u, ko: /\p{Script=Hangul}/u, zh: /\p{Script=Han}/u };
+// Natives without Latin letters: any word in their script counts. Arabic script is shared, so ar and fa never count each other's words.
+const SCRIPT: Record<string, RegExp> = { ru: /\p{Script=Cyrillic}/u, ar: /\p{Script=Arabic}/u, fa: /\p{Script=Arabic}/u, ja: /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u, ko: /\p{Script=Hangul}/u, zh: /\p{Script=Han}/u };
 
 const tokens = (s: string) => s.toLocaleLowerCase().split(/[^\p{L}\p{N}']+/u).filter(Boolean);
 

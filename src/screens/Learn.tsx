@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Icon, type IconName } from "../icons";
 import { useApp } from "../store";
+import { log } from "../devlog";
 import { useStartLesson } from "../Lesson";
 import { LEGEND_PASS, LEGEND_PRICE, UNIT_TEST_PASS, loadGuide, unitGrammar, unitWords, type Guide } from "../lessons";
 import { prewarm } from "../tts";
@@ -14,7 +15,9 @@ import { buildPath, checkpointId, levelsOf, unitRef, type Cefr, type PathNode, t
 import { cachedTitleTranslations, missingTitles, translateTitles } from "../titleTranslations";
 import { searchCourse, type Guidebook, type SearchHit, type SearchKind } from "../search";
 import { WrappedCard } from "../WrappedCard";
+import { SurveyCard } from "../Feedback";
 import * as db from "../db";
+import { dirOf } from "../textDir";
 
 const CHEST_GEMS = 20;
 
@@ -171,17 +174,17 @@ export function GuideSheet({ unitId, level }: { unitId: string; level: Cefr }) {
     <div className="guide-words">
       {words.map((w) => (
         <SpeakButton key={w.word} className="card guide-word" text={w.word} lang={lang}>
-          <b lang={lang}><Icon name="headphones" /> {w.word}</b>{w.translation && <span className="muted">{w.translation}</span>}
-          {w.example && <small lang={lang}>{w.example}</small>}{w.example_translation && <small className="muted">{w.example_translation}</small>}
+          <b lang={lang} dir={dirOf(lang)}><Icon name="headphones" /> {w.word}</b>{w.translation && <span className="muted">{w.translation}</span>}
+          {w.example && <small lang={lang} dir={dirOf(lang)}>{w.example}</small>}{w.example_translation && <small className="muted">{w.example_translation}</small>}
         </SpeakButton>
       ))}
     </div>
     {grammar.length > 0 && <h4>{t("learn.guideGrammar")}</h4>}
     {grammar.map((g) => (
       <div key={g.pattern} className="card" style={{ marginBottom: "var(--s-4)" }}>
-        <b lang={lang}>{g.pattern}</b>
+        <b lang={lang} dir={dirOf(lang)}>{g.pattern}</b>
         {g.explanation && <p className="small" style={{ margin: "var(--s-2) 0" }}>{g.explanation}</p>}
-        {g.example && <SpeakButton className="prompt-word" text={g.example} lang={lang}><Icon name="headphones" /> {g.example}</SpeakButton>}
+        {g.example && <SpeakButton className="prompt-word" text={g.example} lang={lang} dir={dirOf(lang)}><Icon name="headphones" /> {g.example}</SpeakButton>}
       </div>
     ))}
     <button className="btn btn-primary btn-block" style={{ marginTop: "var(--s-4)" }} onClick={closeSheet}>{t("lesson.gotIt")}</button>
@@ -301,7 +304,7 @@ function SearchBox({ levelName, subs, native }: { levelName: (l: Cefr) => string
   useEffect(() => {
     if (!enrollment || !active) return;
     // Loaded when the search starts, so a guidebook written since the screen opened is searched too.
-    db.cachedGuidebooks<Guide>(enrollment.id).then(setGuides).catch((e) => console.warn("guide search", e));
+    db.cachedGuidebooks<Guide>(enrollment.id).then(setGuides).catch((e) => log.warn("guide search", "failed", e));
   }, [enrollment?.id, active]);
   const hits = useMemo(() => course ? searchCourse(course, query, guides, subs) : [], [course, query, guides, subs]);
   if (!course || !enrollment) return null;
@@ -326,7 +329,7 @@ function SearchBox({ levelName, subs, native }: { levelName: (l: Cefr) => string
         {hits.slice(0, MAX_HITS).map((h) => (
           <button className="card row-item" key={`${h.level}:${h.unitId}:${h.kind}:${h.text}`} onClick={() => open(h)}>
             <span className="od-field od-fill">
-              <b>{h.text}</b>
+              <b lang={course?.iso} dir={dirOf(course?.iso)}>{h.text}</b>
               {h.translation && <span className="unit-sub" lang={native}>{h.translation}</span>}
               <span className="muted small">
                 {h.unitTitle} · {h.level} · {levelName(h.level)} · {t(`search.${h.kind}`)}{future(h) ? ` · ${t("grammar.later")}` : ""}
@@ -398,6 +401,7 @@ export function Learn() {
     <>
       <LiveButton className="mobile-only" />
       {setup}{errors}
+      <SurveyCard />
       <WrappedCard className="no-rail-only" />
       <SearchBox levelName={levelName} subs={shown} native={native} />
       <button className="btn btn-ghost" style={{ marginTop: "var(--s-6)" }} onClick={() => openSheet(<LevelSheet />)} aria-haspopup="dialog">

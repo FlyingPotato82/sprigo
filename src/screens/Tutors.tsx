@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { Icon } from "../icons";
 import { useApp } from "../store";
 import * as db from "../db";
+import { log } from "../devlog";
 import { loadKokoro, sayWithKokoro } from "../tts";
 import { Face } from "../face/Face";
 import {
@@ -130,6 +131,7 @@ function TutorForm({ initial }: { initial?: db.Tutor }) {
     const pkg = {
       name, gender, color, kokoroVoice: voice, persona, topics: topicsOf(rows),
       ...(initial?.face ? { face: initial.face } : {}),
+      ...(initial?.story ? { story: initial.story } : {}), // the form does not edit moments; an edit must not drop them
       ...(avatar ? { avatar } : {}), ...(scene ? { scene } : {}),
     };
     const parsed = parseTutorPackage(pkg);
@@ -141,7 +143,7 @@ function TutorForm({ initial }: { initial?: db.Tutor }) {
       openSheet(<TutorsSheet />);
       toast(t(initial ? "tutorManage.updated" : "tutorManage.created"));
     } catch (e) {
-      console.error("save tutor", e);
+      log.error("save tutor", "failed", e);
       setErrors([t("tutorManage.saveFailed")]);
       setBusy(false);
     }
@@ -231,7 +233,7 @@ function DeleteTutorSheet({ tutor }: { tutor: db.Tutor }) {
       openSheet(<TutorsSheet />);
       toast(t("tutorManage.deleted", { name: tutor.name }));
     } catch (e) {
-      console.error("delete tutor", e);
+      log.error("delete tutor", "failed", e);
       toast(t("tutorManage.deleteFailed"));
       setBusy(false);
     }
@@ -262,7 +264,7 @@ function ImportTutorSheet({ pkg, file }: { pkg: TutorPackage; file: string }) {
       openSheet(<TutorsSheet />);
       toast(t("tutorManage.importedToast", { name: pkg.name }));
     } catch (e) {
-      console.error("import tutor", e);
+      log.error("import tutor", "failed", e);
       setErrors([t("tutorManage.importFailed")]);
       setBusy(false);
     }
@@ -329,7 +331,7 @@ function TutorMenu({ tutor }: { tutor: db.Tutor }) {
       }
       toast(t("tutorManage.exported", { name: tutor.name }));
     } catch (e) {
-      console.error("export tutor", e);
+      log.error("export tutor", "failed", e);
       toast(t("tutorManage.exportFailed"));
     }
   };
@@ -381,7 +383,7 @@ export function TutorsSheet() {
       <button className="btn btn-primary btn-block" onClick={() => openSheet(<TutorForm />)}>+ {t("tutorManage.create")}</button>
       <button className="btn btn-ghost btn-block" onClick={() => pick.current?.click()}>{t("tutorManage.import")}</button>
       <input ref={pick} type="file" accept=".json,application/json" aria-label={t("tutorManage.importFile")} hidden
-        onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) read(f).catch((err) => { console.error("import tutor", err); toast(t("tutorManage.importFailed")); }); }} />
+        onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) read(f).catch((err) => { log.error("import tutor", "failed", err); toast(t("tutorManage.importFailed")); }); }} />
       <button className="btn btn-ghost btn-block" onClick={closeSheet}>{t("sheet.close")}</button>
     </div>
   );

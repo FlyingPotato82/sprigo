@@ -32,6 +32,11 @@ test("fillers and native words are counted, not taken for target words", () => {
   assert.equal(nativeCount(["я", "не", "know"], "ru", "en"), 2);
   assert.equal(nativeCount(["ve"], "tr", "tr"), 0);
   assert.equal(nativeCount(["nie", "wiem", "hogy", "mam"], "pl", "hu"), 2);
+  // Persian and Arabic share the script: neither counts the other's words as a switch (#235).
+  assert.equal(nativeCount(["من", "سلام"], "ar", "fa"), 0);
+  assert.equal(nativeCount(["من", "سلام"], "fa", "ar"), 0);
+  assert.equal(nativeCount(["the", "من"], "en", "fa"), 1, "English is still Latin, so still native");
+  assert.equal(nativeCount(["من", "the"], "fa", "en"), 1);
 });
 
 test("silence gives zeros, not NaN", () => {

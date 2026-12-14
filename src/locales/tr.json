@@ -514,6 +514,12 @@
       }
     },
     "pickTopic": "{{name}} ile ne hakkında konuşacaksın?",
+    "levelRing": "{{name}}, seviye {{level}}",
+    "levelRingProgress": "Sonraki seviyeye {{xp}}/{{need}} XP",
+    "levelUp": "{{name}} {{level}}. seviyeye ulaştı!",
+    "storyTitle": "{{name}} ile hikâyen",
+    "storyEmpty": "Henüz bir şey yok. Hikâyeni başlatmak için {{name}} ile sohbet et.",
+    "storyNew": "Yeni",
     "ownTopic": "Ya da kendi konunu yaz",
     "ownTopicPlaceholder": "ör. doğum günü partisi planlamak",
     "start": "Başla",
@@ -544,6 +550,12 @@
     "briefWhoPlaceholder": "ör. ev sahibim",
     "briefAbout": "Ne hakkında?",
     "briefAboutPlaceholder": "ör. hâlâ tamir edilmeyen kombi",
+    "briefReference": "Referans metni (isteğe bağlı)",
+    "briefReferencePlaceholder": "Bir iş ilanı, gündem veya plan yapıştırın — bilmesi gereken ayrıntılar.",
+    "referenceTrimmed": "{{max}} karaktere kısaltıldı.",
+    "referenceRemove": "Referans metnini kaldır",
+    "referencePdf": "PDF seç",
+    "referencePdfBusy": "PDF okunuyor…",
     "briefFormality": "Nasıl konuşuyorsunuz?",
     "formalityCasual": "Samimi",
     "formalityNeutral": "Nötr",
@@ -664,6 +676,9 @@
     "edit": "Düzenle",
     "betaUpdates": "Beta güncellemeleri",
     "betaUpdatesDesc": "Test sürümlerini herkesten önce al. Hata içerebilirler; normal sürümleri de almaya devam edersin.",
+    "devMode": "Geliştirici modu",
+    "devModeDesc": "Eğitmen görüşmelerinin, sohbetlerin ve uygulama olaylarının yerel bir günlüğünü veri klasörüne yazar; böylece bir sorun sonradan incelenebilir. Hiçbir yere gönderilmez; dosyalar 14 gün sonra silinir.",
+    "devModeUnlocked": "Geliştirici modu açıldı",
     "usage": {
       "title": "Token kullanımı",
       "details": "Ayrıntılar",
@@ -689,7 +704,32 @@
         "garden": "Bahçe notları",
         "title": "Başlıklar"
       }
-    }
+    },
+    "surveys": "Anketleri denetle",
+    "surveysDesc": "Öğren ekranını açtığında Sprigo en fazla bir kısa soru ister ve orada gösterir. Bu isteğin hiç yapılmaması için kapat.",
+    "sendFeedback": "Geri bildirim",
+    "sendFeedbackDesc": "Bir fikir, bir hata, eksik bir şey. Anonimdir ve yalnızca Gönder'e bastığında iletilir."
+  },
+  "devLogs": {
+    "title": "Günlükler",
+    "open": "Günlükleri aç",
+    "talk": "Eğitmen görüşmeleri",
+    "app": "Uygulama",
+    "loading": "Yükleniyor…",
+    "empty": "Burada henüz günlük yok. Geliştirici modu açıkken bir görüşme ya da sohbet buraya bir dosya yazar.",
+    "emptyFile": "Bu dosyada olay yok.",
+    "failed": "Bu işe yaramadı: {{error}}",
+    "openFolder": "Klasörde göster",
+    "copy": "Dosyayı kopyala",
+    "copied": "Panoya kopyalandı",
+    "copyFailed": "Dosya kopyalanamadı",
+    "back": "Geri",
+    "deleteAll": "Tümünü sil",
+    "deleteConfirm": "Bütün günlük dosyaları silinir. Bu geri alınamaz.",
+    "deleted": "Tüm günlükler silindi",
+    "truncated": "Bu dosya büyük: son {{shown}} / {{size}} gösteriliyor.",
+    "capped": "Yalnızca en yeni {{events}} olay gösteriliyor.",
+    "raw": "Ham JSON"
   },
   "rail": {
     "label": "İlerleme",
@@ -828,6 +868,7 @@
     "failed": "Ders oluşturulamadı",
     "retry": "Tekrar dene",
     "openSettings": "Yapay zekâ ayarları",
+    "onComputer": "Yapay zekâ ayarları bilgisayarında.",
     "empty": "Bu derste alıştırma yok.",
     "regenerate": "Yeni alıştırmalar üret",
     "thinking": "Düşünüyor…",
@@ -1074,6 +1115,11 @@
     "corrections": "Bu dersteki düzeltmeler",
     "transcriptOn": "Transkripti göster",
     "transcriptOff": "Transkripti gizle",
+    "handsfree": "Eller serbest mod",
+    "handsfreeHint": "Eller serbest: sadece konuş. “Tekrar”, “yavaş”, “dur” de ya da “... ne demek?” diye sor.",
+    "handsfreeMuted": "Eller serbest: mikrofon kapalı — konuşmak için mikrofona dokun.",
+    "handsfreeLeft": "{{time}} kaldı",
+    "micChecking": "Mikrofon denetleniyor…",
     "noMessages": "Henüz mesaj yok",
     "practice": "Birlikte pratik",
     "practiceClose": "Pratiği kapat",
@@ -1403,5 +1449,35 @@
         "desc": "Söyleyecek bir şeyin hiç bitmiyor."
       }
     }
+  },
+  "feedback": {
+    "open": "Yaz",
+    "title": "Geri bildirim gönder",
+    "kind": "Ne tür?",
+    "feature": "Fikir",
+    "bug": "Hata",
+    "other": "Diğer",
+    "placeholder": "Sprigo'yu ne daha iyi yapar? Ne ters gitti?",
+    "counter": "{{n}}/{{max}}",
+    "anonymous": "Anonim. Yalnızca bu metin, uygulama sürümü, platform ve dil gönderilir.",
+    "send": "Gönder",
+    "sending": "Gönderiliyor…",
+    "sent": "Teşekkürler!",
+    "sentDesc": "Geri bildirimin yolda. Sprigo'yu daha iyi yapmaya yardım ediyor.",
+    "close": "Kapat",
+    "error": "Gönderilemedi. Bağlantını denetleyip yeniden dene.",
+    "empty": "Önce birkaç kelime yaz.",
+    "tooLong": "{{max}} karakterin altında tut.",
+    "github": "GitHub'ı mı yeğlersin? Bir sorun aç",
+    "survey": {
+      "title": "Kısa bir soru",
+      "dismiss": "Şimdi değil",
+      "collapse": "Küçült",
+      "send": "Yanıtı gönder",
+      "thanks": "Yanıt için teşekkürler.",
+      "comment": "Eklemek istediğin bir şey? (İsteğe bağlı)",
+      "rejected": "Sunucu bu yanıtı kabul etmedi. Sonra yeniden dene."
+    },
+    "rejected": "Sunucu bu iletiyi kabul etmedi. Kısalt ya da GitHub'da bir sorun aç."
   }
 }

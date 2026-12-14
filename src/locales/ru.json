@@ -565,6 +565,12 @@
       }
     },
     "pickTopic": "О чём поговорить с {{name}}?",
+    "levelRing": "{{name}}, уровень {{level}}",
+    "levelRingProgress": "{{xp}} из {{need}} XP до следующего уровня",
+    "levelUp": "{{name}} достиг(ла) уровня {{level}}!",
+    "storyTitle": "Ваша история с {{name}}",
+    "storyEmpty": "Пока ничего. Поговорите с {{name}}, чтобы начать историю.",
+    "storyNew": "Новое",
     "ownTopic": "Или напиши свою тему",
     "ownTopicPlaceholder": "например, планирование дня рождения",
     "start": "Начать",
@@ -595,6 +601,12 @@
     "briefWhoPlaceholder": "например, мой арендодатель",
     "briefAbout": "О чём?",
     "briefAboutPlaceholder": "например, котёл, который до сих пор не починили",
+    "briefReference": "Справочный текст (необязательно)",
+    "briefReferencePlaceholder": "Вставь вакансию, повестку или план — детали, которые ему стоит знать.",
+    "referenceTrimmed": "Сокращено до {{max}} символов.",
+    "referenceRemove": "Удалить справочный текст",
+    "referencePdf": "Выбрать PDF",
+    "referencePdfBusy": "Читаем PDF…",
     "briefFormality": "Как вы общаетесь?",
     "formalityCasual": "Неформально",
     "formalityNeutral": "Нейтрально",
@@ -724,6 +736,9 @@
     "edit": "Изменить",
     "betaUpdates": "Бета-обновления",
     "betaUpdatesDesc": "Получай тестовые версии раньше всех. В них могут быть ошибки; обычные релизы ты тоже продолжишь получать.",
+    "devMode": "Developer mode",
+    "devModeDesc": "Writes a local log of tutor calls, chats and app events to the data folder, so a problem can be looked at afterwards. Nothing is sent anywhere; files are deleted after 14 days.",
+    "devModeUnlocked": "Developer mode unlocked",
     "usage": {
       "details": "Подробнее",
       "title": "Расход токенов",
@@ -749,7 +764,32 @@
         "garden": "Заметки сада",
         "title": "Заголовки"
       }
-    }
+    },
+    "surveys": "Проверять опросы",
+    "surveysDesc": "Когда вы открываете главный экран, Sprigo запрашивает не больше одного короткого вопроса и показывает его там. Выключите, чтобы этот запрос не делался.",
+    "sendFeedback": "Отзыв",
+    "sendFeedbackDesc": "Идея, ошибка, чего не хватает. Анонимно и отправляется только при нажатии «Отправить»."
+  },
+  "devLogs": {
+    "title": "Logs",
+    "open": "Open the logs",
+    "talk": "Tutor calls",
+    "app": "App",
+    "loading": "Loading…",
+    "empty": "No logs yet. With Developer mode on, a call or a chat writes one here.",
+    "emptyFile": "This file has no events.",
+    "failed": "That didn't work: {{error}}",
+    "openFolder": "Show in folder",
+    "copy": "Copy file",
+    "copied": "Copied to the clipboard",
+    "copyFailed": "Could not copy the file",
+    "back": "Back",
+    "deleteAll": "Delete all",
+    "deleteConfirm": "Every log file is deleted. This can't be undone.",
+    "deleted": "All logs deleted",
+    "truncated": "This file is large: showing the last {{shown}} of {{size}}.",
+    "capped": "Only the newest {{events}} events are shown.",
+    "raw": "Raw JSON"
   },
   "rail": {
     "label": "Прогресс",
@@ -900,6 +940,7 @@
     "failed": "Не удалось создать урок",
     "retry": "Попробовать снова",
     "openSettings": "Настройки ИИ",
+    "onComputer": "Настройки ИИ находятся на твоём компьютере.",
     "empty": "В этом уроке нет упражнений.",
     "regenerate": "Создать новые упражнения",
     "thinking": "Думает…",
@@ -1146,6 +1187,11 @@
     "corrections": "Исправления с этого урока",
     "transcriptOn": "Показать расшифровку",
     "transcriptOff": "Скрыть расшифровку",
+    "handsfree": "Свободные руки",
+    "handsfreeHint": "Свободные руки: просто говори. Команды: «repeat», «slower», «stop», «what does … mean».",
+    "handsfreeMuted": "Свободные руки: микрофон выключен — коснись его, чтобы снова говорить.",
+    "handsfreeLeft": "осталось {{time}}",
+    "micChecking": "Проверяем микрофон…",
     "noMessages": "Сообщений пока нет",
     "practice": "Практика вместе",
     "practiceClose": "Закрыть практику",
@@ -1485,5 +1531,35 @@
         "desc": "У тебя никогда не кончаются слова."
       }
     }
+  },
+  "feedback": {
+    "open": "Написать",
+    "title": "Отправить отзыв",
+    "kind": "Что это?",
+    "feature": "Идея",
+    "bug": "Ошибка",
+    "other": "Другое",
+    "placeholder": "Что сделает Sprigo лучше? Что пошло не так?",
+    "counter": "{{n}}/{{max}}",
+    "anonymous": "Анонимно. Отправляются только этот текст, версия приложения, платформа и язык.",
+    "send": "Отправить",
+    "sending": "Отправка…",
+    "sent": "Спасибо!",
+    "sentDesc": "Ваш отзыв в пути. Он помогает делать Sprigo лучше.",
+    "close": "Закрыть",
+    "error": "Не удалось отправить. Проверьте соединение и попробуйте снова.",
+    "empty": "Сначала напишите немного.",
+    "tooLong": "Уложитесь в {{max}} символов.",
+    "github": "Предпочитаете GitHub? Откройте задачу",
+    "survey": {
+      "title": "Короткий вопрос",
+      "dismiss": "Не сейчас",
+      "collapse": "Свернуть",
+      "send": "Отправить ответ",
+      "thanks": "Спасибо за ответ.",
+      "comment": "Что-то добавить? (Необязательно)",
+      "rejected": "Сервер не принял этот ответ. Попробуйте позже."
+    },
+    "rejected": "Сервер не принял это сообщение. Сократите его или откройте задачу на GitHub."
   }
 }

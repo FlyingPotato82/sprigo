@@ -4,6 +4,7 @@ import { Icon } from "./icons";
 import { useApp } from "./store";
 import { useBuy } from "./screens/Screens";
 import * as db from "./db";
+import { log } from "./devlog";
 import { SPEECH_PASS, hideAnswer, listenItems, madnessItems, matchesAnswer, normalize, sameWords, speakItems, speechMisses, speechScore, type Item } from "./activities";
 import { MicButton } from "./Mic";
 import { answerLang } from "./evalRules";
@@ -16,6 +17,7 @@ import { LEGEND_PASS, UNIT_TEST_PASS, unitTestOf, appeal, examLevel, explain, gr
 import { recordSession, tally, today, xpMult, type Graded } from "./progress";
 import { acceptAppeal } from "./appeal";
 import { bankMatch, inField, keyAction, type KeyAction, type KeyState } from "./keys";
+import { dirOf } from "./textDir";
 
 /** Opens a lesson, or the out-of-hearts sheet (design behaviour). Steps need an AI provider (DECISIONS C6). */
 export function useStartLesson() {
@@ -242,7 +244,7 @@ export function Lesson({ id }: { id: string }) {
     setChecking(true); // C4: string match failed, let the AI judge meaning
     // A failed AI call is not a wrong answer: no heart lost, the learner just checks again.
     try { const r = await judge(ctx, questionOf(it), expected, given); grade(r.correct, expected, given, r.feedback, true); }
-    catch (e) { console.warn("judge", e); toast(t("lesson.checkFailed")); }
+    catch (e) { log.warn("judge", "failed", e); toast(t("lesson.checkFailed")); }
     finally { setChecking(false); }
   };
 
@@ -328,6 +330,10 @@ export function Lesson({ id }: { id: string }) {
     return () => document.removeEventListener("keydown", onKey);
   });
 
+  // The language the learner answers in: a "translate into your language" item is written in the native language,
+  // so its box must not take the course's right-to-left direction.
+  const replyLang = (x: { answer: string; context: string }) => profile ? answerLang(x, lang, profile.native_lang) : lang;
+
   let body: React.ReactNode;
   if (load.state === "loading") body = (
     <div className="result-wrap" role="status">
@@ -342,7 +348,10 @@ export function Lesson({ id }: { id: string }) {
       <p className="muted small" style={{ maxWidth: 480, overflowWrap: "anywhere" }}>{load.msg}</p>
       <div className="od-row" style={gap("var(--s-4)")}>
         <button className="btn btn-primary" onClick={() => setGen((g) => g + 1)}>{t("ai.retry")}</button>
-        <button className="btn btn-ghost" onClick={() => { quit(); go("settings"); }}>{t("ai.openSettings")}</button>
+        {/* The phone has no AI tab (src/screens/Settings.tsx), so "AI settings" would be a dead end there. */}
+        {db.isCompanion && !db.isWeb
+          ? <span className="muted small">{t("ai.onComputer")}</span>
+          : <button className="btn btn-ghost" onClick={() => { quit(); go("settings"); }}>{t("ai.openSettings")}</button>}
       </div>
     </div>
   );
@@ -367,7 +376,7 @@ export function Lesson({ id }: { id: string }) {
     <>
       <h2 className="ex-title">{t("lesson.newPhrase")}</h2>
       <div className="card" style={{ textAlign: "center", padding: "var(--s-7)" }}>
-        <p lang={lang} style={{ fontSize: "var(--fs-34)", fontWeight: 900 }}><Words text={it.phrase} lang={lang} /></p>
+        <p lang={lang} dir={dirOf(lang)} style={{ fontSize: "var(--fs-34)", fontWeight: 900 }}><Words text={it.phrase} lang={lang} /></p>
         <p className="muted" style={{ fontSize: "var(--fs-20)", fontWeight: 700, margin: "var(--s-3) 0 var(--s-5)" }}>{it.translation}</p>
         {listenBtn(it.phrase)}
         {it.note && <p className="small" style={{ marginTop: "var(--s-5)" }}>{it.note}</p>}
@@ -379,7 +388,7 @@ export function Lesson({ id }: { id: string }) {
       <h2 className="ex-title">{t("lesson.speakTitle")}</h2>
       <p className="ex-sub">{t("lesson.speakSub")}</p>
       <div className="card" style={{ textAlign: "center", padding: "var(--s-6)" }}>
-        <p lang={lang} style={{ fontSize: "var(--fs-24)", fontWeight: 900 }}><Words text={it.phrase} lang={lang} missed={heard ? speechMisses(it.phrase, heard, lang) : undefined} /></p>
+        <p lang={lang} dir={dirOf(lang)} style={{ fontSize: "var(--fs-24)", fontWeight: 900 }}><Words text={it.phrase} lang={lang} missed={heard ? speechMisses(it.phrase, heard, lang) : undefined} /></p>
         <p className="muted" style={{ fontWeight: 700, margin: "var(--s-2) 0 var(--s-4)" }}>{it.translation}</p>
         {listenBtn(it.phrase)}
       </div>
@@ -398,12 +407,12 @@ export function Lesson({ id }: { id: string }) {
       {it.listen && listenBtn(it.listen)}
       {it.context && (it.big
         ? <div aria-hidden="true" style={{ fontSize: 72, textAlign: "center", margin: "var(--s-3) 0 var(--s-5)" }}>{it.context}</div>
-        : <div className="card" lang={lang} style={{ whiteSpace: "pre-wrap", fontWeight: 700, fontSize: "var(--fs-20)", marginBottom: "var(--s-5)" }}><Words text={it.context} lang={lang} off={!fb} /></div>)}
+        : <div className="card" lang={lang} dir={dirOf(lang)} style={{ whiteSpace: "pre-wrap", fontWeight: 700, fontSize: "var(--fs-20)", marginBottom: "var(--s-5)" }}><Words text={it.context} lang={lang} off={!fb} /></div>)}
       <div className="opt-grid">
         {it.options.map((o, oi) => {
           const state = fb ? (oi === it.answer ? "correct" : oi === sel ? "wrong" : "") : oi === sel ? "sel" : "";
           return (
-            <button className={`opt ${state}`} key={oi} disabled={!!fb && oi !== sel} onClick={(e) => {
+            <button className={`opt ${state}`} key={oi} dir={dirOf(lang)} disabled={!!fb && oi !== sel} onClick={(e) => {
               if (e.detail > 1) return; // the second click of a double-click belongs to onDoubleClick
               if (fb) return next();
               picked.current = sel;
@@ -420,11 +429,11 @@ export function Lesson({ id }: { id: string }) {
   else if (it.kind === "bank") body = (
     <>
       <h2 className="ex-title">{hideAnswer(it.prompt, it.answer.join(" "))}</h2>
-      <div className="bank-area">
+      <div className="bank-area" dir={dirOf(lang)}>
         {bankSel.map((j) => <button className="tok" key={j} disabled={!!fb} onClick={() => setBankSel(bankSel.filter((x) => x !== j))}>{it.bank[j]}</button>)}
       </div>
       {typed && <p className="bank-typed" aria-live="polite">{typed}</p>}
-      <div className="bank">
+      <div className="bank" dir={dirOf(lang)}>
         {it.bank.map((w, j) => (
           <button className={`tok ${bankSel.includes(j) ? "used" : j === hit ? "sel" : ""}`} key={j} disabled={!!fb} onClick={() => setBankSel([...bankSel, j])}>{w}</button>
         ))}
@@ -436,11 +445,11 @@ export function Lesson({ id }: { id: string }) {
       <h2 className="ex-title">{it.prompt}</h2>
       {it.listen && listenBtn(it.listen)}
       {it.cells ? <div className="card ctx-cells">{it.cells.map((c, n) => <span key={n}>{c}<small className="muted">{t(`conjugate.cells.${n}`)}</small></span>)}</div>
-        : it.context && <div className="card" style={{ fontWeight: 700, fontSize: "var(--fs-20)", marginBottom: "var(--s-5)" }}>{it.context}</div>}
+        : it.context && <div className="card" dir={dirOf(lang)} style={{ fontWeight: 700, fontSize: "var(--fs-20)", marginBottom: "var(--s-5)" }}>{it.context}</div>}
       <textarea key={i} className="input" rows={3} value={text} disabled={!!fb || checking} autoFocus aria-label={t("lesson.yourAnswer")} placeholder={t("lesson.typeHere")}
-        style={{ width: "100%", resize: "none", fontSize: "var(--fs-20)" }}
+        lang={replyLang(it)} dir={dirOf(replyLang(it))} style={{ width: "100%", resize: "none", fontSize: "var(--fs-20)" }}
         onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); if (canCheck) check(); } }} />
-      {speakOk && profile && <MicButton item={i} lang={answerLang(it, lang, profile.native_lang)} disabled={!!fb || checking}
+      {speakOk && profile && <MicButton item={i} lang={replyLang(it)} disabled={!!fb || checking}
         onText={(said) => { if (said.trim()) setText((x) => [x.trim(), said.trim()].filter(Boolean).join(" ")); }} />}
     </>
   );
@@ -535,7 +544,7 @@ function AppealSheet({ onSend }: { onSend: (reason: string) => Promise<void> }) 
   const send = async () => {
     setBusy(true); setErr("");
     try { await onSend(reason.trim()); }
-    catch (e) { console.warn("appeal", e); setErr(t("lesson.appealFailed")); setBusy(false); }
+    catch (e) { log.warn("appeal", "failed", e); setErr(t("lesson.appealFailed")); setBusy(false); }
   };
   return <>
     <h3>{t("lesson.appealTitle")}</h3>

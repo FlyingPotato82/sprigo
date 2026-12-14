@@ -7,10 +7,12 @@ import { createGoogle } from "@ai-sdk/google";
 import { fetch as tauriFetch } from "@tauri-apps/plugin-http";
 import { invoke } from "@tauri-apps/api/core";
 import { z } from "zod";
-import { isTauri, isCompanion, addAiUsage, getSetting, setSetting } from "./db";
+import { isTauri, isCompanion, isWeb, addAiUsage, getSetting, setSetting } from "./db";
+import { aiBaseURL, aiRoute, type AiMode } from "./aiRoute";
 import { extractJson } from "./json";
 import { retry, withBackup } from "./retry";
 import type { AiFeature } from "./usage";
+import { log } from "./devlog";
 
 export type ProviderId = "ollama" | "lmstudio" | "openai" | "anthropic" | "gemini" | "openrouter";
 export const PROVIDERS: Record<ProviderId, { label: string; baseURL: string; needsKey: boolean }> = {
@@ -23,11 +25,37 @@ export const PROVIDERS: Record<ProviderId, { label: string; baseURL: string; nee
 };
 export type AiConfig = { provider: ProviderId; baseURL: string; model: string };
 
+/** One model call, for the developer logs (#232, step 4): what was asked, what came back, how long it took.
+ *  `raw` is the reply text as the model wrote it, before any parsing. */
+export type Trace = {
+  feature: AiFeature; provider: ProviderId; model: string; system: string; prompt: string;
+  raw?: string; usage?: { inputTokens?: number | null; outputTokens?: number | null };
+  ms: number; ok: boolean; error?: unknown;
+};
+
+/** Called after every app call; the explicit configs (bench, eval, tests) pass `track` false and never report.
+ *  Setting one returns a disposer that clears it only while it is still the installed listener, so an old talk's
+ *  close cannot silence a newer talk's trace. */
+let onTraceListener: ((t: Trace) => void) | null = null;
+export const onTrace = (f: ((t: Trace) => void) | null) => {
+  onTraceListener = f;
+  return () => { if (onTraceListener === f) onTraceListener = null; };
+};
+
 // Tauri's HTTP plugin sidesteps CORS for local servers and cloud APIs; the dev browser preview uses window.fetch.
 const http = (isTauri ? tauriFetch : window.fetch.bind(window)) as typeof fetch;
+// The relay spends the desktop's key, so it sits behind the same custom header as /sql (companion.rs): another site's
+// page cannot send it without a CORS preflight this server never answers. The phone calls its own origin, no preflight.
+const RELAY_HEADERS = { "X-Sprigo": "1" };
 const trim = (u: string) => u.replace(/\/+$/, "");
-// The saved config is the desktop's (shared database), so on the phone its localhost address means the proxy.
-const baseOf = (c: AiConfig) => trim(isCompanion && c.provider === "ollama" ? PROVIDERS.ollama.baseURL : c.baseURL || PROVIDERS[c.provider].baseURL);
+// The saved config is the desktop's (shared database), so on the phone its localhost address means the proxy. A cloud
+// provider on the phone goes through the desktop (companion.rs `/ai`), which adds its own keychain key: no key here.
+const mode: AiMode = isTauri ? "desktop" : isCompanion ? (isWeb ? "web" : "phone") : "browser";
+const routeOf = (p: ProviderId) => aiRoute(p, mode);
+const baseOf = (c: AiConfig) => aiBaseURL({
+  route: routeOf(c.provider), baseURL: c.baseURL, fallback: PROVIDERS[c.provider].baseURL,
+  origin: location.origin, ollama: PROVIDERS.ollama.baseURL,
+});
 
 export async function loadAiConfig(): Promise<AiConfig | null> {
   const v = await getSetting("ai");
@@ -46,6 +74,7 @@ export const saveAiBackup = (c: AiConfig | null) => setSetting("ai.backup", c &&
 const DEV_KEY = (p: ProviderId) => `sprigo.devkey.${p}`;
 export async function getKey(p: ProviderId): Promise<string | null> {
   if (!PROVIDERS[p].needsKey) return null;
+  if (routeOf(p) === "relay") return null; // the desktop holds it and adds it (companion.rs `/ai`)
   return isTauri ? invoke<string | null>("secret_get", { key: `api-key.${p}` }) : localStorage.getItem(DEV_KEY(p));
 }
 export async function setKey(p: ProviderId, value: string | null) {
@@ -72,32 +101,35 @@ const openrouterFetch: typeof fetch = async (url, init) => {
 function model(c: AiConfig, key: string | null): LanguageModel {
   const baseURL = baseOf(c);
   const apiKey = key ?? "";
+  // On the phone a cloud provider's calls go through the desktop relay, which wants the custom header /sql uses.
+  const relay = routeOf(c.provider) === "relay" ? RELAY_HEADERS : {};
   switch (c.provider) {
     // Ollama and LM Studio both speak the OpenAI chat API with json_schema structured output.
-    case "ollama": return createOpenAICompatible({ name: "ollama", baseURL: `${baseURL}/v1`, fetch: http, supportsStructuredOutputs: true }).chatModel(c.model);
-    case "lmstudio": return createOpenAICompatible({ name: "lmstudio", baseURL, fetch: http, supportsStructuredOutputs: true }).chatModel(c.model);
-    case "openai": return createOpenAI({ apiKey, baseURL, fetch: http })(c.model);
-    case "anthropic": return createAnthropic({ apiKey, baseURL, fetch: http, headers: { "anthropic-dangerous-direct-browser-access": "true" } })(c.model);
-    case "gemini": return createGoogle({ apiKey, baseURL, fetch: http })(c.model);
+    case "ollama": return createOpenAICompatible({ name: "ollama", baseURL: `${baseURL}/v1`, fetch: http, headers: relay, supportsStructuredOutputs: true }).chatModel(c.model);
+    case "lmstudio": return createOpenAICompatible({ name: "lmstudio", baseURL, fetch: http, headers: relay, supportsStructuredOutputs: true }).chatModel(c.model);
+    case "openai": return createOpenAI({ apiKey, baseURL, fetch: http, headers: relay })(c.model);
+    case "anthropic": return createAnthropic({ apiKey, baseURL, fetch: http, headers: { "anthropic-dangerous-direct-browser-access": "true", ...relay } })(c.model);
+    case "gemini": return createGoogle({ apiKey, baseURL, fetch: http, headers: relay })(c.model);
     // Compatible, not createOpenAI: that one may use the Responses API, which OpenRouter's chat models don't all speak.
-    case "openrouter": return createOpenAICompatible({ name: "openrouter", baseURL, apiKey, fetch: openrouterFetch, supportsStructuredOutputs: true }).chatModel(c.model);
+    case "openrouter": return createOpenAICompatible({ name: "openrouter", baseURL, apiKey, fetch: openrouterFetch, headers: relay, supportsStructuredOutputs: true }).chatModel(c.model);
   }
 }
 
 /** Model ids offered by the provider; throws with the server's message when unreachable/unauthorized. */
 export async function listModels(c: AiConfig, key: string | null): Promise<string[]> {
   const base = baseOf(c);
+  const relayed = routeOf(c.provider) === "relay"; // the desktop adds the key (companion.rs `/ai`)
   const get = async (url: string, headers: Record<string, string> = {}) => {
-    const r = await http(url, { headers });
+    const r = await http(url, { headers: relayed ? { ...headers, ...RELAY_HEADERS } : headers });
     if (!r.ok) throw new Error(`${r.status} ${(await r.text()).slice(0, 200)}`);
     return r.json();
   };
   switch (c.provider) {
     case "ollama": return (await get(`${base}/api/tags`)).models.map((m: any) => m.name);
     case "lmstudio": return (await get(`${base}/models`)).data.map((m: any) => m.id);
-    case "openai": case "openrouter": return (await get(`${base}/models`, { Authorization: `Bearer ${key}` })).data.map((m: any) => m.id).sort();
-    case "anthropic": return (await get(`${base}/models`, { "x-api-key": key ?? "", "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" })).data.map((m: any) => m.id);
-    case "gemini": return (await get(`${base}/models?key=${encodeURIComponent(key ?? "")}`)).models
+    case "openai": case "openrouter": return (await get(`${base}/models`, relayed ? {} : { Authorization: `Bearer ${key}` })).data.map((m: any) => m.id).sort();
+    case "anthropic": return (await get(`${base}/models`, relayed ? {} : { "x-api-key": key ?? "", "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" })).data.map((m: any) => m.id);
+    case "gemini": return (await get(`${base}/models${relayed ? "" : `?key=${encodeURIComponent(key ?? "")}`}`)).models
       .filter((m: any) => m.supportedGenerationMethods?.includes("generateContent")).map((m: any) => m.name.replace(/^models\//, ""));
   }
 }
@@ -142,7 +174,7 @@ export { extractJson };
 /** Records one call for Settings (#48). Callers don't await it: storage (a network hop on the phone) must not slow or break the AI call. */
 async function recordUsage(cfg: AiConfig, feature: AiFeature, usage?: { inputTokens?: number | null; outputTokens?: number | null }) {
   try { await addAiUsage(cfg.provider, cfg.model, feature, usage?.inputTokens ?? 0, usage?.outputTokens ?? 0); }
-  catch (e) { console.warn("AI usage not recorded", e); }
+  catch (e) { log.warn("usage", "AI usage not recorded", e); }
 }
 
 /** Structured generation with the active provider. `loose` parses replies the strict `schema` rejected
@@ -155,6 +187,19 @@ export async function generate<S extends z.ZodType>(schema: S, system: string, p
 async function generateWith<S extends z.ZodType>(schema: S, system: string, prompt: string, feature: AiFeature, track: boolean, cfg: Active, loose: z.ZodType, seconds?: number): Promise<z.infer<S>> {
   // Some servers ignore response_format (e.g. Ollama cloud models), so the schema is in the prompt too.
   system += `\n\nJSON schema of the reply:\n${JSON.stringify(z.toJSONSchema(schema))}`;
+  // Developer logs (#232, step 4): one trace per call, and nothing built for it when no one listens.
+  const trace = track ? onTraceListener : null;
+  const started = trace ? performance.now() : 0;
+  let raw: string | undefined, usage: Trace["usage"];
+  // A throwing listener (a log that lost its disk) must never lose the reply or replace the real error.
+  const report = (ok: boolean, error?: unknown) => {
+    try {
+      trace?.({
+        feature, provider: cfg.cfg.provider, model: cfg.cfg.model, system, prompt, raw, usage,
+        ms: Math.round(performance.now() - started), ok, ...(ok ? {} : { error }),
+      });
+    } catch { /* the call's own result is what matters */ }
+  };
   const once = async () => {
     try {
       const r = await generateText({
@@ -162,17 +207,26 @@ async function generateWith<S extends z.ZodType>(schema: S, system: string, prom
         output: Output.object({ schema }),
         abortSignal: AbortSignal.timeout((seconds ?? 180) * 1000),
       });
+      raw = r.text; usage = r.usage;
       if (track) void recordUsage(cfg.cfg, feature, r.usage);
       return r.output as z.infer<S>;
     } catch (e) {
       if (track && NoObjectGeneratedError.isInstance(e) && e.usage) void recordUsage(cfg.cfg, feature, e.usage);
       if (!NoObjectGeneratedError.isInstance(e) || !e.text) throw e;
+      raw = e.text; usage = e.usage;
       return loose.parse(extractJson(e.text)) as z.infer<S>; // lenient retry on fenced / chatty replies
     }
   };
   // Models sometimes drop a field or break the JSON; ask again. Network, auth and timeouts fail at once.
   // ponytail: fixed 3 tries; per-provider setting if a slow model makes this too long
-  return retry(once, badReply, seconds ? 1 : 3);
+  try {
+    const out = await retry(once, badReply, seconds ? 1 : 3);
+    report(true);
+    return out;
+  } catch (e) {
+    report(false, e);
+    throw e;
+  }
 }
 
 /** `generate`, streamed (SPR-13): `onText` sees the raw reply as it grows and returns true once it acted on it
@@ -186,6 +240,19 @@ export async function generateStream<S extends z.ZodType>(schema: S, system: str
 async function streamWith<S extends z.ZodType>(schema: S, system: string, prompt: string, feature: AiFeature, track: boolean,
   onText: (raw: string) => boolean, loose: z.ZodType, cfg: Active): Promise<z.infer<S>> {
   system += `\n\nJSON schema of the reply:\n${JSON.stringify(z.toJSONSchema(schema))}`;
+  // Developer logs (#232, step 4): one trace per call, and nothing built for it when no one listens.
+  const trace = track ? onTraceListener : null;
+  const started = trace ? performance.now() : 0;
+  let raw: string | undefined, usage: Trace["usage"];
+  // A throwing listener (a log that lost its disk) must never lose the reply or replace the real error.
+  const report = (ok: boolean, error?: unknown) => {
+    try {
+      trace?.({
+        feature, provider: cfg.cfg.provider, model: cfg.cfg.model, system, prompt, raw, usage,
+        ms: Math.round(performance.now() - started), ok, ...(ok ? {} : { error }),
+      });
+    } catch { /* the call's own result is what matters */ }
+  };
   let used = false;
   const once = async () => {
     let failed: unknown, text = "";
@@ -198,7 +265,10 @@ async function streamWith<S extends z.ZodType>(schema: S, system: string, prompt
     try { for await (const d of r.textStream) { text += d; if (onText(text)) used = true; } }
     // finally: a stream that broke halfway (textStream throws) was still billed. The SDK has no counts then, so the
     // call is recorded with 0 tokens: it shows up, its cost can't. ponytail: undercounts broken streams.
-    finally { if (track) Promise.resolve(r.usage).then((u) => recordUsage(cfg.cfg, feature, u), () => recordUsage(cfg.cfg, feature)); }
+    finally {
+      raw = text;
+      if (track) Promise.resolve(r.usage).then((u) => { usage = u; recordUsage(cfg.cfg, feature, u); }, () => recordUsage(cfg.cfg, feature));
+    }
     if (failed) throw failed;
     try {
       return (await r.output) as z.infer<S>;
@@ -207,7 +277,14 @@ async function streamWith<S extends z.ZodType>(schema: S, system: string, prompt
       catch (e) { if (used) return loose.parse({}) as z.infer<S>; throw e; } // already speaking: keep going, don't ask again
     }
   };
-  return retry(once, (e) => !used && badReply(e));
+  try {
+    const out = await retry(once, (e) => !used && badReply(e));
+    report(true);
+    return out;
+  } catch (e) {
+    report(false, e);
+    throw e;
+  }
 }
 
 const badReply = (e: unknown) => NoObjectGeneratedError.isInstance(e) || e instanceof z.ZodError || e instanceof SyntaxError ||

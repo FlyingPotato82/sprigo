@@ -10,6 +10,7 @@ import { sfx } from "./Lesson";
 import { SpeakButton } from "./SpeakButton";
 import { Icon } from "./icons";
 import { Done, Shell, useQuit, type Result } from "./Talk";
+import { dirOf } from "./textDir";
 
 const GRADES = [[1, "again"], [2, "hard"], [3, "good"], [4, "easy"]] as const;
 
@@ -74,7 +75,7 @@ export function Flashcards({ deck }: { deck: string }) {
   } else {
     body = (
       <button className="card flashcard" onClick={() => setFlipped(true)} aria-label={flipped ? undefined : t("cards.flip")}>
-        <span lang={lang} className="flashcard-front">{card.word}</span>
+        <span lang={lang} dir={dirOf(lang)} className="flashcard-front">{card.word}</span>
         {flipped ? <span className="flashcard-back">{card.translation}</span> : <span className="muted small">{t("cards.flipHint")}</span>}
       </button>
     );
@@ -131,7 +132,7 @@ export function CardsSheet({ onAdded }: { onAdded: () => void }) {
       <form className="od-stack" style={{ "--od-gap": "var(--s-3)" } as React.CSSProperties} onSubmit={(e) => { e.preventDefault(); add(); }}>
         <b>{t("cards.addTitle")}</b>
         <div className="od-row" style={{ "--od-gap": "var(--s-3)" } as React.CSSProperties}>
-          <input className="input od-fill" lang={course?.iso} value={word} onChange={(e) => setWord(e.target.value)} placeholder={t("cards.word")} aria-label={t("cards.word")} />
+          <input className="input od-fill" lang={course?.iso} dir={dirOf(course?.iso)} value={word} onChange={(e) => setWord(e.target.value)} placeholder={t("cards.word")} aria-label={t("cards.word")} />
           <input className="input od-fill" value={meaning} onChange={(e) => setMeaning(e.target.value)} placeholder={t("cards.meaning")} aria-label={t("cards.meaning")} />
         </div>
         <button className="btn btn-ghost btn-block" disabled={!word.trim() || !meaning.trim()}>{t("cards.add")}</button>

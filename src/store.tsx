@@ -4,6 +4,7 @@ import i18n from "./i18n";
 import { useTheme, type ThemePref } from "./theme";
 import { parseCourse, levelsOf, chestId, checkpointId, type Cefr, type Course } from "./course";
 import * as db from "./db";
+import { log } from "./devlog";
 import { activateConfig, loadAiBackup, loadAiConfig, onBackupUsed, PROVIDERS, saveAiBackup, saveAiConfig, type AiConfig } from "./ai";
 import type { Enrollment, Profile, Stats } from "./db";
 import { rollDay, today } from "./progress";
@@ -55,6 +56,8 @@ type Ctx = {
   profile: Profile | null; enrollments: Enrollment[];
   /** The signed-in profile's custom tutors (#167); reload after an import or edit. */
   tutors: db.Tutor[]; reloadTutors: () => Promise<void>;
+  /** #225: per-character XP and seen moments for the roleplay cards; reload after a talk awards XP. */
+  relationships: Record<string, db.CharacterRelationship>; reloadRelationships: () => Promise<void>;
   enrollment: Enrollment | null; course: Course | null; done: Set<string>; legendary: Set<string>;
   login: (p: Profile) => Promise<void>; logout: () => Promise<void>;
   createProfile: (p: db.NewProfile, courseIso: string) => Promise<void>;
@@ -95,6 +98,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
   const [tutors, setTutors] = useState<db.Tutor[]>([]);
+  const [relationships, setRelationships] = useState<Record<string, db.CharacterRelationship>>({});
   const [done, setDone] = useState<Set<string>>(new Set());
   const [legendary, setLegendary] = useState<Set<string>>(new Set());
   const [viewLevel, setViewLevel] = useState<Cefr | null>(null);
@@ -130,9 +134,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
         wrappedDeck.current = { year: w.year, ...deck };
         setWrappedEntry({ year: w.year, has: deck.has });
       })
-      .catch((e) => console.warn("wrapped", e));
+      .catch((e) => log.warn("wrapped", "failed to load the recap", e));
     return () => { live = false; };
   }, [ready, profile?.id]);
+
+  const relReload = useRef(0);
+  const reloadRelationships = useCallback(async () => {
+    if (!profile) return;
+    const seq = ++relReload.current; // a slow read must not overwrite a newer one (finish → reload, then another)
+    const rows = await db.listRelationships(profile.id);
+    if (seq !== relReload.current) return;
+    setRelationships(Object.fromEntries(rows.map((r) => [r.character_id, r])));
+  }, [profile?.id]);
 
   // Loads everything that belongs to a profile (E6) and applies its UI prefs.
   const login = useCallback(async (p: Profile) => {
@@ -141,6 +154,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (stats !== fresh.stats) { fresh.stats = stats; await db.updateProfile(p.id, { stats }); }
     setEnrollments(await db.listEnrollments(p.id));
     setTutors(await db.listTutors(p.id)); // before the profile, so a custom tutor route never resolves against an empty list
+    setRelationships(Object.fromEntries((await db.listRelationships(p.id)).map((r) => [r.character_id, r])));
     setViewLevel(null);
     setProfile(fresh);
     applyTheme(fresh.theme);
@@ -159,14 +173,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setAiState(cfg); setAiBackupState(bk);
         const { courses, errors } = await loadCourses();
         setCourses(courses); setCourseErrors(errors);
-        errors.forEach((e) => console.error(e));
+        errors.forEach((e) => log.error("courses", "could not load a course", e));
         // Auto sign-in to the last profile unless it is PIN-locked.
         const last = Number(await db.getSetting(LAST_PROFILE));
         const p = last ? await db.getProfile(last) : null;
         if (p && !p.pin_hash) await login(p);
         setReady(true);
       } catch (e) {
-        console.error(e);
+        log.error("boot", "failed", e);
         setBootError(bootErrorOf(e));
       }
     })();
@@ -200,6 +214,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setAiBackup: async (c) => { await saveAiBackup(c); await activateConfig(ai, c); setAiBackupState(c); },
     courses, courseErrors, profile, enrollments, enrollment, course, done, legendary, tutors,
     reloadTutors: async () => { if (profile) setTutors(await db.listTutors(profile.id)); },
+    relationships, reloadRelationships,
     login,
     logout: async () => {
       await db.setSetting(LAST_PROFILE, null);
@@ -279,7 +294,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     markWrappedSeen: (year) => {
       if (!profile || profile.stats.wrappedShown === String(year)) return;
       const stats = { ...profile.stats, wrappedShown: String(year) };
-      void db.updateProfile(profile.id, { stats }).catch((e) => console.warn("wrapped", e));
+      void db.updateProfile(profile.id, { stats }).catch((e) => log.warn("wrapped", "failed to mark it seen", e));
       setProfile((p) => (p ? { ...p, stats: { ...p.stats, wrappedShown: String(year) } } : p));
     },
     takeWrappedDeck: (year) => {
