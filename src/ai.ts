@@ -51,7 +51,7 @@ const trim = (u: string) => u.replace(/\/+$/, "");
 // The saved config is the desktop's (shared database), so on the phone its localhost address means the proxy. A cloud
 // provider on the phone goes through the desktop (companion.rs `/ai`), which adds its own keychain key: no key here.
 const mode: AiMode = isTauri ? "desktop" : isCompanion ? (isWeb ? "web" : "phone") : "browser";
-const routeOf = (p: ProviderId) => aiRoute(p, PROVIDERS[p].needsKey, mode);
+const routeOf = (p: ProviderId) => aiRoute(p, mode);
 const baseOf = (c: AiConfig) => aiBaseURL({
   route: routeOf(c.provider), baseURL: c.baseURL, fallback: PROVIDERS[c.provider].baseURL,
   origin: location.origin, ollama: PROVIDERS.ollama.baseURL,
