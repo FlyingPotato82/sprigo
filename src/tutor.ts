@@ -29,9 +29,21 @@ export type TutorEvent =
 
 export type TutorMsg = { from: "tutor" | "me"; text: string; via: "voice" | "text"; cut?: boolean }; // cut: the learner spoke over it (SPR-17)
 
-/** A call line safe to show: the type says string, but the values arrive from the model and the microphone, so a
+/** One call line safe to show: the type says string, but the values arrive from the model and the microphone, so a
  *  missing or non-string text becomes no line instead of reaching the renderer (a render throw blanks the window). */
 export const spokenText = (m: TutorMsg) => (typeof m.text === "string" ? m.text.trim() : "");
+
+/** Cuts a spoken line to `max` characters at a sentence end, else at a word boundary, so a spoken recap is never
+ *  clipped mid-word (#32). Text that already fits comes back unchanged. */
+export function cutLine(text: string, max: number): string {
+  if (text.length <= max) return text;
+  const head = text.slice(0, max + 1); // one char past the cut, so a sentence ending exactly at `max` still counts
+  const ends = [...head.matchAll(/[.!?…](?=\s|$)/g)];
+  const end = ends.length ? ends[ends.length - 1].index! : -1;
+  if (end >= 0) return head.slice(0, end + 1).trim();
+  const space = head.lastIndexOf(" ");
+  return (space > 0 ? head.slice(0, space) : text.slice(0, max)).trim();
+}
 
 /** What the prompt needs; lessons.ts fills it from the character, the course and the current unit.
  *  `custom` is a learner-written or imported tutor: its name and persona enter the prompt as data, not cast text. */

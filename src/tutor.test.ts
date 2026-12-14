@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { CourseLevel } from "./course.ts";
-import { currentUnit, describeEvent, filler, HISTORY_IN_PROMPT, isNoise, looseTutor, mergeInput, partialSay, sentences, silenceDelay, spokenText, tutorPrompt, tutorSystem, type TutorMsg, type TutorReply } from "./tutor.ts";
+import { currentUnit, cutLine, describeEvent, filler, HISTORY_IN_PROMPT, isNoise, looseTutor, mergeInput, partialSay, sentences, silenceDelay, spokenText, tutorPrompt, tutorSystem, type TutorMsg, type TutorReply } from "./tutor.ts";
 
 const ctx = { name: "Mia", persona: "Cheerful barista.", target: "English", native: "Turkish", level: "A2", unit: "Food", words: ["apple", "bread"], grammar: ["I like + noun"], about: [] as string[] };
 
@@ -180,4 +180,13 @@ test("spokenText only lets real text into the transcript", () => {
   // Data from the model and the microphone is not type-checked at runtime.
   assert.equal(spokenText({ from: "tutor", text: undefined as unknown as string, via: "voice" }), "");
   assert.equal(spokenText({ from: "me", text: 42 as unknown as string, via: "voice" }), "");
+});
+
+test("cutLine keeps a recap whole when it fits and cuts at a sentence before a word", () => {
+  assert.equal(cutLine("Hola. Bien.", 200), "Hola. Bien."); // fits: untouched
+  const two = "First thing to fix is this. Second thing is that one. Third one is way too long for the budget.";
+  assert.equal(cutLine(two, 60), "First thing to fix is this. Second thing is that one."); // last sentence end in budget
+  const words = "one two three four five six seven eight nine ten";
+  assert.equal(cutLine(words, 20), "one two three four"); // no sentence end: cut between words
+  assert.equal(cutLine("supercalifragilistic", 10), "supercalif"); // no boundary at all: hard cut, never past max
 });

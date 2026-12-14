@@ -35,7 +35,8 @@ const RESUME_MS = 400; // the mic waits this long after the tutor's last word be
 const ECHO_MS = RESUME_MS; // an utterance starting this soon after playback may be the tutor's own voice (#32)
 const GOODBYE_MS = 5_000; // hands-free "stop": the tutor's goodbye gets this long, then the call ends
 const HANDS_FREE_MS = 10 * 60_000; // a hands-free session ends itself after ten minutes (#32)
-const SUMMARY_MS = 15_000; // the spoken recap (one model call plus its speech) never holds the end screen longer
+const RECAP_MS = 8_000; // the recap model call's own budget (#32)
+const RECAP_SPEECH_MS = 12_000; // and its speech, after that: two budgets, so a slow model can't eat the audio time
 
 /** Mutable call state read by async callbacks (timers, the mic), so it lives in a ref, not in React state. */
 type Call = {
@@ -46,7 +47,7 @@ type Call = {
   cut: (() => void) | null; // stops the reply being spoken, when the learner talks over it (SPR-17)
   lastSay: string; // the whole tutor turn heard so far, so a hands-free "repeat" replays it (#32)
   handsfree: boolean; // hands-free mode: voice commands on, touch controls hidden (#32)
-  echo: boolean; // this utterance's VAD start was under the tutor's own voice: never a command (#32)
+  echoes: boolean[]; // one echo flag per VAD start, shifted when its transcript lands (#32)
   muted: boolean; // the learner muted the mic by hand: hands-free never forces it back on
   asks: string[]; // "what does X mean" questions that wait for the tutor's current turn to finish
   spokeAt: number; // when the last spoken line ended, for the echo window (#32)
@@ -70,10 +71,12 @@ export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
   const cue = useMemo(() => storyCue(profile?.id, who, ch), [profile?.id]); // #225: the next unlocked moment, read once per call
   const usual = useMemo(() => (profile ? db.speechBaseline(profile.id).catch(() => null) : Promise.resolve(null)), [profile?.id]);
 
-  const c = useRef<Call>({ hist: [], notes: "", last: null, queue: [], fixes: [], nudges: 0, fills: 0, running: false, over: false, opened: false, micOn: false, paused: false, failed: null, cut: null, lastSay: "", handsfree: false, echo: false, muted: false, asks: [], spokeAt: 0, wrapping: false, speaking: false, micStarting: false, camStarting: false, pr: null, pending: null, pxp: 0, judging: false, speech: [], silences: 0, mood: { state: "neutral", turns: 0 } }).current;
+  const c = useRef<Call>({ hist: [], notes: "", last: null, queue: [], fixes: [], nudges: 0, fills: 0, running: false, over: false, opened: false, micOn: false, paused: false, failed: null, cut: null, lastSay: "", handsfree: false, echoes: [], muted: false, asks: [], spokeAt: 0, wrapping: false, speaking: false, micStarting: false, camStarting: false, pr: null, pending: null, pxp: 0, judging: false, speech: [], silences: 0, mood: { state: "neutral", turns: 0 } }).current;
   const voiceGen = useRef(0); // which voice() call owns the mic: a cut line must not resume it during the next one
   const micOpen = useRef<Promise<boolean> | null>(null); // a mic start in flight: a second caller shares its result
   const autoEnd = useRef<ReturnType<typeof setTimeout>>(undefined); // the ten-minute hands-free timer (#32)
+  const wrapCap = useRef<ReturnType<typeof setTimeout>>(undefined); // the recap's model or speech budget (#32)
+  const byeTimers = useRef<{ cap?: ReturnType<typeof setTimeout>; tick?: ReturnType<typeof setInterval> }>({}); // goodbye
   const mic = useRef<Listener | null>(null);
   const cam = useRef<MediaStream | null>(null);
   const ring = useRef<HTMLElement>(null);
@@ -168,8 +171,8 @@ export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
     c.speaking = true; mic.current?.pause(s.bargeIn); setTalking(true); // the mic would hear the tutor; with barge-in it only listens harder
     try { await speak(line, lang, { gender: ch.gender, kokoro: ch.kokoroVoice }, go, speed); } catch { /* the caption still shows it */ }
     finally {
+      go(); // a piece cut before its audio began still reaches the caption/history (#32)
       if (gen !== voiceGen.current) return; // a newer line owns the mic and the caption; this one is over
-      go();
       c.speaking = false; setTalking(false);
       c.spokeAt = performance.now();
       // The speakers are still ringing out when playback ends: resumed at once, the mic heard the tutor's last words
@@ -384,13 +387,14 @@ export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
         const m = await listen(lang, {
           utterance: (x, m) => {
             if (m) { c.speech.push(m); talk.current.event("speech", m); }
-            const heard = c.echo; c.echo = false; // the VAD start's echo flag travels with its own utterance (#32)
+            const heard = c.echoes.shift() ?? false; // the VAD start's echo flag travels with its own transcript (#32)
             input("user_said", x, heard);
           },
           speech: () => {
             // The VAD start happened under the tutor's voice or just after playback: this utterance may be the tutor heard
-            // through the speakers, so it is never a command (#32).
-            c.echo = c.speaking || performance.now() - c.spokeAt < ECHO_MS;
+            // through the speakers, so it is never a command (#32). One flag per utterance: a transcript can land after
+            // the next utterance has already started.
+            c.echoes.push(c.speaking || performance.now() - c.spokeAt < ECHO_MS);
             clearSilence(); // the learner started talking: no nudge mid-sentence
             if (c.speaking && s.bargeIn) { c.cut?.(); stopSpeaking(); } // ...over the tutor: the tutor stops (SPR-17)
           },
@@ -411,7 +415,7 @@ export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
   };
   const micStop = () => {
     c.micOn = false; setMicOn(false); c.paused = false; setMicPaused(false); clearSilence();
-    c.echo = false; // a VAD start from the stopped listener must not mark the next utterance (#32)
+    c.echoes.length = 0; // VAD starts from the stopped listener must not mark later utterances (#32)
     ring.current?.style.setProperty("--level", "0");
     const m = mic.current; mic.current = null;
     return m?.stop();
@@ -459,6 +463,7 @@ export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
         return;
       }
     }
+    if (!c.handsfree) return; // switched off while the mic opened: the mode stays off and no ten-minute timer starts
     armAutoEnd();
     armSilence();
   };
@@ -482,6 +487,8 @@ export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
     if (c.over) return;
     c.over = true; c.wrapping = false; want.current = [];
     clearTimeout(autoEnd.current); setEndsAt(0);
+    clearTimeout(wrapCap.current); wrapCap.current = undefined;
+    clearTimeout(byeTimers.current.cap); clearInterval(byeTimers.current.tick); byeTimers.current = {};
     void micStop(); camStop(); stopSpeaking();
     talk.current.close(); // the call is over: write what the log still holds (scoring may still land, and is dropped)
     const mine = c.hist.filter((m) => m.from === "me").length;
@@ -501,19 +508,34 @@ export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
       .then((n) => { if (n) toast(t("memory.saved", { count: n })); });
   };
 
+  /** Waits for the tutor's current speech to end (or `ms`), then silences it once, so the recap starts from silence and
+   *  never cuts a goodbye mid-word (#32). */
+  const settleSpeech = async (ms: number) => {
+    c.cut?.(); // no further sentence of the turn starts while the recap waits
+    const until = performance.now() + ms;
+    while (c.speaking && performance.now() < until) await new Promise((ok) => { setTimeout(ok, 100); });
+    stopSpeaking(); // once, deliberately: the goodbye may have ended or hit its cap, either way the recap starts clean
+  };
+
   /** The hands-free end (#32): the session's corrections said aloud in the learner's native language, then the result.
-   *  Stops the mic and drops queued turns first, so nothing said during the recap joins the finished session; the cap
-   *  means a slow or failed recap never holds the end screen. */
+   *  The model call and its speech have separate budgets (8 s, then 12 s), so a slow model never eats the audio time and
+   *  nothing holds the end screen; a failed call still leaves the corrections on it. */
   const wrapUp = async () => {
     c.wrapping = true;
     c.queue.length = 0; c.pending = null; c.asks.length = 0;
     void micStop();
-    const cap = setTimeout(endCall, SUMMARY_MS);
-    try {
-      const line = await callRecap(profile?.native_lang ?? "en", c.fixes);
-      if (line) await voice(line, undefined, undefined, false);
-    } catch (e) { log.warn("tutor", "the spoken recap failed; the end screen still lists the corrections", e); }
-    clearTimeout(cap);
+    wrapCap.current = setTimeout(endCall, RECAP_MS);
+    let line = "";
+    try { line = await callRecap(profile?.native_lang ?? "en", c.fixes); }
+    catch (e) { log.warn("tutor", "the spoken recap failed; the end screen still lists the corrections", e); }
+    clearTimeout(wrapCap.current); wrapCap.current = undefined;
+    if (c.over) return;
+    if (!line) return endCall();
+    await settleSpeech(GOODBYE_MS); // the goodbye gets to finish (or its own cap fires) before the recap speaks
+    if (c.over) return;
+    wrapCap.current = setTimeout(endCall, RECAP_SPEECH_MS);
+    try { await voice(line, undefined, undefined, false); } catch { /* the end screen's list is the fallback */ }
+    clearTimeout(wrapCap.current); wrapCap.current = undefined;
     endCall();
   };
 
@@ -528,9 +550,13 @@ export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
   const sayGoodbye = () => {
     if (c.over) return;
     let done = false;
-    const stop = () => { if (done) return; done = true; clearTimeout(cap); clearInterval(tick); finish(); };
-    const cap = setTimeout(stop, GOODBYE_MS);
-    const tick = setInterval(() => { if (!c.running && !c.speaking) stop(); }, 100);
+    const stop = () => {
+      if (done) return; done = true;
+      clearTimeout(byeTimers.current.cap); clearInterval(byeTimers.current.tick); byeTimers.current = {};
+      finish();
+    };
+    byeTimers.current.cap = setTimeout(stop, GOODBYE_MS);
+    byeTimers.current.tick = setInterval(() => { if (!c.running && !c.speaking) stop(); }, 100);
     c.queue.length = 0; c.asks.length = 0; // the goodbye is the last turn: queued input goes with the call
     void micStop(); // and nothing new can be heard while it is said
     if (c.running) c.pending = { kind: "voice_stop" }; else fire({ kind: "voice_stop" });
@@ -558,7 +584,7 @@ export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
       fire({ kind: "start" });
     }
     const tick = setInterval(() => setNow(Date.now()), 1000);
-    return () => { clearInterval(tick); clearTimeout(autoEnd.current); c.over = true; clearSilence(); void mic.current?.stop(); mic.current = null; camStop(); stopSpeaking(); talk.current.close(); };
+    return () => { clearInterval(tick); clearTimeout(autoEnd.current); clearTimeout(wrapCap.current); clearTimeout(byeTimers.current.cap); clearInterval(byeTimers.current.tick); c.over = true; clearSilence(); void mic.current?.stop(); mic.current = null; camStop(); stopSpeaking(); talk.current.close(); };
   }, []);
   // New messages, or the list just opened: show the newest at the bottom.
   useEffect(() => { chat.current?.scrollTo(0, chat.current.scrollHeight); }, [msgs, drawer]);
