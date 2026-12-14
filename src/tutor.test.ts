@@ -118,6 +118,17 @@ test("describeEvent covers the practice events", () => {
   assert.match(describeEvent({ kind: "practice_done", score: 3, total: 4 }), /3 of 4/);
 });
 
+test("describeEvent covers the hands-free command events, with the native language for a word", () => {
+  assert.match(describeEvent({ kind: "repeat" }), /asked you to repeat.*already replayed/);
+  assert.match(describeEvent({ kind: "slower" }), /more slowly.*slower speed/);
+  assert.equal(
+    describeEvent({ kind: "what_means", word: "libro" }, "Turkish"),
+    'The learner asked what "libro" means. Explain it simply in the target language, with a short Turkish translation, as a tutor would.',
+  );
+  assert.match(describeEvent({ kind: "voice_stop" }), /want to stop.*action end/);
+  assert.ok(tutorPrompt("Mia", [], "", { kind: "what_means", word: "libro" }, "", "", "German").includes("short German translation"));
+});
+
 test("prompt shows the practice screen only when there is one", () => {
   assert.ok(tutorPrompt("Mia", [], "", { kind: "practice_item" }, "Stage: reading.").includes("Practice screen:\nStage: reading."));
   assert.ok(!tutorPrompt("Mia", [], "", { kind: "start" }).includes("Practice screen"));

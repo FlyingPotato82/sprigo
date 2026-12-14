@@ -394,7 +394,7 @@ export function tutorTurn(c: Base & { about?: string[]; coach?: string }, ch: Ch
     name: ch.name, persona: ch.persona, target: c.course.name, native: langEn(c.native), level: c.level,
     unit: unit.title, words: unitWords(unit), grammar: unitGrammar(unit), about: c.about ?? [], custom: ch.custom,
   });
-  const prompt = tutorPrompt(inlineName(ch), history, notes, event, screen, c.coach);
+  const prompt = tutorPrompt(inlineName(ch), history, notes, event, screen, c.coach, langEn(c.native));
   return onText ? generateStream(tutorSchema, system, prompt, "tutor", onText, looseTutor) : generate(tutorSchema, system, prompt, "tutor", undefined, looseTutor);
 }
 
