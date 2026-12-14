@@ -2,11 +2,12 @@
 import { crossChecked, formsPrompt, formsSchema, fromTable, pickAsks } from "./conjugation";
 import { z } from "zod";
 import { generate, generatePlain, generateStream } from "./ai";
-import { applyMemoryOps, cachedGuides, enrollmentProfile, getCached, listMemories, listMistakes, markMemoriesUsed, memoryOn, putCached } from "./db";
+import { log } from "./devlog";
+import { applyMemoryOps, cachedGuides, enrollmentProfile, getCached, listMemories, listMistakes, markMemoriesUsed, markMomentsSeen, memoryOn, putCached, relationshipFor } from "./db";
 import { REGISTRY, givesAway, langEn, lessonPrompt, mistakeLine, lessonSchema, plannedActivities, checkPrompt, checkSchema, rejected, reviewSystem, shuffleAnswer, solvePrompt, solveSchema, solveSystem, systemPrompt, toItems, type Item, type LessonContext, isEchoCorrection } from "./activities";
 import { CHAT_MAX_TURNS, CHAT_MIN_TURNS, FREE_GOAL, type Character } from "./characters";
 import { CEFR, guideId, levelsOf, storyId, type Course, type CourseLevel, type Cefr } from "./course";
-import { looseTutor, tutorPrompt, tutorSchema, tutorSystem, type TutorEvent, type TutorMsg } from "./tutor";
+import { cutLine, looseTutor, tutorPrompt, tutorSchema, tutorSystem, type TutorEvent, type TutorMsg } from "./tutor";
 import { cleanOps, looseMemory, memoryPrompt, memorySchema, memorySystem, pickMemories, type MemorySource } from "./memory";
 import { practiceId, practicePrompt, practiceSchema, toPracticeSet, type PracticeSet } from "./practice";
 import { cleanDebrief, debriefPrompt, debriefSchema, debriefSystem, looseDebrief, looseRoleTurn, rehearsalSystem, roleTurnSchema, type RehearsalBrief } from "./rehearsal";
@@ -14,7 +15,8 @@ import { avoidancePrompt, avoidanceSchema, looseAvoidance } from "./drills";
 import { fromGuides, lookupSchema, wordKey, type Lookup } from "./lookup";
 import { feedbackPrompt, feedbackSchema, looseFeedback, taskPrompt, taskSchema, writeId, type WritingTask } from "./writing";
 import { cleanNote, noteFor, noteFresh, notePrompt, noteSystem, NOTE_KEY, type GardenNote, type NoteInfo } from "./gardenNote";
-import { goalInPrompt, inlineName, nameInPrompt, personaInPrompt } from "./tutors";
+import { goalInPrompt, inlineName, nameInPrompt, personaInPrompt, storyInPrompt } from "./tutors";
+import { levelOf, nextMoment } from "./relationship";
 
 /** `A1:checkpoint` (path node) and `A1:test` (skip-level test) share one flow (DECISIONS B8). */
 export const examLevel = (id: string) => /^([ABC][12]):(checkpoint|test)$/.exec(id)?.[1] as Cefr | undefined;
@@ -103,7 +105,7 @@ async function generateItems(c: LessonContext, mistakes: string[], about: string
   try {
     const items = toItems(acts, await generate(lessonSchema(acts), system, lessonPrompt(c, acts, mistakes, about), "lesson") as Record<string, unknown[]>, langs);
     if (items.length) return reviewed(c, items);
-  } catch (e) { console.warn("Whole-lesson generation failed, falling back to per-activity calls", e); }
+  } catch (e) { log.warn("lesson", "whole-lesson generation failed, falling back to per-activity calls", e); }
   // Fallback for small local models that struggle with the full schema.
   const items: Item[] = [];
   let lastError: unknown;
@@ -122,7 +124,7 @@ const SECOND_LOOK_S = 30;
 
 /** Indexes of the exercises a second look calls wrong (both checks run at once); a check that fails, or rejects over half, flags nothing. */
 async function flagged(c: Parameters<typeof checkPrompt>[0], items: Item[], text = ""): Promise<Set<number>> {
-  const quiet = <T>(p: Promise<T>) => p.catch((e) => { console.warn("Second look failed, keeping the exercises as written", e); return null; });
+  const quiet = <T>(p: Promise<T>) => p.catch((e) => { log.warn("lesson", "second look failed, keeping the exercises as written", e); return null; });
   const solve = solvePrompt(c, items, text);
   const [checked, solved] = await Promise.all([
     quiet(generate(checkSchema, reviewSystem, checkPrompt(c, items, text), "check", undefined, undefined, SECOND_LOOK_S)),
@@ -146,7 +148,7 @@ export function loadLesson(enrollmentId: number, c: LessonContext, fresh = false
   if (!fresh && inflight.has(k)) return inflight.get(k)!;
   const p = (async () => {
     const cached = fresh ? null : await getCached<Item[]>(enrollmentId, c.step.id);
-    if (cached) return cached.filter((it) => it.kind !== "choice" || !givesAway(it.prompt, it.options, it.answer)); // cached before the check
+    if (cached) return cached.filter((it) => it.kind !== "choice" || !givesAway(it.prompt, it.options, it.answer, c.course.iso)); // cached before the check
     const mistakes = (await listMistakes<Item>(enrollmentId, MISTAKES_IN_PROMPT)).map((m) => mistakeLine(m.item)).filter((x): x is string => !!x);
     const pid = await enrollmentProfile(enrollmentId);
     const items = await generateItems(c, mistakes, pid === null ? [] : await learnerFacts(pid));
@@ -256,7 +258,7 @@ export async function loadConjugation(c: Base, prompt: string): Promise<Item[]> 
   const ask = (xs: typeof asks) => generate(formsSchema(xs.length), systemPrompt(c), formsPrompt(c.course.name, xs), "practice").then((r) => r.forms);
   // The second answer gets the list reversed: a different prompt, so a deterministic model isn't simply asked twice.
   const [a, b] = await Promise.all([ask(asks), ask([...asks].reverse()).then((f) => f.reverse())]);
-  const items = crossChecked(asks, a, b, prompt);
+  const items = crossChecked(asks, a, b, prompt, c.course.iso);
   if (!items.length) throw new Error("The AI's verb forms didn't agree. Try again.");
   return items;
 }
@@ -271,7 +273,7 @@ const looseTurn = turnSchema.extend({ correction: z.string().catch(""), translat
 
 /** The character's next turn; also corrects the learner's last message. Empty history = opening line.
  *  `opts.rules` add lines to the system prompt (drills); `opts.keep` caps how many past messages the prompt carries. */
-export async function chatTurn(c: Base & { about?: string[] }, ch: Character, topic: { goal: string }, history: ChatMsg[], opts: { rules?: string[]; keep?: number } = {}) {
+export async function chatTurn(c: Base & { about?: string[]; cue?: string }, ch: Character, topic: { goal: string }, history: ChatMsg[], opts: { rules?: string[]; keep?: number } = {}) {
   const native = langEn(c.native);
   const free = topic.goal.startsWith(FREE_GOAL);
   const sent = history.filter((m) => m.from === "me").length;
@@ -284,6 +286,7 @@ export async function chatTurn(c: Base & { about?: string[] }, ch: Character, to
       // A free topic is the learner's own; the job in the persona must not pull it back into a work scene (a landlord asking about rent in a football chat).
       ? `${personaInPrompt(ch, "Your personality: ")} The learner picked the topic, so this is a casual chat between two people, not a scene from your job. Keep your personality and manner, but never bring up your work, customers, place or tasks unless the learner does. Topic: ${goalInPrompt(ch, topic.goal.slice(FREE_GOAL.length))}.`
       : `${personaInPrompt(ch)} The learner's goal: ${goalInPrompt(ch, topic.goal)}.`,
+    c.cue ? `The learner has earned these new things you may share when it fits: ${c.cue}` : "",
     c.about?.length ? `You have talked with this learner before and remember: ${c.about.join(" ")} Where it fits the chat, ask about one of these or link the topic to it, one thing at a time; never list what you know.` : "",
     `Stay in character. \`reply\`: ${c.course.name} only, 1–2 short sentences suited to ${c.level}, in your own manner. Always ${c.course.name}, even when the learner or the goal is written in another language. \`translation\`: translate the complete reply into ${native}; do not repeat the ${c.course.name} text.`,
     free
@@ -387,14 +390,46 @@ export function lessonWord(enrollmentId: number, c: Base, word: string, sentence
 // ---- Tutor call: the tutor's reply to one event ----
 
 /** With `onText` the reply streams (SPR-13); see generateStream. */
-export function tutorTurn(c: Base & { about?: string[]; coach?: string }, ch: Character, unit: Unit, history: TutorMsg[], notes: string, event: TutorEvent, screen = "",
+export function tutorTurn(c: Base & { about?: string[]; coach?: string; cue?: string }, ch: Character, unit: Unit, history: TutorMsg[], notes: string, event: TutorEvent, screen = "",
   onText?: (raw: string) => boolean) {
   const system = tutorSystem({
     name: ch.name, persona: ch.persona, target: c.course.name, native: langEn(c.native), level: c.level,
-    unit: unit.title, words: unitWords(unit), grammar: unitGrammar(unit), about: c.about ?? [], custom: ch.custom,
+    unit: unit.title, words: unitWords(unit), grammar: unitGrammar(unit), about: c.about ?? [], cue: c.cue, custom: ch.custom,
   });
-  const prompt = tutorPrompt(inlineName(ch), history, notes, event, screen, c.coach);
+  const prompt = tutorPrompt(inlineName(ch), history, notes, event, screen, c.coach, langEn(c.native));
   return onText ? generateStream(tutorSchema, system, prompt, "tutor", onText, looseTutor) : generate(tutorSchema, system, prompt, "tutor", undefined, looseTutor);
+}
+
+/** Hands-free end-of-call recap (#32): the session's corrections as 1–3 short sentences in the learner's native language,
+ *  to be said aloud before the result screen. Empty when there is nothing to recap; a failed call throws, and the caller
+ *  keeps the on-screen corrections list. */
+export const RECAP_MAX = 200; // characters: a recap is heard, not read, so it stays short even when the model rambles
+export async function callRecap(native: string, fixes: string[]) {
+  const list = fixes.filter(Boolean).slice(-8); // a long call need not repeat every slip; the newest few are the useful ones
+  if (!list.length) return "";
+  const text = await generatePlain(
+    `You close a language lesson. Write 1-2 short sentences in ${langEn(native)}, to be said aloud to the learner: the most useful corrections from this session, warmly and specifically. No greeting, no list, no bullet points, no new teaching, and do not address the learner as if they had just spoken.`,
+    `Corrections from this session:\n${list.map((f) => `- ${f}`).join("\n")}`,
+    "tutor",
+  );
+  return cutLine(text.trim().replace(/\s+/g, " "), RECAP_MAX);
+}
+
+// ---- Story moments (#225): the next unlocked cue joins the persona prompt at the start of a talk ----
+
+/** The next story moment the learner has unlocked but not yet shared, as one cue for the persona prompt; "" when there is none.
+ *  Read once when the talk/call starts, and that cue counts as shared: `seen` moves past it, forward-only, so the next
+ *  talk picks the next moment. A custom tutor's package is untrusted, so its cue is fenced like its persona. */
+export async function storyCue(profileId: number | null | undefined, characterId: string, ch: Character): Promise<string> {
+  if (!profileId || !ch.story?.length) return "";
+  try {
+    const rel = await relationshipFor(profileId, characterId);
+    const seen = Math.max(0, rel?.seen ?? 0);
+    const moment = nextMoment(levelOf(rel?.xp ?? 0), seen, ch.story);
+    if (!moment) return "";
+    await markMomentsSeen(profileId, characterId, seen + 1);
+    return storyInPrompt(ch, moment.text);
+  } catch (e) { log.error("relationship", "story cue failed", e); return ""; }
 }
 
 // ---- Profile memory (SPR-22): after a conversation, keep what is worth knowing about the learner ----
@@ -406,20 +441,21 @@ export async function learnerFacts(profileId: number): Promise<string[]> {
     const picked = pickMemories(await listMemories(profileId));
     await markMemoriesUsed(picked.map((m) => m.id));
     return picked.map((m) => m.text);
-  } catch (e) { console.error("memory", e); return []; }
+  } catch (e) { log.error("memory", "failed", e); return []; }
 }
 
 /** Background work after a finished call or chat; resolves to the number of new facts (for a toast).
+ *  `characterId` tags what is added with the character it came from; null/undefined keeps it in the shared pool (a rehearsal is a role, not the learner).
  *  Never throws: a lost memory must not break the lesson. */
-export async function rememberSession(profileId: number, native: string, source: MemorySource, otherName: string, lines: { from: "me" | "other"; text: string }[]) {
+export async function rememberSession(profileId: number, native: string, source: MemorySource, otherName: string, lines: { from: "me" | "other"; text: string }[], characterId?: string | null) {
   try {
     if (!lines.some((l) => l.from === "me") || !(await memoryOn(profileId))) return 0;
     const saved = await listMemories(profileId);
     const raw = await generate(memorySchema, memorySystem(langEn(native)), memoryPrompt(saved, lines, otherName), "memory", undefined, looseMemory);
     const ops = cleanOps(saved, raw);
-    await applyMemoryOps(profileId, source, ops);
+    await applyMemoryOps(profileId, source, ops, characterId);
     return ops.add.length;
-  } catch (e) { console.error("memory", e); return 0; }
+  } catch (e) { log.error("memory", "failed", e); return 0; }
 }
 
 // ---- Practice together: one call per unit, cached ----

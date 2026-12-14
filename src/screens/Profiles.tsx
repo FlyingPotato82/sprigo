@@ -5,12 +5,13 @@ import { Icon } from "../icons";
 import { useApp } from "../store";
 import { languages } from "../i18n";
 import * as db from "../db";
+import { log } from "../devlog";
 import type { Profile } from "../db";
 import { levelRange, type Course } from "../course";
 
 const COLORS = ["#12b886", "#4c6ef5", "#b07cf0", "#f4862a", "#e91e63", "#00b8a9", "#f5b014", "#5c6bc0"];
 // ponytail: fixed list of native languages the AI can translate into; extend when someone asks.
-export const NATIVE = ["en", "tr", "de", "fr", "es", "hu", "pl", "it", "pt", "ro", "nl", "ru", "ar", "ja", "ko", "zh"];
+export const NATIVE = ["en", "tr", "de", "fr", "es", "hu", "pl", "it", "pt", "ro", "nl", "ru", "ar", "fa", "ja", "ko", "zh"];
 const gap = (g: string) => ({ "--od-gap": g }) as React.CSSProperties;
 
 export function useLangName() {
@@ -137,7 +138,7 @@ function DeleteSheet({ p, onDeleted }: { p: Profile; onDeleted: () => void }) {
   const remove = async () => {
     setBusy(true);
     try { await db.deleteProfile(p.id); closeSheet(); onDeleted(); toast(t("profiles.deleted", { name: p.name })); }
-    catch (e) { console.error(e); toast(t("profiles.deleteFailed")); }
+    catch (e) { log.error("profiles", "delete failed", e); toast(t("profiles.deleteFailed")); }
     finally { setBusy(false); }
   };
   return <>

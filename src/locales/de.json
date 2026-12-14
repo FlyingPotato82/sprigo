@@ -517,6 +517,12 @@
       }
     },
     "pickTopic": "Worüber möchtest du mit {{name}} sprechen?",
+    "levelRing": "{{name}}, Level {{level}}",
+    "levelRingProgress": "{{xp}} von {{need}} XP bis zum nächsten Level",
+    "levelUp": "{{name}} hat Level {{level}} erreicht!",
+    "storyTitle": "Deine Geschichte mit {{name}}",
+    "storyEmpty": "Noch nichts. Sprich mit {{name}}, um deine Geschichte zu beginnen.",
+    "storyNew": "Neu",
     "ownTopic": "Oder schreibe ein eigenes Thema",
     "ownTopicPlaceholder": "z. B. eine Geburtstagsfeier planen",
     "start": "Start",
@@ -547,6 +553,12 @@
     "briefWhoPlaceholder": "z. B. mein Vermieter",
     "briefAbout": "Worüber?",
     "briefAboutPlaceholder": "z. B. die Heizung, die immer noch kaputt ist",
+    "briefReference": "Referenzmaterial (optional)",
+    "briefReferencePlaceholder": "Füge eine Stellenanzeige, eine Agenda oder einen Plan ein — die Details, die er kennen sollte.",
+    "referenceTrimmed": "Auf {{max}} Zeichen gekürzt.",
+    "referenceRemove": "Referenzmaterial entfernen",
+    "referencePdf": "PDF auswählen",
+    "referencePdfBusy": "PDF wird gelesen…",
     "briefFormality": "Wie sprecht ihr miteinander?",
     "formalityCasual": "Locker",
     "formalityNeutral": "Neutral",
@@ -668,6 +680,9 @@
     "edit": "Bearbeiten",
     "betaUpdates": "Beta-Updates",
     "betaUpdatesDesc": "Testversionen vor allen anderen erhalten. Sie können Fehler haben; reguläre Versionen bekommst du weiterhin.",
+    "devMode": "Developer mode",
+    "devModeDesc": "Writes a local log of tutor calls, chats and app events to the data folder, so a problem can be looked at afterwards. Nothing is sent anywhere; files are deleted after 14 days.",
+    "devModeUnlocked": "Developer mode unlocked",
     "usage": {
       "title": "Token-Nutzung",
       "details": "Details",
@@ -693,7 +708,32 @@
         "garden": "Garten-Notizen",
         "title": "Titel"
       }
-    }
+    },
+    "surveys": "Nach Umfragen sehen",
+    "surveysDesc": "Wenn du den Lernbildschirm öffnest, fragt Sprigo nach höchstens einer kurzen Frage und zeigt sie dort. Ausschalten, damit diese Anfrage nie rausgeht.",
+    "sendFeedback": "Feedback",
+    "sendFeedbackDesc": "Eine Idee, ein Fehler, etwas Fehlendes. Anonym, und nur gesendet, wenn du auf Senden drückst."
+  },
+  "devLogs": {
+    "title": "Logs",
+    "open": "Open the logs",
+    "talk": "Tutor calls",
+    "app": "App",
+    "loading": "Loading…",
+    "empty": "No logs yet. With Developer mode on, a call or a chat writes one here.",
+    "emptyFile": "This file has no events.",
+    "failed": "That didn't work: {{error}}",
+    "openFolder": "Show in folder",
+    "copy": "Copy file",
+    "copied": "Copied to the clipboard",
+    "copyFailed": "Could not copy the file",
+    "back": "Back",
+    "deleteAll": "Delete all",
+    "deleteConfirm": "Every log file is deleted. This can't be undone.",
+    "deleted": "All logs deleted",
+    "truncated": "This file is large: showing the last {{shown}} of {{size}}.",
+    "capped": "Only the newest {{events}} events are shown.",
+    "raw": "Raw JSON"
   },
   "rail": {
     "label": "Fortschritt",
@@ -836,6 +876,7 @@
     "failed": "Die Lektion konnte nicht erstellt werden",
     "retry": "Erneut versuchen",
     "openSettings": "KI-Einstellungen",
+    "onComputer": "Die KI-Einstellungen sind auf deinem Computer.",
     "empty": "Diese Lektion hat keine Übungen.",
     "regenerate": "Neue Übungen erstellen",
     "thinking": "Denkt nach…",
@@ -1082,6 +1123,11 @@
     "corrections": "Korrekturen aus dieser Stunde",
     "transcriptOn": "Transkript anzeigen",
     "transcriptOff": "Transkript ausblenden",
+    "handsfree": "Freihändig",
+    "handsfreeHint": "Freihändig: sprich einfach. Befehle: „repeat“, „slower“, „stop“, „what does … mean“.",
+    "handsfreeMuted": "Freihändig: Das Mikrofon ist stumm — tippe es an, um zu sprechen.",
+    "handsfreeLeft": "noch {{time}}",
+    "micChecking": "Mikrofon wird geprüft…",
     "noMessages": "Noch keine Nachrichten",
     "practice": "Gemeinsam üben",
     "practiceClose": "Übung schließen",
@@ -1411,5 +1457,35 @@
         "desc": "Dir gehen nie die Worte aus."
       }
     }
+  },
+  "feedback": {
+    "open": "Schreiben",
+    "title": "Feedback senden",
+    "kind": "Was für eine Art?",
+    "feature": "Idee",
+    "bug": "Fehler",
+    "other": "Anderes",
+    "placeholder": "Was würde Sprigo besser machen? Was ist schiefgelaufen?",
+    "counter": "{{n}}/{{max}}",
+    "anonymous": "Anonym. Gesendet werden nur dieser Text, App-Version, Plattform und Sprache.",
+    "send": "Senden",
+    "sending": "Wird gesendet…",
+    "sent": "Danke!",
+    "sentDesc": "Dein Feedback ist unterwegs. Es hilft, Sprigo besser zu machen.",
+    "close": "Schließen",
+    "error": "Senden fehlgeschlagen. Prüfe deine Verbindung und versuche es erneut.",
+    "empty": "Schreib zuerst ein paar Worte.",
+    "tooLong": "Bleib unter {{max}} Zeichen.",
+    "github": "Lieber GitHub? Issue eröffnen",
+    "survey": {
+      "title": "Eine kurze Frage",
+      "dismiss": "Jetzt nicht",
+      "collapse": "Einklappen",
+      "send": "Antwort senden",
+      "thanks": "Danke für deine Antwort.",
+      "comment": "Noch etwas ergänzen? (Optional)",
+      "rejected": "Der Server hat diese Antwort nicht angenommen. Versuch es später erneut."
+    },
+    "rejected": "Der Server hat diese Nachricht nicht angenommen. Kürze sie, oder eröffne ein Issue auf GitHub."
   }
 }

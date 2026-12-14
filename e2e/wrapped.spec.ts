@@ -1,6 +1,6 @@
 // Year in Review (1.17): the window (Dec 1 – Jan 7), the once-per-year auto-open, the entry card and the deck's
 // keyboard navigation. The date is pinned with page.clock, as the weekly report test does (e2e/app.spec.ts).
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures/test";
 import { ANSWER, BANK, PAIRS, mockOllama } from "./mockAi";
 
 test.beforeEach(async ({ page }) => { await mockOllama(page); });

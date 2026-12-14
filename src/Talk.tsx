@@ -10,9 +10,10 @@ import { sttReady } from "./stt";
 import { Face, type FaceState } from "./face/Face";
 import { CHAT_MAX_TURNS as CHAT_TURNS, CHAT_MIN_TURNS, FREE_GOAL, type Character, type Talk } from "./characters";
 import { inlineName, isTutorId, remembersLearner } from "./tutors";
-import { avoidancePass, chatTurn, debrief, learnerFacts, loadStory, rehearseTurn, rememberSession, translateReply, type ChatMsg, type Story as StoryData } from "./lessons";
+import { avoidancePass, chatTurn, debrief, learnerFacts, loadStory, rehearseTurn, rememberSession, storyCue, translateReply, type ChatMsg, type Story as StoryData } from "./lessons";
 import { translationFor } from "./activities";
 import { REHEARSE_LONG, type Debrief } from "./rehearsal";
+import { dirOf } from "./textDir";
 import * as db from "./db";
 import { recordSession, today, xpMult } from "./progress";
 import { FREE_CONTEXT, summarize, type Conditions, type Utterance } from "./speech";
@@ -23,6 +24,8 @@ import { storyId, type Cefr } from "./course";
 import { SpeakButton } from "./SpeakButton";
 import { scoreTurn, type TurnScore } from "./turnScore";
 import { ScoreBadge, ScoreSummary } from "./ScoreBadge";
+import { openTalk, noTalk } from "./talklog";
+import type { TalkLog } from "./devlog";
 import type { ScoreItem } from "./scoreSummary";
 
 const gap = (g: string) => ({ "--od-gap": g }) as React.CSSProperties;
@@ -71,13 +74,17 @@ export function Loading({ title }: { title: string }) {
 export function Failed({ msg, retry, quit }: { msg: string; retry: () => void; quit: () => void }) {
   const { t } = useTranslation();
   const { go } = useApp();
+  // The phone has no AI tab (src/screens/Settings.tsx), so "AI settings" would be a dead end there.
+  const onComputer = db.isCompanion && !db.isWeb;
   return (
     <div className="result-wrap" role="alert">
       <h2 style={{ fontSize: "var(--fs-24)", fontWeight: 900 }}>{t("ai.failed")}</h2>
       <p className="muted small" style={{ maxWidth: 480, overflowWrap: "anywhere" }}>{msg}</p>
       <div className="od-row" style={gap("var(--s-4)")}>
         <button className="btn btn-primary" onClick={retry}>{t("ai.retry")}</button>
-        <button className="btn btn-ghost" onClick={() => { quit(); go("settings"); }}>{t("ai.openSettings")}</button>
+        {onComputer
+          ? <span className="muted small">{t("ai.onComputer")}</span>
+          : <button className="btn btn-ghost" onClick={() => { quit(); go("settings"); }}>{t("ai.openSettings")}</button>}
       </div>
     </div>
   );
@@ -216,12 +223,12 @@ export function Story({ level, unit: unitId }: { level: Cefr; unit: string }) {
     footer = <><span /><button className="btn btn-primary" onClick={quit}>{t("lesson.end")}</button></>;
   } else {
     body = <>
-      <h2 className="ex-title" lang={lang}>{story.title}</h2>
+      <h2 className="ex-title" lang={lang} dir={dirOf(lang)}>{story.title}</h2>
       <div className="chat">
         {story.lines.slice(0, lastLine + 1).map((l, li) => (
           <SpeakButton key={li} className="bubble story-line" text={l.text} lang={lang} onClick={() => setShown((s) => new Set(s).add(li))}>
             <b className="small" style={{ color: "var(--blue)" }}>{l.speaker}</b>
-            <span><Words text={l.text} lang={lang} /></span>
+            <span dir={dirOf(lang)}><Words text={l.text} lang={lang} /></span>
             {shown.has(li) && <small>{l.translation}</small>}
           </SpeakButton>
         ))}
@@ -237,7 +244,7 @@ export function Story({ level, unit: unitId }: { level: Cefr; unit: string }) {
               setSel(oi);
             }} onDoubleClick={() => { if (finePointer() && !checked && picked.current === oi) check(); }}
               className={`opt ${checked ? (oi === q.answer ? "correct" : oi === sel ? "wrong" : "") : oi === sel ? "sel" : ""}`}>
-              <span className="opt-num">{oi + 1}</span><span lang={lang}>{o}</span>
+              <span className="opt-num">{oi + 1}</span><span lang={lang} dir={dirOf(lang)}>{o}</span>
             </button>
           ))}
         </div>
@@ -280,7 +287,7 @@ function DebriefCard({ d, r, turns, items }: { d: Debrief; r: Result; turns: str
         {d.stuck.length ? d.stuck.map((x, i) => (
           <div className="card" key={i}>
             <b className="small" style={{ color: "var(--blue)" }}>{t("roleplay.turnN", { n: x.turn + 1 })}</b>
-            <p className="muted small" lang={lang}>“{turns[x.turn]}”</p>
+            <p className="muted small" lang={lang} dir={dirOf(lang)}>“{turns[x.turn]}”</p>
             <p>{x.moment}</p><p className="muted small">{x.why}</p>
           </div>
         )) : <p className="muted">{t("roleplay.debriefSmooth")}</p>}
@@ -289,7 +296,7 @@ function DebriefCard({ d, r, turns, items }: { d: Debrief; r: Result; turns: str
           <div className="od-row" style={{ ...gap("var(--s-3)"), flexWrap: "wrap" }}>
             {d.phrases.map((p, i) => (
               <button key={i} className="word-chip" disabled={saved.has(i)} aria-pressed={saved.has(i)} onClick={() => save(i)} title={p.translation} style={{ textAlign: "start" }}>
-                <Icon name={saved.has(i) ? "check" : "book"} /><span lang={lang}>{p.text}</span><span className="muted small">{p.translation}</span>
+                <Icon name={saved.has(i) ? "check" : "book"} /><span lang={lang} dir={dirOf(lang)}>{p.text}</span><span className="muted small">{p.translation}</span>
               </button>
             ))}
           </div>
@@ -328,7 +335,7 @@ function Rounds({ stats }: { stats: RoundStat[] }) {
 export function Chat({ talk, ch }: { talk: Talk; ch: Character }) {
   const { who, topic, voice, rehearse, drill } = talk;
   const { t } = useTranslation();
-  const { course, enrollment, profile, s, setS, gainXp, toast } = useApp();
+  const { course, enrollment, profile, s, setS, gainXp, toast, ai, reloadRelationships } = useApp();
   const name = rehearse ? rehearse.who : ch.name;
   const lang = course?.iso ?? "en";
   const [voicing, setVoicing] = useState<number | null>(null); // AI message being spoken (or its voice being made)
@@ -343,6 +350,8 @@ export function Chat({ talk, ch }: { talk: Talk; ch: Character }) {
   const [msgs, setMsgs] = useState<ChatMsg[]>([]);
   // Loaded once per chat; a rehearsal does not use (or mark as used) the learner's facts.
   const about = useMemo(() => (profile && !rehearse ? learnerFacts(profile.id) : Promise.resolve([])), [profile?.id]);
+  // #225: the next unlocked story moment joins the persona prompt, read once per chat (a rehearsal is a role, not the character).
+  const cue = useMemo(() => (rehearse ? Promise.resolve("") : storyCue(profile?.id, who, ch)), [profile?.id]);
   const [busy, setBusy] = useState(true);
   const [err, setErr] = useState("");
   const [text, setText] = useState("");
@@ -357,6 +366,16 @@ export function Chat({ talk, ch }: { talk: Talk; ch: Character }) {
   const live = useRef({ scoreOn: s.scoreOn, profileId: profile?.id ?? null, enrollmentId: enrollment?.id ?? null });
   useEffect(() => { live.current = { scoreOn: s.scoreOn, profileId: profile?.id ?? null, enrollmentId: enrollment?.id ?? null }; });
   const talkId = useMemo(() => crypto.randomUUID(), []); // this talk's rows, so the end summary can read them back (#224)
+  // Developer log (#232, step 4): this chat's or rehearsal's own JSONL file. Opened on mount, not in render
+  // (StrictMode renders twice), and closed on unmount.
+  const dev = useRef<TalkLog>(noTalk);
+  useEffect(() => {
+    dev.current = openTalk(talkId, {
+      source: rehearse ? "rehearsal" : "chat", character: name, course: course?.name, level: enrollment?.level,
+      native: profile?.native_lang, provider: ai?.provider, model: ai?.model,
+    });
+    return () => dev.current.close();
+  }, []);
   const ending = useRef(false); // finish once: double click, Enter
   const total = drill ? drill.minutes * 60 : 0;
   const [left, setLeft] = useState(total); // drill: seconds of talk left
@@ -388,6 +407,7 @@ export function Chat({ talk, ch }: { talk: Talk; ch: Character }) {
       if (!x) return; // a failed score only leaves the line unrated
       if (!live.current.scoreOn || live.current.profileId !== profileId) return; // withdrawn or another profile: drop it
       setScores((m) => ({ ...m, [i]: x }));
+      dev.current.event("score", { index: i, ...x }); // the line's text is already in its `turn`
       void db.saveTurnScore({ profileId, enrollmentId, source: rehearse ? "rehearsal" : "chat", talkId, turnIndex: i, character: name, text, score: x }).catch(() => {});
     });
   };
@@ -404,16 +424,18 @@ export function Chat({ talk, ch }: { talk: Talk; ch: Character }) {
         const r = await rehearseTurn({ course, level: enrollment.level, native: profile.native_lang }, rehearse, history);
         if (ending.current) return; // the session ended while the reply was on its way (a drill's time ran out)
         setMsgs([...history, { from: "ai", text: r.reply, translation: r.translation }]);
+        dev.current.event("reply", { who: "tutor", say: r.reply, translation: r.translation });
         say(r.reply, history.length);
         const last = history[history.length - 1];
         if (last?.from === "me") rate(last.text, history.length - 1, history[history.length - 2]?.text);
         return;
       }
-      const r = await chatTurn({ course, level: enrollment.level, native: profile.native_lang, about: await about }, ch, topic, history,
+      const r = await chatTurn({ course, level: enrollment.level, native: profile.native_lang, about: await about, cue: await cue }, ch, topic, history,
         drill ? { rules: drillRules(drill), keep: DRILL_KEEP } : {});
       if (ending.current) return;
       const fixed = history.map((m, i) => i === history.length - 1 && m.from === "me" ? { ...m, correction: r.correction.trim() || undefined } : m);
       setMsgs([...fixed, { from: "ai", text: r.reply, translation: r.translation }]);
+      dev.current.event("reply", { who: "tutor", say: r.reply, translation: r.translation, correction: r.correction, goalReached: r.goal_reached });
       say(r.reply, fixed.length);
       // The reply shows at once; a missing or echoed translation is patched in when the extra pass lands.
       void translationFor(r.reply, r.translation, () => translateReply({ course, level: enrollment.level, native: profile.native_lang }, r.reply), course.iso === profile.native_lang)
@@ -423,7 +445,7 @@ export function Chat({ talk, ch }: { talk: Talk; ch: Character }) {
       if (last?.from === "me") rate(last.text, history.length - 1, history[history.length - 2]?.text);
       // The prompt holds the goal back too; this guards models that wrap up early anyway.
       if (r.goal_reached && history.filter((m) => m.from === "me").length >= CHAT_MIN_TURNS) setGoal(true);
-    } catch (e) { setErr((e as Error).message); setMsgs(history); }
+    } catch (e) { dev.current.event("error", { where: rehearse ? "rehearsal" : "chat", message: (e as Error).message }); setErr((e as Error).message); setMsgs(history); }
     finally { setBusy(false); }
   };
   const opened = useRef(false); // StrictMode runs effects twice; open the scene once
@@ -445,12 +467,23 @@ export function Chat({ talk, ch }: { talk: Talk; ch: Character }) {
     const v = (said ?? text).trim();
     if (!v || busy || ending.current) return;
     setText("");
+    dev.current.event("turn", { who: "learner", index: msgs.length, via: said === undefined ? "text" : "voice", text: v });
     turn([...msgs, { from: "me", text: v }]);
+  };
+  /** The character's own XP (#225): the session's XP once the talk finishes, never a drill (practice, not a relationship). */
+  const awardCharacter = (xp: number) => {
+    if (drill || !profile || !xp) return;
+    void db.addCharacterXp(profile.id, who, xp)
+      .then((rel) => {
+        if (rel?.leveledUp) toast(t("roleplay.levelUp", { name: ch.name, level: rel.level }));
+        return reloadRelationships(); // the card's ring and "New" mark read this
+      })
+      .catch(() => {}); // background: a lost award must not break the end screen
   };
   const remember = () => {
     // ponytail: only free-topic chats and rehearsals, never drills; in a scene the learner plays a role, so "I'm a doctor" is not about them.
     // An imported tutor's package is not the learner's: it must not write their memory (M5).
-    if (profile && !drill && remembersLearner(ch) && (rehearse || topic.goal.startsWith(FREE_GOAL))) void rememberSession(profile.id, profile.native_lang, "chat", rehearse ? name : inlineName(ch), msgs.map((m) => ({ from: m.from === "me" ? "me" : "other", text: m.text })))
+    if (profile && !drill && remembersLearner(ch) && (rehearse || topic.goal.startsWith(FREE_GOAL))) void rememberSession(profile.id, profile.native_lang, "chat", rehearse ? name : inlineName(ch), msgs.map((m) => ({ from: m.from === "me" ? "me" : "other", text: m.text })), rehearse ? null : who)
       .then((n) => { if (n) toast(t("memory.saved", { count: n })); });
   };
   const turns = msgs.filter((m) => m.from === "me").map((m) => m.text);
@@ -464,12 +497,13 @@ export function Chat({ talk, ch }: { talk: Talk; ch: Character }) {
       const xp = (mine * 5 + 10) * xpMult(s);
       setS((s) => recordSession(s, { xp, gems: 0, kind: "practice" }, today()));
       gainXp(xp);
+      awardCharacter(xp);
       sfx("done");
       setDeb(d);
       setResult({ xp, gems: 0 });
       remember();
       saveSpeech();
-    } catch (e) { ending.current = false; setErr((e as Error).message); }
+    } catch (e) { ending.current = false; dev.current.event("error", { where: "debrief", message: (e as Error).message }); setErr((e as Error).message); }
     finally { setBusy(false); }
   };
   const finish = () => {
@@ -478,6 +512,7 @@ export function Chat({ talk, ch }: { talk: Talk; ch: Character }) {
     const clean = msgs.filter((m) => m.from === "me" && !m.correction).length;
     const xp = (mine * 5 + clean * 5 + (goal ? 20 : 0)) * xpMult(s), gems = goal ? 10 : 0;
     if (xp) { setS((s) => recordSession(s, { xp, gems, kind: "practice" }, today())); gainXp(xp); } // a drill can time out with nothing said
+    awardCharacter(xp);
     if (drill) stopSpeaking();
     sfx("done");
     setResult({ xp, gems });
@@ -532,12 +567,12 @@ export function Chat({ talk, ch }: { talk: Talk; ch: Character }) {
       <div className="chat">
         {msgs.map((m, i) => m.from === "ai" ? (
           <button key={i} className="bubble" lang={lang} aria-busy={voicing === i} onClick={() => { say(m.text, i); setOpen((s) => new Set(s).add(i)); }}>
-            <span>{m.text}</span>{open.has(i) && <small>{m.translation || t("roleplay.noTranslation")}</small>}
+            <span dir={dirOf(lang)}>{m.text}</span>{open.has(i) && <small>{m.translation || t("roleplay.noTranslation")}</small>}
             {voicing === i && <small className="voicing gen-pulse" role="status"><Icon name="headphones" /> {engine ? t("ai.speakingWith", { engine: t(`voice.engine.${engine}`) }) : t("ai.speaking")}</small>}
           </button>
         ) : (
           <div key={i} className="bubble me" lang={lang}>
-            <span>{m.text}</span>{m.correction && <small className="fix"><Icon name="spark" /> {m.correction}</small>}
+            <span dir={dirOf(lang)}>{m.text}</span>{m.correction && <small className="fix"><Icon name="spark" /> {m.correction}</small>}
             {scores[i] && <ScoreBadge score={scores[i]} corrected={!!m.correction} />}
           </div>
         ))}
@@ -554,7 +589,7 @@ export function Chat({ talk, ch }: { talk: Talk; ch: Character }) {
         ? <><span className="muted small">{t("roleplay.callHint")}</span>{mine > 0 ? <button className="btn btn-ghost" disabled={busy} onClick={end}>{endLabel}</button> : <span />}</>
         : <><span className="muted small">{t("roleplay.tapHint")}</span><button className="btn btn-primary" disabled={busy} onClick={finish}>{t("lesson.finish")}</button></>
       : <>
-        <input className="input" style={{ flex: 1, fontSize: "var(--fs-17)" }} lang={lang} value={text} autoFocus aria-label={t("roleplay.message")} placeholder={t("roleplay.placeholder")}
+        <input className="input" style={{ flex: 1, fontSize: "var(--fs-17)" }} lang={lang} dir={dirOf(lang) && "auto"} value={text} autoFocus aria-label={t("roleplay.message")} placeholder={t("roleplay.placeholder")}
           onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") send(); }} />
         <span className="od-row" style={gap("var(--s-4)")}>
           {mine > 0 && <button className="btn btn-ghost" disabled={busy} onClick={end}>{endLabel}</button>}

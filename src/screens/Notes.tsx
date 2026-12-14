@@ -5,12 +5,14 @@ import { useTranslation } from "react-i18next";
 import { Icon } from "../icons";
 import { useApp } from "../store";
 import * as db from "../db";
+import { log } from "../devlog";
 import { today } from "../progress";
 import { JOURNAL_MAX, NOTE_MAX, cleanEntry, snippet } from "../notes";
 import { levelsOf, unitRef, type Cefr, type CourseLevel } from "../course";
 import { checkWriting } from "../lessons";
 import type { Feedback } from "../writing";
 import { useLangName } from "./Profiles";
+import { dirOf } from "../textDir";
 
 const gap = (g: string) => ({ "--od-gap": g }) as React.CSSProperties;
 
@@ -63,13 +65,13 @@ function Journal() {
     loadedDay.current = day;
     if (rolled || cleanEntry(text) === saved) { setText(stored); setSaved(stored); }
   });
-  useEffect(() => { if (!sheet) load().catch((e) => console.error("journal", e)); }, [profile!.id, day, !sheet]);
+  useEffect(() => { if (!sheet) load().catch((e) => log.error("journal", "load failed", e)); }, [profile!.id, day, !sheet]);
 
   const clean = cleanEntry(text);
   const save = async () => {
     setBusy(true);
     try { await db.saveJournalEntry(profile!.id, day, text); setSaved(clean); toast(t("notes.saved")); await load(); }
-    catch (e) { toast(t("notes.saveFailed")); console.error("journal", e); }
+    catch (e) { toast(t("notes.saveFailed")); log.error("journal", "save failed", e); }
     finally { setBusy(false); }
   };
   const check = async () => {
@@ -78,7 +80,7 @@ function Journal() {
     try {
       const fb = await checkWriting({ course, level: enrollment.level, native: profile!.native_lang }, t("notes.entryLabel"), clean);
       openSheet(<CheckSheet fb={fb} lang={course.iso} />);
-    } catch (e) { console.warn("check", e); setErr(t("notes.checkFailed")); }
+    } catch (e) { log.warn("check", "failed", e); setErr(t("notes.checkFailed")); }
     finally { setBusy(false); }
   };
   const past = entries.filter((e) => e.day !== day);
@@ -146,7 +148,7 @@ function UnitNotes() {
   const [notes, setNotes] = useState<Record<string, string>>({});
   const load = () => enrollment ? db.listUnitNotes(enrollment.id).then((list) => setNotes(Object.fromEntries(list.map((n) => [n.unit_ref, n.text])))) : Promise.resolve();
   // Same as the journal: a sheet may have changed a note, so read again once it closes.
-  useEffect(() => { if (!sheet) load().catch((e) => console.error("notes", e)); }, [enrollment?.id, !sheet]);
+  useEffect(() => { if (!sheet) load().catch((e) => log.error("notes", "load failed", e)); }, [enrollment?.id, !sheet]);
 
   if (!course || !enrollment) return <p className="muted small">{t("notes.noCourse")}</p>;
   const rows = levelsOf(course).flatMap((level) => (course.levels[level] as CourseLevel).units.map((unit) => ({ level, unit })));
@@ -160,7 +162,7 @@ function UnitNotes() {
             <button key={ref} className="card row-item" onClick={() => openSheet(<UnitNoteSheet level={level} unitId={unit.id} title={unit.title} />)}>
               <Icon name="pen" />
               <span className="od-field od-fill"><b>{unit.title}</b>
-                <span className="muted small" lang={note ? course.iso : i18n.language}>{note ? snippet(note) : `${level} · ${t("notes.noNote")}`}</span></span>
+                <span className="muted small" lang={note ? course.iso : i18n.language} dir={note ? dirOf(course.iso) : undefined}>{note ? snippet(note) : `${level} · ${t("notes.noNote")}`}</span></span>
             </button>
           );
         })}
@@ -185,7 +187,7 @@ function UnitNoteSheet({ level, unitId, title }: { level: Cefr; unitId: string; 
     <form className="od-stack sheet-wide" style={gap("var(--s-4)")} onSubmit={(e) => { e.preventDefault(); save(); }}>
       <h3>{title}</h3>
       <span className="muted small">{t("notes.unitLabel", { level })}</span>
-      <textarea className="input" rows={6} maxLength={NOTE_MAX} value={text} autoFocus lang={course?.iso}
+      <textarea className="input" rows={6} maxLength={NOTE_MAX} value={text} autoFocus lang={course?.iso} dir={dirOf(course?.iso)}
         aria-label={t("notes.noteLabel", { unit: title })} placeholder={t("notes.notePlaceholder")}
         onChange={(e) => setText(e.target.value)} />
       <div className="od-row" style={gap("var(--s-3)")}>
@@ -207,12 +209,12 @@ function CheckSheet({ fb, lang }: { fb: Feedback; lang: string }) {
       {fb.comment && <p className="small" style={{ margin: 0 }}>{fb.comment}</p>}
       {fb.corrections.length
         ? <ul className="mem-list">{fb.corrections.map((c, i) => (
-            <li key={i}><span className="mem-item"><span><s>{c.original}</s> → <b lang={lang}>{c.corrected}</b>
+            <li key={i}><span className="mem-item"><span><s lang={lang} dir={dirOf(lang)}>{c.original}</s> → <b lang={lang} dir={dirOf(lang)}>{c.corrected}</b>
               <span className="muted small" style={{ display: "block" }}>{c.why}</span></span></span></li>
           ))}</ul>
         : <p className="small" style={{ margin: 0 }}>{t("write.noCorrections")}</p>}
       <div><b className="small">{t("write.rewritten")}</b>
-        <p lang={lang} style={{ margin: "var(--s-2) 0 0", whiteSpace: "pre-wrap" }}>{fb.rewritten}</p></div>
+        <p lang={lang} dir={dirOf(lang)} style={{ margin: "var(--s-2) 0 0", whiteSpace: "pre-wrap" }}>{fb.rewritten}</p></div>
       <button className="btn btn-ghost" onClick={closeSheet}>{t("sheet.close")}</button>
     </div>
   );

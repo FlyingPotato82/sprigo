@@ -1,5 +1,6 @@
 // System notifications via tauri-plugin-notification (desktop has no scheduling, so the app checks the time itself).
 import { isTauri } from "./db";
+import { log } from "./devlog";
 
 /** True if notifications may be shown; asks the OS once. Always false in the browser preview. */
 export async function notifyAllowed() {
@@ -16,5 +17,5 @@ export async function notify(title: string, body: string) {
 export async function keepInBackground(on: boolean) {
   if (!isTauri) return;
   const { invoke } = await import("@tauri-apps/api/core");
-  await invoke("set_background", { on }).catch((e) => console.error("set_background", e));
+  await invoke("set_background", { on }).catch((e) => log.error("set_background", "failed", e));
 }

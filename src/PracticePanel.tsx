@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { Icon } from "./icons";
 import { hideAnswer, type Item } from "./activities";
 import { currentItem, type Answered, type PracticeState, type Topic } from "./practice";
+import { dirOf } from "./textDir";
 
 type Props = {
   pr: PracticeState; topics: Topic[]; loading: boolean; error: string; lang: string;
@@ -31,11 +32,11 @@ export function PracticePanel(p: Props) {
     </div>
   );
   else if (pr.stage === "reading" && pr.set) body = <>
-    <article className="card practice-text" lang={p.lang}><h3>{pr.set.reading.title}</h3><p>{pr.set.reading.text}</p></article>
+    <article className="card practice-text" lang={p.lang} dir={dirOf(p.lang)}><h3>{pr.set.reading.title}</h3><p>{pr.set.reading.text}</p></article>
     <div className="practice-actions"><button className="btn btn-primary" onClick={p.onNext}>{t("tutor.next")}</button></div>
   </>;
   else if (pr.stage === "discussion" && pr.set) body = <>
-    <ol className="practice-questions" lang={p.lang}>
+    <ol className="practice-questions" lang={p.lang} dir={dirOf(p.lang)}>
       {pr.set.discussion.map((q, k) => <li key={k} className={k === pr.i ? "on" : k < pr.i ? "past" : ""} aria-current={k === pr.i ? "step" : undefined}>{q}</li>)}
     </ol>
     <div className="practice-actions"><button className="btn btn-primary" onClick={p.onNext}>{t("tutor.next")}</button></div>
@@ -59,24 +60,24 @@ function Exercise({ it, last, lang, onAnswer, onHint }: { it: Item; last: Answer
   const hint = !last && <button className="btn" onClick={onHint}>{t("tutor.hint")}</button>;
   if (it.kind === "choice") return <>
     <h2 className="ex-title">{it.prompt}</h2>
-    {it.context && <div className="card" lang={lang} style={{ whiteSpace: "pre-wrap", fontWeight: 700, fontSize: "var(--fs-20)" }}>{it.context}</div>}
+    {it.context && <div className="card" lang={lang} dir={dirOf(lang)} style={{ whiteSpace: "pre-wrap", fontWeight: 700, fontSize: "var(--fs-20)" }}>{it.context}</div>}
     <div className="opt-grid">
       {it.options.map((o, oi) => {
         const state = last ? (oi === it.answer ? "correct" : o === last.given ? "wrong" : "") : "";
-        return <button key={oi} className={`opt ${state}`} disabled={!!last} lang={lang} onClick={() => onAnswer(o)}><span className="opt-num">{oi + 1}</span><span>{o}</span></button>;
+        return <button key={oi} className={`opt ${state}`} disabled={!!last} lang={lang} dir={dirOf(lang)} onClick={() => onAnswer(o)}><span className="opt-num">{oi + 1}</span><span>{o}</span></button>;
       })}
     </div>
     <div className="practice-actions">{hint}</div>
   </>;
   if (it.kind === "bank") return <>
     <h2 className="ex-title">{hideAnswer(it.prompt, it.answer.join(" "))}</h2>
-    <div className="bank-area" lang={lang}>
+    <div className="bank-area" lang={lang} dir={dirOf(lang)}>
       {sel.map((j) => <button className="tok" key={j} disabled={!!last} onClick={() => setSel(sel.filter((x) => x !== j))}>{it.bank[j]}</button>)}
     </div>
-    <div className="bank" lang={lang}>
+    <div className="bank" lang={lang} dir={dirOf(lang)}>
       {it.bank.map((w, j) => <button key={j} className={`tok ${sel.includes(j) ? "used" : ""}`} disabled={!!last || sel.includes(j)} onClick={() => setSel([...sel, j])}>{w}</button>)}
     </div>
-    {last && <p className={`practice-fb ${last.correct ? "ok" : "bad"}`} lang={lang}>{last.expected}</p>}
+    {last && <p className={`practice-fb ${last.correct ? "ok" : "bad"}`} lang={lang} dir={dirOf(lang)}>{last.expected}</p>}
     <div className="practice-actions">
       {hint}
       <button className="btn btn-primary" disabled={!!last || !sel.length} onClick={() => onAnswer(sel.map((j) => it.bank[j]).join(" "))}>{t("tutor.check")}</button>

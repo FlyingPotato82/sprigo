@@ -212,10 +212,24 @@ export function rejected(items: Item[], checked: z.infer<typeof checkSchema> | n
 
 // ---- Answer checking (DECISIONS C4: normalized string match first, AI only if that fails) ----
 
-/** `lang`: the course language, so Turkish İ/I lower to i/ı (#96). Without it the system locale decides; the
- *  stray dot (U+0307) "İ" leaves outside Turkish is dropped so it still matches "i". */
-export const normalize = (t: string, lang?: string) =>
-  (lang === "ro" ? t.normalize("NFKC").toLocaleLowerCase(lang).replace(/ş/g, "ș").replace(/ţ/g, "ț") : t.normalize("NFKC").toLocaleLowerCase(lang)).replace(/\u0307/g, "").replace(/[’`]/g, "'").replace(/[\p{P}\p{S}]/gu, (ch) => (ch === "'" ? ch : " ")).replace(/\s+/g, " ").trim();
+/** Persian, met on a keyboard or in a transcript: the Arabic yeh/kaf keys are the same letter as the Persian ones,
+ *  tatweel and harakat carry no word identity, and ZWNJ only joins what is one word either way (#235). */
+const FA_SHAPES: [RegExp, string][] = [
+  [/[\u064a\u0649]/g, "\u06cc"], // ي / ى → ی
+  [/\u0643/g, "\u06a9"], // ك → ک
+  [/\u0640/g, ""], // tatweel
+  [/\u200c/g, ""], // ZWNJ, so میروم matches میروم
+  [/[\u064b-\u0652]/g, ""], // harakat (fatha, kasra, damma, sukun, shadda…)
+];
+
+/** `lang`: the course language, so Turkish İ/I lower to i/ı (#96) and Persian spellings match whichever letter shapes
+ *  wrote them. Without it the system locale decides; the stray dot (U+0307) "İ" leaves outside Turkish is dropped so
+ *  it still matches "i". */
+export const normalize = (t: string, lang?: string) => {
+  let s = lang === "ro" ? t.normalize("NFKC").toLocaleLowerCase(lang).replace(/ş/g, "ș").replace(/ţ/g, "ț") : t.normalize("NFKC").toLocaleLowerCase(lang);
+  if (lang?.split(/[-_]/)[0] === "fa") for (const [re, to] of FA_SHAPES) s = s.replace(re, to);
+  return s.replace(/\u0307/g, "").replace(/[’`]/g, "'").replace(/[\p{P}\p{S}]/gu, (ch) => (ch === "'" ? ch : " ")).replace(/\s+/g, " ").trim();
+};
 
 /** Whether `given` has exactly the words of `answer`, in any order: only then can word tiles in another order be right. */
 export const sameWords = (given: string, answer: string, lang?: string) => {
@@ -289,8 +303,8 @@ export function listenItems(words: PracticeWord[], prompt: string, n = 6, pool =
 }
 
 /** The question names the correct option and no other ('"evening" means which word?' → evening): nothing left to answer. */
-export function givesAway(prompt: string, options: string[], answer: number) {
-  const n = (x: string) => normalize(x).replace(/'/g, " ").replace(/\s+/g, " ").trim(); // quotes around the word too
+export function givesAway(prompt: string, options: string[], answer: number, lang?: string) {
+  const n = (x: string) => normalize(x, lang).replace(/'/g, " ").replace(/\s+/g, " ").trim(); // quotes around the word too
   const p = ` ${n(prompt)} `, has = (o: string) => !!n(o) && p.includes(` ${n(o)} `);
   return has(options[answer]) && !options.some((o, i) => i !== answer && has(o));
 }

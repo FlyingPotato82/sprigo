@@ -61,7 +61,7 @@ test("broken YAML fails with file, path and reason", () => {
 
 // Smaller courses: every level has the same shape as en.yml's A1, so the path, chests and checkpoint work unchanged.
 // Add a level here when a course grows (#4–#6: fr, de, tr A2).
-const LEVELS: Record<string, string[]> = { es: ["A1", "A2", "B1", "B2", "C1", "C2"], fr: ["A1", "A2", "B1", "B2", "C1", "C2"], de: ["A1", "A2", "B1", "B2", "C1", "C2"], tr: ["A1", "A2", "B1", "B2", "C1", "C2"], hu: ["A1", "A2", "B1", "B2", "C1", "C2"], ro: ["A1"], nl: ["A1", "A2", "B1", "B2", "C1"], it: ["A1"], pt: ["A1"] };
+const LEVELS: Record<string, string[]> = { es: ["A1", "A2", "B1", "B2", "C1", "C2"], fr: ["A1", "A2", "B1", "B2", "C1", "C2"], de: ["A1", "A2", "B1", "B2", "C1", "C2"], tr: ["A1", "A2", "B1", "B2", "C1", "C2"], hu: ["A1", "A2", "B1", "B2", "C1", "C2"], ro: ["A1"], nl: ["A1", "A2", "B1", "B2", "C1"], it: ["A1"], pt: ["A1"], fa: ["A1"] };
 for (const [iso, levels] of Object.entries(LEVELS)) test(`courses/${iso}.yml has ${levels.join(", ")}: 10 units × 4 steps and a checkpoint each`, () => {
   const c = parseCourse(readFileSync(new URL(`../courses/${iso}.yml`, import.meta.url), "utf8"), `${iso}.yml`);
   assert.equal(c.iso, iso);
@@ -91,6 +91,13 @@ test("every courses/*.yml parses, with unique step ids and vocabulary or grammar
       assert.ok(s.grammar.every((g) => g.pattern.trim()), `${f}/${s.id}: blank grammar pattern`);
     }
   }
+});
+
+// Persian must use its own letters, not the Arabic look-alikes: U+064A/U+0643 break search, TTS and id matching.
+test("courses/fa.yml uses Persian yeh and kaf, never the Arabic look-alikes", () => {
+  const text = readFileSync(new URL("../courses/fa.yml", import.meta.url), "utf8");
+  assert.ok(/[\u06CC\u06A9]/.test(text), "expected Persian yeh and kaf");
+  assert.doesNotMatch(text, /[\u064A\u0643]/, "found Arabic yeh (U+064A) or kaf (U+0643)");
 });
 
 test("level range: one level alone, several as first–last", () => {

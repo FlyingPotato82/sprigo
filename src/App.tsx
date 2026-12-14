@@ -10,6 +10,7 @@ import { ReportSheet } from "./GoalsCard";
 import { nudgeDue, nudgeMessage } from "./nudge";
 import { keepInBackground, notify } from "./notify";
 import { takeOver, resetDataDir } from "./datadir";
+import { log } from "./devlog";
 import { findUpdate, UpdateSheet, whatsNew, WhatsNewSheet } from "./Update";
 import { isTauri, profileWordDays, speechMsDays } from "./db";
 import type { Update } from "@tauri-apps/plugin-updater";
@@ -154,7 +155,7 @@ function ProfileMenu() {
 function BootErrorScreen({ e }: { e: BootError }) {
   const { t } = useTranslation();
   const [busy, setBusy] = useState(false);
-  const act = (f: () => Promise<void> | void) => async () => { setBusy(true); try { await f(); } catch (x) { console.error(x); setBusy(false); } };
+  const act = (f: () => Promise<void> | void) => async () => { setBusy(true); try { await f(); } catch (x) { log.error("boot", "action failed", x); setBusy(false); } };
   // Data folder / lock: retrying is a reload, the boot sequence checks everything again.
   // Phone companion: one device at a time; continuing here reloads, which takes the data back (src/companion.ts).
   if (e.kind === "onPhone" || e.kind === "onDesktop") return (
@@ -272,7 +273,7 @@ export default function App() {
     document.documentElement.dataset.font = s.readableFont ? "readable" : "default";
     document.documentElement.dataset.contrast = s.highContrast ? "high" : "default";
   }, [s.soundOn, s.reduceMotion, s.readableFont, s.highContrast]);
-  useEffect(() => { textSize(s.textSize).catch((e) => console.warn("text size", e)); }, [s.textSize]);
+  useEffect(() => { textSize(s.textSize).catch((e) => log.warn("text size", "failed", e)); }, [s.textSize]);
 
   // Once per launch, after sign-in so the sheet has somewhere to show: what's new after an update, else a quiet update check.
   useEffect(() => {
@@ -289,7 +290,7 @@ export default function App() {
         else launchSheet.current = false; // nothing to show: the weekly report may use the sheet
       } catch (e) {
         if (live) launchSheet.current = false;
-        console.error("launch sheet", e);
+        log.error("launch sheet", "failed", e);
       } finally {
         if (live) launchSettled.current = true;
       }
@@ -349,7 +350,7 @@ export default function App() {
       if (launchSheet.current) return; // never push the What's New / update sheet aside at launch
       reportOpened.current = true;
       openSheet(<ReportSheet period="week" start={week} goals={goalsOf(p.stats)} data={data} />);
-    })().catch((e) => console.error("weekly report", e));
+    })().catch((e) => log.error("weekly report", "failed", e));
   }, [ready, profile?.id]);
 
   // 1.17: the Year in Review opens by itself once per profile per recap year, after the launch sheets and the
@@ -370,7 +371,7 @@ export default function App() {
       if (launchSheet.current || reportOpened.current || sheet) return; // that sheet goes first; retry when it closes
       wrappedOpened.current = true;
       openWrapped(year);
-    })().catch((e) => console.error("wrapped", e));
+    })().catch((e) => log.error("wrapped", "failed", e));
     return () => { live = false; };
   }, [ready, profile?.id, profile?.stats.wrappedShown, wrappedEntry, sheet]);
 

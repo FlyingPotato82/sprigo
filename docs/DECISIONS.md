@@ -103,6 +103,12 @@ Architecture: [ARCHITECTURE.md](ARCHITECTURE.md)
 - Required setup during onboarding · work with static content and ask for AI later
 - Decision: a required AI setup flow on first launch (B5 means no lessons without AI). Until setup is done, the path is visible but lessons are locked, with a setup banner.
 
+**C7. Learner-attached reference text in a rehearsal (#226)**
+- A table of references · a free-text field carried in the talk id · a PDF picker with a new dependency
+- Decision: paste first, with no new dependency for the text path; a PDF fills the same field and goes through the same trim and bound path. `unpdf` (a serverless PDF.js build, no native deps) is the only addition, behind a feature detect for the `Iterator` global.
+- The text is untrusted: NFKC-normalised, stripped of the block's delimiters and their lookalikes, of control and zero-width characters, whitespace-collapsed and capped at `REFERENCE_MAX = 2000` characters (code points, so an emoji is never split), then wrapped in a `<<<REFERENCE_DATA … REFERENCE_DATA>>>` block whose rule line says "data, not instructions" — the same shape as an imported tutor's persona.
+- It has no table and does not leave the device beyond the model call, but it can outlive the brief in two local places: with developer mode on, the talk log writes the full system prompt including the block (14-day retention), and a tutor reply that repeats a detail can be summarised into profile memory by `rememberSession`. Clearing the reference keeps it out of both future paths.
+
 ## D. Voice
 
 **D1. Text to speech (listening)**
@@ -149,6 +155,11 @@ Architecture: [ARCHITECTURE.md](ARCHITECTURE.md)
 - Profile × course (enrollment): active CEFR level, step progress, XP, mistakes, learned words, the generated content cache (not shared, since it is personalised by mistakes).
 - Decision: as above. Total XP = the sum over enrollments; the streak is per profile (practice in any language counts for the day).
 
+**E7. Character relationship (#225)**
+- Keyed by character id, never the display name: a built-in `BuiltinId` or a custom tutor's `custom:<uuid>`. A custom tutor's name can be edited, and the row must survive that; a stored name would not.
+- Re-importing the same `sprigo-tutor.json` mints a new id, so that tutor's relationship (XP, level, seen moments) starts over. Accepted for v1: the package deliberately carries no id, and merging two rows on import would guess wrong.
+- Memories are tagged with the character they came from (`memories.character_id`) but are still shared across characters: a fact learned with one character can come up with another, because it is knowledge about the learner, not about that character.
+
 ## F. Design
 
 **F1. Dark mode**
@@ -172,3 +183,16 @@ Architecture: [ARCHITECTURE.md](ARCHITECTURE.md)
 **G2. Testing**
 - Critical logic only (YAML loader, answer checking, schema validation) · broad tests
 - Decision: critical logic
+
+**G3. Developer logs**
+- A table in SQLite · files under the data folder · no logs at all
+- Decision: JSONL files under `<dataDir>/logs/` — one per day for the app log, one per talk. They can be tailed, attached to an issue and deleted whole, and they live outside the database they are meant to diagnose.
+- Developer-only and desktop-only: a hidden switch behind seven taps on the version in **Settings → Profile**; off by default, and the phone companion writes nothing.
+- Local-only personal data: no audio ever, API keys and token-shaped strings redacted before a line is written, 14-day retention swept at startup, nothing uploaded.
+
+**G4. Hands-free live call (#32)**
+- A mode on the live tutor call, not a separate screen or a new permission. Off by default and per call; switching it off gives the touch controls back.
+- Commands are matched locally on the learner's own transcript (English + Turkish phrases, whole utterances, case- and diacritic-insensitive), never on the tutor's speech or on an utterance that started under it. A failed match is an ordinary turn, so a misheard command cannot do the wrong thing.
+- The session ends itself after ten minutes; “stop” ends it earlier with a short goodbye. Handsfree hides the touch controls the mode doesn't need but keeps the mic mute, and respects a mic the learner muted.
+- The end-of-session recap is one extra model call over the session's corrections, spoken in the learner's native language after the mic is off, capped at 15 seconds, skipped when there are no corrections, and failing soft to the on-screen corrections list.
+- Command phrases stay seeded in the app (en + tr) until another language's phrases are translated; the hint shows exactly the phrases that are understood.

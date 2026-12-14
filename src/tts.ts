@@ -10,6 +10,7 @@ import { ELEVEN_VOICES, LOCAL_TTS, elevenRequest, localRequest, type ByteRequest
 import { pickSystemVoice } from "./voices";
 import { unlockOnGesture } from "./audioUnlock";
 import { mouthBright, mouthLevel, remember, zcr } from "./audio";
+import { log } from "./devlog";
 
 export type Voice = { gender: "f" | "m"; kokoro?: string };
 export type TtsProvider = "system" | "piper" | "kokoro" | "elevenlabs" | "local";
@@ -51,6 +52,9 @@ const PIPER: Record<string, Record<"f" | "m", string>> = {
   // Flemish voices: the bundled library's only nl_NL voice (MLS) was reported to sound unnatural; the newer nl_NL
   // voices (pim, ronnie, alex) need Piper 1.5, so switch to one of them once the Piper runtime is updated.
   nl: { f: "nl_BE-nathalie-medium", m: "nl_BE-rdh-medium" },
+  // Persian: the bundled library ships two fa_IR voices and both are male; amir stands in for the female one
+  // (as dfki does for Turkish). Voice ids checked against the library's own list (voices_static, downloads from its CDN).
+  fa: { f: "fa_IR-amir-medium", m: "fa_IR-gyro-medium" },
 };
 // Accents (#35): where an engine has a voice for one, it is used; elsewhere the language's default voice speaks.
 const PIPER_ACCENT: Record<string, Record<"f" | "m", string>> = { "en-GB": { f: "en_GB-cori-medium", m: "en_GB-alan-medium" } };
@@ -375,7 +379,7 @@ export async function speak(text: string, lang: string, voice?: Voice, started?:
       else await viaWorker(local[0], text, local[1], mine, done, rate);
       return over;
     } catch (e) {
-      console.error(e);
+      log.error("tts", "the voice engine failed", e);
       if ((e as Error).message !== STILL_LOADING) fellBack();
     }
   } else if (want !== "system") fellBack(); // e.g. Kokoro or Piper has no voice for this language

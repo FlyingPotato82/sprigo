@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { CourseLevel } from "./course.ts";
-import { currentUnit, describeEvent, filler, HISTORY_IN_PROMPT, isNoise, looseTutor, mergeInput, partialSay, sentences, silenceDelay, spokenText, tutorPrompt, tutorSystem, type TutorMsg, type TutorReply } from "./tutor.ts";
+import { currentUnit, cutLine, describeEvent, filler, HISTORY_IN_PROMPT, isNoise, looseTutor, mergeInput, partialSay, sentences, silenceDelay, spokenText, tutorPrompt, tutorSystem, type TutorMsg, type TutorReply } from "./tutor.ts";
 
 const ctx = { name: "Mia", persona: "Cheerful barista.", target: "English", native: "Turkish", level: "A2", unit: "Food", words: ["apple", "bread"], grammar: ["I like + noun"], about: [] as string[] };
 
@@ -118,6 +118,17 @@ test("describeEvent covers the practice events", () => {
   assert.match(describeEvent({ kind: "practice_done", score: 3, total: 4 }), /3 of 4/);
 });
 
+test("describeEvent covers the hands-free command events, with the native language for a word", () => {
+  assert.match(describeEvent({ kind: "repeat" }), /asked you to repeat.*already replayed/);
+  assert.match(describeEvent({ kind: "slower" }), /more slowly.*slower speed/);
+  assert.equal(
+    describeEvent({ kind: "what_means", word: "libro" }, "Turkish"),
+    'The learner asked what "libro" means. Explain it simply in the target language, with a short Turkish translation, as a tutor would.',
+  );
+  assert.match(describeEvent({ kind: "voice_stop" }), /want to stop.*action end/);
+  assert.ok(tutorPrompt("Mia", [], "", { kind: "what_means", word: "libro" }, "", "", "German").includes("short German translation"));
+});
+
 test("prompt shows the practice screen only when there is one", () => {
   assert.ok(tutorPrompt("Mia", [], "", { kind: "practice_item" }, "Stage: reading.").includes("Practice screen:\nStage: reading."));
   assert.ok(!tutorPrompt("Mia", [], "", { kind: "start" }).includes("Practice screen"));
@@ -169,4 +180,13 @@ test("spokenText only lets real text into the transcript", () => {
   // Data from the model and the microphone is not type-checked at runtime.
   assert.equal(spokenText({ from: "tutor", text: undefined as unknown as string, via: "voice" }), "");
   assert.equal(spokenText({ from: "me", text: 42 as unknown as string, via: "voice" }), "");
+});
+
+test("cutLine keeps a recap whole when it fits and cuts at a sentence before a word", () => {
+  assert.equal(cutLine("Hola. Bien.", 200), "Hola. Bien."); // fits: untouched
+  const two = "First thing to fix is this. Second thing is that one. Third one is way too long for the budget.";
+  assert.equal(cutLine(two, 60), "First thing to fix is this. Second thing is that one."); // last sentence end in budget
+  const words = "one two three four five six seven eight nine ten";
+  assert.equal(cutLine(words, 20), "one two three four"); // no sentence end: cut between words
+  assert.equal(cutLine("supercalifragilistic", 10), "supercalif"); // no boundary at all: hard cut, never past max
 });

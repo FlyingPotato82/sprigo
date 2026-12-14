@@ -517,6 +517,12 @@
       }
     },
     "pickTopic": "What should you and {{name}} talk about?",
+    "levelRing": "{{name}}, level {{level}}",
+    "levelRingProgress": "{{xp}} of {{need}} XP to the next level",
+    "levelUp": "{{name}} reached level {{level}}!",
+    "storyTitle": "Your story with {{name}}",
+    "storyEmpty": "Nothing yet. Chat with {{name}} to start your story.",
+    "storyNew": "New",
     "ownTopic": "Or write your own topic",
     "ownTopicPlaceholder": "e.g. planning a birthday party",
     "start": "Start",
@@ -547,6 +553,12 @@
     "briefWhoPlaceholder": "e.g. my landlord",
     "briefAbout": "What about?",
     "briefAboutPlaceholder": "e.g. the boiler that still isn't fixed",
+    "briefReference": "Reference material (optional)",
+    "briefReferencePlaceholder": "Paste a job ad, an agenda or a plan — the details they should know.",
+    "referenceTrimmed": "Trimmed to {{max}} characters.",
+    "referenceRemove": "Remove reference material",
+    "referencePdf": "Choose a PDF",
+    "referencePdfBusy": "Reading the PDF…",
     "briefFormality": "How do you two talk?",
     "formalityCasual": "Casual",
     "formalityNeutral": "Neutral",
@@ -668,6 +680,9 @@
     "edit": "Edit",
     "betaUpdates": "Beta updates",
     "betaUpdatesDesc": "Get test versions before everyone else. They can have bugs; you also keep getting every regular release.",
+    "devMode": "Developer mode",
+    "devModeDesc": "Writes a local log of tutor calls, chats and app events to the data folder, so a problem can be looked at afterwards. Nothing is sent anywhere; files are deleted after 14 days.",
+    "devModeUnlocked": "Developer mode unlocked",
     "usage": {
       "title": "Token usage",
       "details": "Details",
@@ -693,7 +708,32 @@
         "garden": "Garden notes",
         "title": "Titles"
       }
-    }
+    },
+    "surveys": "Check for surveys",
+    "surveysDesc": "When you open the Learn screen, Sprigo asks for at most one short question and shows it there. Turn off to never make that request.",
+    "sendFeedback": "Feedback",
+    "sendFeedbackDesc": "An idea, a bug, something missing. It is anonymous and only sent when you press Send."
+  },
+  "devLogs": {
+    "title": "Logs",
+    "open": "Open the logs",
+    "talk": "Tutor calls",
+    "app": "App",
+    "loading": "Loading…",
+    "empty": "No logs yet. With Developer mode on, a call or a chat writes one here.",
+    "emptyFile": "This file has no events.",
+    "failed": "That didn't work: {{error}}",
+    "openFolder": "Show in folder",
+    "copy": "Copy file",
+    "copied": "Copied to the clipboard",
+    "copyFailed": "Could not copy the file",
+    "back": "Back",
+    "deleteAll": "Delete all",
+    "deleteConfirm": "Every log file is deleted. This can't be undone.",
+    "deleted": "All logs deleted",
+    "truncated": "This file is large: showing the last {{shown}} of {{size}}.",
+    "capped": "Only the newest {{events}} events are shown.",
+    "raw": "Raw JSON"
   },
   "rail": {
     "label": "Progress",
@@ -836,6 +876,7 @@
     "failed": "Lesson could not be generated",
     "retry": "Try again",
     "openSettings": "AI settings",
+    "onComputer": "AI settings are on your computer.",
     "empty": "This lesson has no exercises.",
     "regenerate": "Generate new exercises",
     "thinking": "Thinking…",
@@ -1082,6 +1123,11 @@
     "corrections": "Corrections from this lesson",
     "transcriptOn": "Show transcript",
     "transcriptOff": "Hide transcript",
+    "handsfree": "Hands-free mode",
+    "handsfreeHint": "Hands-free: just speak. Say “repeat”, “slower”, “stop”, or “what does … mean”.",
+    "handsfreeMuted": "Hands-free: the mic is muted — tap the mic to speak again.",
+    "handsfreeLeft": "{{time}} left",
+    "micChecking": "Checking the microphone…",
     "noMessages": "No messages yet",
     "practice": "Practice together",
     "practiceClose": "Close practice",
@@ -1411,5 +1457,35 @@
         "desc": "You never run out of things to say."
       }
     }
+  },
+  "feedback": {
+    "open": "Write",
+    "title": "Send feedback",
+    "kind": "What kind?",
+    "feature": "Idea",
+    "bug": "Bug",
+    "other": "Other",
+    "placeholder": "What would make Sprigo better? What went wrong?",
+    "counter": "{{n}}/{{max}}",
+    "anonymous": "Anonymous. Only this text, the app version, platform and language are sent.",
+    "send": "Send",
+    "sending": "Sending…",
+    "sent": "Thank you!",
+    "sentDesc": "Your feedback is on its way. It helps make Sprigo better.",
+    "close": "Close",
+    "error": "Couldn't send. Check your connection and try again.",
+    "empty": "Write a little first.",
+    "tooLong": "Keep it under {{max}} characters.",
+    "github": "Prefer GitHub? Open an issue",
+    "survey": {
+      "title": "A quick question",
+      "dismiss": "Not now",
+      "collapse": "Collapse",
+      "send": "Send answer",
+      "thanks": "Thanks for answering.",
+      "comment": "Anything to add? (Optional)",
+      "rejected": "The server didn't accept this answer. Try again later."
+    },
+    "rejected": "The server didn't accept this message. Shorten it, or open an issue on GitHub."
   }
 }
