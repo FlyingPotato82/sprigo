@@ -209,7 +209,7 @@ function CheckSheet({ fb, lang }: { fb: Feedback; lang: string }) {
       {fb.comment && <p className="small" style={{ margin: 0 }}>{fb.comment}</p>}
       {fb.corrections.length
         ? <ul className="mem-list">{fb.corrections.map((c, i) => (
-            <li key={i}><span className="mem-item"><span><s>{c.original}</s> → <b lang={lang} dir={dirOf(lang)}>{c.corrected}</b>
+            <li key={i}><span className="mem-item"><span><s lang={lang} dir={dirOf(lang)}>{c.original}</s> → <b lang={lang} dir={dirOf(lang)}>{c.corrected}</b>
               <span className="muted small" style={{ display: "block" }}>{c.why}</span></span></span></li>
           ))}</ul>
         : <p className="small" style={{ margin: 0 }}>{t("write.noCorrections")}</p>}

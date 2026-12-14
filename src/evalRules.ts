@@ -86,7 +86,7 @@ export function checkItem(type: string, g: any, ctx: { target: Lang; native: Lan
     const ok = Number.isInteger(g.answer_index) && g.answer_index >= 0 && g.answer_index < g.options.length;
     if (!ok) bad.add("answer_in_options");
     if (new Set(g.options.map(n)).size !== g.options.length) bad.add("distinct_options");
-    if (ok && CHOICE.has(type) && givesAway(g.prompt, g.options, g.answer_index)) bad.add("no_leak");
+    if (ok && CHOICE.has(type) && givesAway(g.prompt, g.options, g.answer_index, ctx.target)) bad.add("no_leak");
   }
   if (type === "word_bank") {
     const answer = new Set(g.answer_words.map(n));

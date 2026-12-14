@@ -148,7 +148,7 @@ export function loadLesson(enrollmentId: number, c: LessonContext, fresh = false
   if (!fresh && inflight.has(k)) return inflight.get(k)!;
   const p = (async () => {
     const cached = fresh ? null : await getCached<Item[]>(enrollmentId, c.step.id);
-    if (cached) return cached.filter((it) => it.kind !== "choice" || !givesAway(it.prompt, it.options, it.answer)); // cached before the check
+    if (cached) return cached.filter((it) => it.kind !== "choice" || !givesAway(it.prompt, it.options, it.answer, c.course.iso)); // cached before the check
     const mistakes = (await listMistakes<Item>(enrollmentId, MISTAKES_IN_PROMPT)).map((m) => mistakeLine(m.item)).filter((x): x is string => !!x);
     const pid = await enrollmentProfile(enrollmentId);
     const items = await generateItems(c, mistakes, pid === null ? [] : await learnerFacts(pid));
@@ -258,7 +258,7 @@ export async function loadConjugation(c: Base, prompt: string): Promise<Item[]> 
   const ask = (xs: typeof asks) => generate(formsSchema(xs.length), systemPrompt(c), formsPrompt(c.course.name, xs), "practice").then((r) => r.forms);
   // The second answer gets the list reversed: a different prompt, so a deterministic model isn't simply asked twice.
   const [a, b] = await Promise.all([ask(asks), ask([...asks].reverse()).then((f) => f.reverse())]);
-  const items = crossChecked(asks, a, b, prompt);
+  const items = crossChecked(asks, a, b, prompt, c.course.iso);
   if (!items.length) throw new Error("The AI's verb forms didn't agree. Try again.");
   return items;
 }

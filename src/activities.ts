@@ -303,8 +303,8 @@ export function listenItems(words: PracticeWord[], prompt: string, n = 6, pool =
 }
 
 /** The question names the correct option and no other ('"evening" means which word?' → evening): nothing left to answer. */
-export function givesAway(prompt: string, options: string[], answer: number) {
-  const n = (x: string) => normalize(x).replace(/'/g, " ").replace(/\s+/g, " ").trim(); // quotes around the word too
+export function givesAway(prompt: string, options: string[], answer: number, lang?: string) {
+  const n = (x: string) => normalize(x, lang).replace(/'/g, " ").replace(/\s+/g, " ").trim(); // quotes around the word too
   const p = ` ${n(prompt)} `, has = (o: string) => !!n(o) && p.includes(` ${n(o)} `);
   return has(options[answer]) && !options.some((o, i) => i !== answer && has(o));
 }

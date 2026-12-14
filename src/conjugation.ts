@@ -119,10 +119,10 @@ const drillItem = (x: Ask, answer: string, accepted: string[], prompt: string): 
 
 /** Drill items from two independent answers: a form both agree on is asked; the rest are dropped as unsure.
  *  ponytail: two samples of the same model can agree on the same mistake; bundled tables (`forms`) where that happens. */
-export function crossChecked(asks: Ask[], a: string[], b: string[], prompt: string): Item[] {
+export function crossChecked(asks: Ask[], a: string[], b: string[], prompt: string, lang?: string): Item[] {
   return asks.flatMap((x, i) => {
     const form = a[i]?.trim();
-    if (!form || normalize(form) !== normalize(b[i] ?? "")) return [];
+    if (!form || normalize(form, lang) !== normalize(b[i] ?? "", lang)) return [];
     const pronoun = x.person.split("/")[0];
     // Typing the pronoun too is fine; French elides je before a vowel or mute h (j'ai, j'habite).
     const withPronoun = pronoun === "je" && /^[aeiouéèêhâîôûœ]/i.test(form) ? `j'${form}` : `${pronoun} ${form}`;

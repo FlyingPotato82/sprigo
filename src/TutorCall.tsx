@@ -631,8 +631,8 @@ export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
           <b className="call-name">{ch.name}</b>
           {talking && engine && <small className="muted small" role="status">{t("ai.speakingWith", { engine: t(`voice.engine.${engine}`) })}</small>}
           {last?.correction.trim() && <p className="call-fix small"><Icon name="spark" /> {last.correction}</p>}
-          {captions && lastTutor && !replay && <div className="call-transcript" lang={lang} dir={dirOf(lang)} aria-live="polite">
-            <button className="call-line" onClick={() => setShowTr((v) => !v)}><Words text={spokenText(lastTutor)} lang={lang} />{showTr && last?.translation && <small>{last.translation}</small>}</button>
+          {captions && lastTutor && !replay && <div className="call-transcript" lang={lang} aria-live="polite">
+            <button className="call-line" onClick={() => setShowTr((v) => !v)}><span dir={dirOf(lang)}><Words text={spokenText(lastTutor)} lang={lang} /></span>{showTr && last?.translation && <small>{last.translation}</small>}</button>
           </div>}
           {replay && <div className="call-transcript" lang={lang} dir={dirOf(lang)} aria-live="polite">
             <p className="call-line">{replay}</p>
@@ -643,8 +643,8 @@ export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
             ? <video className="call-video" autoPlay muted playsInline ref={(el) => { if (el && el.srcObject !== cam.current) el.srcObject = cam.current; }} />
             : profile && <Avatar p={profile} size={96} />}
           {profile && <b className="call-name">{profile.name}</b>}
-          {captions && lastMine && <div className="call-transcript" lang={lang} dir={dirOf(lang)}>
-            <p className="call-line">{spokenText(lastMine)}</p>
+          {captions && lastMine && <div className="call-transcript" lang={lang}>
+            <p className="call-line" dir={dirOf(lang)}>{spokenText(lastMine)}</p>
             {scores[lastMineAt] && <ScoreBadge score={scores[lastMineAt]} corrected={lastMine === latestMe && !!last?.correction.trim()} />}
           </div>}
         </section>

@@ -1,6 +1,10 @@
 # Persian (Farsi) course. Hierarchy: levels (CEFR) > units > steps > activities.
 # Activities name only a type (+ optional count and hints like scenario/goal); the AI writes the content
 # from the step's title, description, vocabulary, grammar and the level. Types: see src/course.ts.
+# The text is standard written Persian, written without casual spoken forms. It has not been checked by a
+# native speaker yet: a native review is needed before the course is called finished.
+# Ezafe is written ۀ (U+06C0) after a silent ه (خانۀ, هفتۀ) and marked with a kasra (ِ) only where a step
+# deliberately shows it after a consonant; the rest of the text leaves it unwritten.
 name: Persian
 native_name: فارسی
 iso: fa
@@ -208,7 +212,7 @@ levels:
             vocabulary: [مادر, پدر, خواهر, برادر, پدربزرگ, مادربزرگ, بچه]
             grammar:
               - pattern: "من یک خواهر و یک برادر دارم."
-              - pattern: "این مادرِ من است."
+              - pattern: "این مادر من است."
               - pattern: "او دو بچه دارد."
             activities:
               - { type: learn, count: 3 }
@@ -247,7 +251,7 @@ levels:
             description: Say what your relatives are like and how old they are.
             vocabulary: [بزرگ, کوچک, مهربان, جوان, پیر, "خواهر کوچک", "پدرم مهربان است"]
             grammar:
-              - pattern: "خواهر کوچک من دانشجو است."
+              - pattern: "خواهر کوچکِ من دانشجو است."
               - pattern: "پدرم مهربان است."
               - pattern: "مادربزرگم هفتاد سال دارد."
             activities:
@@ -289,7 +293,7 @@ levels:
           - id: fa-ordering
             title: Ordering Food
             description: Ask for a dish, choose your food and call for the bill.
-            vocabulary: [منو, سفارش, غذا, "می‌خواهم", لطفاً, "چی میل دارید؟", حساب]
+            vocabulary: [منو, سفارش, غذا, "می‌خواهم", لطفاً, "چه میل دارید؟", حساب]
             grammar:
               - pattern: "من غذای گرم می‌خواهم."
               - pattern: "لطفاً یک پرس برنج با مرغ."
@@ -381,7 +385,7 @@ levels:
           - id: fa-telling-time
             title: Telling the Time
             description: Ask and say the time.
-            vocabulary: [ساعت, دقیقه, "ساعت چند است؟", "ساعت سه", یک, نیم, ربع]
+            vocabulary: [ساعت, دقیقه, "ساعت چند است؟", "ساعت سه", یک, نیم, "و ربع"]
             grammar:
               - pattern: "ساعت چند است؟"
               - pattern: "ساعت سه است."

@@ -329,7 +329,7 @@ function SearchBox({ levelName, subs, native }: { levelName: (l: Cefr) => string
         {hits.slice(0, MAX_HITS).map((h) => (
           <button className="card row-item" key={`${h.level}:${h.unitId}:${h.kind}:${h.text}`} onClick={() => open(h)}>
             <span className="od-field od-fill">
-              <b>{h.text}</b>
+              <b lang={course?.iso} dir={dirOf(course?.iso)}>{h.text}</b>
               {h.translation && <span className="unit-sub" lang={native}>{h.translation}</span>}
               <span className="muted small">
                 {h.unitTitle} · {h.level} · {levelName(h.level)} · {t(`search.${h.kind}`)}{future(h) ? ` · ${t("grammar.later")}` : ""}
