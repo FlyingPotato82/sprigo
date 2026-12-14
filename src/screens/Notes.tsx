@@ -12,7 +12,7 @@ import { levelsOf, unitRef, type Cefr, type CourseLevel } from "../course";
 import { checkWriting } from "../lessons";
 import type { Feedback } from "../writing";
 import { useLangName } from "./Profiles";
-import { dirOf } from "../textDir";
+import { dirOf, nativeDir } from "../textDir";
 
 const gap = (g: string) => ({ "--od-gap": g }) as React.CSSProperties;
 
@@ -79,7 +79,7 @@ function Journal() {
     setBusy(true); setErr("");
     try {
       const fb = await checkWriting({ course, level: enrollment.level, native: profile!.native_lang }, t("notes.entryLabel"), clean);
-      openSheet(<CheckSheet fb={fb} lang={course.iso} />);
+      openSheet(<CheckSheet fb={fb} lang={course.iso} native={profile!.native_lang} />);
     } catch (e) { log.warn("check", "failed", e); setErr(t("notes.checkFailed")); }
     finally { setBusy(false); }
   };
@@ -200,17 +200,17 @@ function UnitNoteSheet({ level, unitId, title }: { level: Cefr; unitId: string; 
 }
 
 /** The writing practice feedback (src/writing.ts) on the learner's own entry; nothing is stored but the entry itself. */
-function CheckSheet({ fb, lang }: { fb: Feedback; lang: string }) {
+function CheckSheet({ fb, lang, native }: { fb: Feedback; lang: string; native?: string }) {
   const { t } = useTranslation();
   const { closeSheet } = useApp();
   return (
     <div className="od-stack sheet-wide" style={gap("var(--s-4)")}>
       <h3>{t("notes.checkTitle")}</h3>
-      {fb.comment && <p className="small" style={{ margin: 0 }}>{fb.comment}</p>}
+      {fb.comment && <p className="small" dir={nativeDir(native)} style={{ margin: 0 }}>{fb.comment}</p>}
       {fb.corrections.length
         ? <ul className="mem-list">{fb.corrections.map((c, i) => (
             <li key={i}><span className="mem-item"><span><s lang={lang} dir={dirOf(lang)}>{c.original}</s> → <b lang={lang} dir={dirOf(lang)}>{c.corrected}</b>
-              <span className="muted small" style={{ display: "block" }}>{c.why}</span></span></span></li>
+              <span className="muted small" dir={nativeDir(native)} style={{ display: "block" }}>{c.why}</span></span></span></li>
           ))}</ul>
         : <p className="small" style={{ margin: 0 }}>{t("write.noCorrections")}</p>}
       <div><b className="small">{t("write.rewritten")}</b>

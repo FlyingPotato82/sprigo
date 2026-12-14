@@ -6,6 +6,7 @@ import { Icon } from "../icons";
 import { useApp } from "../store";
 import * as db from "../db";
 import { MEMORY_KINDS, MEMORY_TEXT_MAX, type Memory } from "../memory";
+import { nativeDir } from "../textDir";
 import { SummaryCard } from "./Coach";
 
 const gap = (g: string) => ({ "--od-gap": g }) as React.CSSProperties;
@@ -53,12 +54,12 @@ function MemorySheet() {
             <ul className="mem-list">
               {mine.map((m) => <li key={m.id}>{editing?.id === m.id
                 ? <form className="od-row" style={gap("8px")} onSubmit={(e) => { e.preventDefault(); save(); }}>
-                    <input className="input od-fill" autoFocus maxLength={MEMORY_TEXT_MAX} value={editing.text} aria-label={t("memory.edit")}
+                    <input className="input od-fill" autoFocus maxLength={MEMORY_TEXT_MAX} value={editing.text} aria-label={t("memory.edit")} dir={nativeDir(profile?.native_lang)}
                       onChange={(e) => setEditing({ id: m.id, text: e.target.value })} onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); setEditing(null); } }} /> {/* Esc cancels the edit, not the sheet */}
                     <button className="btn btn-primary" type="submit">{t("memory.save")}</button>
                   </form>
                 : <span className="mem-item">
-                    <button className="mem-text" title={t("memory.edit")} onClick={() => setEditing({ id: m.id, text: m.text })}>{m.text}</button>
+                    <button className="mem-text" title={t("memory.edit")} dir={nativeDir(profile?.native_lang)} onClick={() => setEditing({ id: m.id, text: m.text })}>{m.text}</button>
                     <button className="mem-x" aria-label={t("memory.forget", { text: m.text })} title={t("memory.forgetOne")} onClick={() => remove(m.id)}><Icon name="x" size={16} /></button>
                   </span>}
               </li>)}

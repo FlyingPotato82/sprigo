@@ -13,7 +13,7 @@ import { inlineName, isTutorId, remembersLearner } from "./tutors";
 import { avoidancePass, chatTurn, debrief, learnerFacts, loadStory, rehearseTurn, rememberSession, storyCue, translateReply, type ChatMsg, type Story as StoryData } from "./lessons";
 import { translationFor } from "./activities";
 import { REHEARSE_LONG, type Debrief } from "./rehearsal";
-import { dirOf } from "./textDir";
+import { dirOf, nativeDir } from "./textDir";
 import * as db from "./db";
 import { recordSession, today, xpMult } from "./progress";
 import { FREE_CONTEXT, summarize, type Conditions, type Utterance } from "./speech";
@@ -229,12 +229,12 @@ export function Story({ level, unit: unitId }: { level: Cefr; unit: string }) {
           <SpeakButton key={li} className="bubble story-line" text={l.text} lang={lang} onClick={() => setShown((s) => new Set(s).add(li))}>
             <b className="small" style={{ color: "var(--blue)" }}>{l.speaker}</b>
             <span dir={dirOf(lang)}><Words text={l.text} lang={lang} /></span>
-            {shown.has(li) && <small>{l.translation}</small>}
+            {shown.has(li) && <small dir={nativeDir(profile?.native_lang)}>{l.translation}</small>}
           </SpeakButton>
         ))}
       </div>
       {q && <div style={{ marginTop: "var(--s-6)" }}>
-        <h3 style={{ fontWeight: 900, marginBottom: "var(--s-4)" }}>{q.prompt}</h3>
+        <h3 style={{ fontWeight: 900, marginBottom: "var(--s-4)" }} dir={nativeDir(profile?.native_lang)}>{q.prompt}</h3>
         <div className="opt-grid">
           {q.options.map((o, oi) => (
             <button key={oi} disabled={checked && oi !== sel} onClick={(e) => {
@@ -266,7 +266,7 @@ export function Story({ level, unit: unitId }: { level: Cefr; unit: string }) {
 /** After a rehearsal: where the learner got stuck, and phrases they can tap into "My words". */
 function DebriefCard({ d, r, turns, items }: { d: Debrief; r: Result; turns: string[]; items: ScoreItem[] }) {
   const { t } = useTranslation();
-  const { course, enrollment, toast } = useApp();
+  const { course, enrollment, profile, toast } = useApp();
   const lang = course?.iso ?? "en";
   const [saved, setSaved] = useState<Set<number>>(new Set());
   const save = (i: number) => {
@@ -288,7 +288,7 @@ function DebriefCard({ d, r, turns, items }: { d: Debrief; r: Result; turns: str
           <div className="card" key={i}>
             <b className="small" style={{ color: "var(--blue)" }}>{t("roleplay.turnN", { n: x.turn + 1 })}</b>
             <p className="muted small" lang={lang} dir={dirOf(lang)}>“{turns[x.turn]}”</p>
-            <p>{x.moment}</p><p className="muted small">{x.why}</p>
+            <p dir={nativeDir(profile?.native_lang)}>{x.moment}</p><p className="muted small" dir={nativeDir(profile?.native_lang)}>{x.why}</p>
           </div>
         )) : <p className="muted">{t("roleplay.debriefSmooth")}</p>}
         {d.phrases.length > 0 && <>
@@ -296,7 +296,7 @@ function DebriefCard({ d, r, turns, items }: { d: Debrief; r: Result; turns: str
           <div className="od-row" style={{ ...gap("var(--s-3)"), flexWrap: "wrap" }}>
             {d.phrases.map((p, i) => (
               <button key={i} className="word-chip" disabled={saved.has(i)} aria-pressed={saved.has(i)} onClick={() => save(i)} title={p.translation} style={{ textAlign: "start" }}>
-                <Icon name={saved.has(i) ? "check" : "book"} /><span lang={lang} dir={dirOf(lang)}>{p.text}</span><span className="muted small">{p.translation}</span>
+                <Icon name={saved.has(i) ? "check" : "book"} /><span lang={lang} dir={dirOf(lang)}>{p.text}</span><span className="muted small" dir={nativeDir(profile?.native_lang)}>{p.translation}</span>
               </button>
             ))}
           </div>
@@ -567,12 +567,12 @@ export function Chat({ talk, ch }: { talk: Talk; ch: Character }) {
       <div className="chat">
         {msgs.map((m, i) => m.from === "ai" ? (
           <button key={i} className="bubble" lang={lang} aria-busy={voicing === i} onClick={() => { say(m.text, i); setOpen((s) => new Set(s).add(i)); }}>
-            <span dir={dirOf(lang)}>{m.text}</span>{open.has(i) && <small>{m.translation || t("roleplay.noTranslation")}</small>}
+            <span dir={dirOf(lang)}>{m.text}</span>{open.has(i) && <small dir={nativeDir(profile?.native_lang)}>{m.translation || t("roleplay.noTranslation")}</small>}
             {voicing === i && <small className="voicing gen-pulse" role="status"><Icon name="headphones" /> {engine ? t("ai.speakingWith", { engine: t(`voice.engine.${engine}`) }) : t("ai.speaking")}</small>}
           </button>
         ) : (
           <div key={i} className="bubble me" lang={lang}>
-            <span dir={dirOf(lang)}>{m.text}</span>{m.correction && <small className="fix"><Icon name="spark" /> {m.correction}</small>}
+            <span dir={dirOf(lang)}>{m.text}</span>{m.correction && <small className="fix" dir={nativeDir(profile?.native_lang)}><Icon name="spark" /> {m.correction}</small>}
             {scores[i] && <ScoreBadge score={scores[i]} corrected={!!m.correction} />}
           </div>
         ))}
