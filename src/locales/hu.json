@@ -876,6 +876,7 @@
     "failed": "Nem sikerült elkészíteni a leckét",
     "retry": "Újra",
     "openSettings": "MI-beállítások",
+    "onComputer": "A MI-beállítások a számítógépeden vannak.",
     "empty": "Ebben a leckében nincsenek feladatok.",
     "regenerate": "Új feladatok készítése",
     "thinking": "Gondolkodik…",

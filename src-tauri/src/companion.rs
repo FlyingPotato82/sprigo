@@ -148,6 +148,20 @@ fn host_ok(req: &Request) -> bool {
     name == "127.0.0.1" || name == "localhost" || name.ends_with(".ts.net")
 }
 
+/// The routes that spend something only this desktop has: the learner's database (`/sql`), a paid transcription
+/// (`/transcribe`) and a paid cloud model call (`/ai`, which also spends the keychain key). Each needs the custom
+/// `X-Sprigo` header, whose CORS preflight this server never answers, so another site's page cannot reach them.
+/// `/sql` and `/transcribe` are POST only; `/ai` may also be a GET (model listing). The phone is the same origin and
+/// sends the header itself, so its own calls never preflight — only a cross-origin page would.
+fn request_allowed(path: &str, method: &Method, sprigo: Option<&str>) -> bool {
+    let post_only = match path {
+        "/sql" | "/transcribe" => true,
+        p if p == "/ai" || p.starts_with("/ai/") => false,
+        _ => return true, // not gated: the bundled UI, /ollama and the dev server
+    };
+    sprigo.is_some() && if post_only { *method == Method::Post } else { *method == Method::Get || *method == Method::Post }
+}
+
 fn handle(app: &tauri::AppHandle, mut req: Request) {
     if !host_ok(&req) {
         let _ = req.respond(text(403, "Forbidden host"));
@@ -155,9 +169,7 @@ fn handle(app: &tauri::AppHandle, mut req: Request) {
     }
     let url = req.url().to_string();
     let path = url.split('?').next().unwrap_or("/").to_string();
-    // A custom header forces a CORS preflight this server never answers, so other sites' pages can't post here.
-    let api = path == "/sql" || path == "/transcribe";
-    if api && (header(&req, "X-Sprigo").is_none() || *req.method() != Method::Post) {
+    if !request_allowed(&path, req.method(), header(&req, "X-Sprigo")) {
         let _ = req.respond(text(403, "Forbidden"));
         return;
     }
@@ -165,6 +177,7 @@ fn handle(app: &tauri::AppHandle, mut req: Request) {
         "/sql" => sql(app, &mut req),
         "/transcribe" => transcribe(app, &mut req, &url),
         p if p.starts_with("/ollama/") => return forward(req, &format!("{OLLAMA}{}", &url["/ollama".len()..])),
+        p if p == "/ai" || p.starts_with("/ai/") => return ai(app, req, &url),
         _ if tauri::is_dev() => match &app.config().build.dev_url {
             Some(dev) => return forward(req, &format!("{}{}", dev.as_str().trim_end_matches('/'), url)),
             None => text(404, "No dev server"),
@@ -475,6 +488,147 @@ fn wav16(samples: &[f32]) -> Vec<u8> {
     out
 }
 
+/// The providers src/ai.ts knows. `Local` (Ollama, LM Studio) needs no key and is not relayed: Ollama has `/ollama`,
+/// LM Studio listens on the desktop's own localhost, which the phone cannot reach.
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum AiProvider {
+    OpenAI,
+    Anthropic,
+    Gemini,
+    OpenRouter,
+    Local,
+}
+
+impl AiProvider {
+    fn parse(id: &str) -> Option<Self> {
+        match id {
+            "openai" => Some(Self::OpenAI),
+            "anthropic" => Some(Self::Anthropic),
+            "gemini" => Some(Self::Gemini),
+            "openrouter" => Some(Self::OpenRouter),
+            "ollama" | "lmstudio" => Some(Self::Local),
+            _ => None,
+        }
+    }
+    fn id(self) -> &'static str {
+        match self {
+            Self::OpenAI => "openai",
+            Self::Anthropic => "anthropic",
+            Self::Gemini => "gemini",
+            Self::OpenRouter => "openrouter",
+            Self::Local => "local",
+        }
+    }
+    fn label(self) -> &'static str {
+        match self {
+            Self::OpenAI => "OpenAI",
+            Self::Anthropic => "Anthropic",
+            Self::Gemini => "Gemini",
+            Self::OpenRouter => "OpenRouter",
+            Self::Local => "local",
+        }
+    }
+    /// The address src/ai.ts uses when the saved config names none.
+    fn default_base(self) -> &'static str {
+        match self {
+            Self::OpenAI => "https://api.openai.com/v1",
+            Self::Anthropic => "https://api.anthropic.com/v1",
+            Self::Gemini => "https://generativelanguage.googleapis.com/v1beta",
+            Self::OpenRouter => "https://openrouter.ai/api/v1",
+            Self::Local => "",
+        }
+    }
+}
+
+/// The desktop's own `device_settings` `ai` row (`{provider, baseURL, model}`, src/ai.ts `saveAiConfig`).
+fn ai_config(setting: Option<&str>) -> Option<(AiProvider, String)> {
+    let j: serde_json::Value = serde_json::from_str(setting?).ok()?;
+    let provider = AiProvider::parse(j["provider"].as_str()?)?;
+    let saved = j["baseURL"].as_str().unwrap_or("").trim().trim_end_matches('/');
+    let base = if saved.is_empty() { provider.default_base().to_string() } else { saved.to_string() };
+    Some((provider, base))
+}
+
+/// The path the phone asked for under `/ai` (`/ai/chat/completions?x=1` → `/chat/completions?x=1`).
+fn ai_suffix(url: &str) -> Result<String, String> {
+    let suffix = url.strip_prefix("/ai").unwrap_or("");
+    if !suffix.starts_with('/') || suffix.starts_with("//") {
+        return Err("Unsupported AI path for the companion relay".into());
+    }
+    Ok(suffix.to_string())
+}
+
+/// `<base><suffix>` for one relayed request. The suffix is the only part the phone chooses, so it may not climb out of
+/// the saved base (`..`), name another origin (`//host`, `https://…`) or smuggle one in a query value.
+fn ai_target(base: &str, suffix: &str) -> Result<String, String> {
+    const BAD: &str = "Unsupported AI path for the companion relay";
+    let base = base.trim().trim_end_matches('/');
+    let base_url = reqwest::Url::parse(base).map_err(|_| "The saved AI address is not a valid URL".to_string())?;
+    if !matches!(base_url.scheme(), "http" | "https") || base_url.host_str().is_none_or(str::is_empty) {
+        return Err("The saved AI address is not a valid URL".into());
+    }
+    if !suffix.starts_with('/') || suffix.starts_with("//") || suffix.contains("..") || suffix.contains('\\')
+        || suffix.contains("://") || suffix.chars().any(|c| c.is_control() || c.is_whitespace())
+    {
+        return Err(BAD.into());
+    }
+    let target = format!("{base}{suffix}");
+    let url = reqwest::Url::parse(&target).map_err(|_| BAD.to_string())?;
+    // Belt and braces: whatever the suffix did, the request still goes to the saved host and under its path.
+    let same = url.scheme() == base_url.scheme()
+        && url.host_str() == base_url.host_str()
+        && url.port_or_known_default() == base_url.port_or_known_default();
+    if !same || !url.path().starts_with(base_url.path()) {
+        return Err(BAD.into());
+    }
+    Ok(target)
+}
+
+/// The auth header each provider's SDK sends (src/ai.ts `listModels` and the provider itself): Bearer for the
+/// OpenAI-compatible ones, `x-api-key` with a version for Anthropic, `x-goog-api-key` for Gemini.
+fn ai_headers(provider: AiProvider, key: &str) -> Vec<(&'static str, String)> {
+    match provider {
+        AiProvider::OpenAI | AiProvider::OpenRouter => vec![("Authorization", format!("Bearer {key}"))],
+        AiProvider::Anthropic => vec![("x-api-key", key.to_string()), ("anthropic-version", "2023-06-01".into())],
+        AiProvider::Gemini => vec![("x-goog-api-key", key.to_string())],
+        AiProvider::Local => Vec::new(),
+    }
+}
+
+/// `/ai/*`: the phone's cloud AI request, repeated on the desktop, streamed back like `/ollama` so tutor replies keep
+/// arriving as they are written. The desktop decides the upstream from its own saved settings and adds its keychain
+/// key; nothing about the target comes from the phone. No provider or no key on the desktop is a 400, never a fallback.
+fn ai(app: &tauri::AppHandle, req: Request, url: &str) {
+    let (provider, base, key, target) = match ai_request(app, url) {
+        Ok(ready) => ready,
+        Err((status, msg)) => {
+            let _ = req.respond(text(status, msg));
+            return;
+        }
+    };
+    // The key and the saved address are what an upstream error may echo back; neither reaches the phone.
+    let headers = ai_headers(provider, &key);
+    forward_to(req, &target, &headers, Some(&[key.as_str(), base.as_str()]));
+}
+
+/// The upstream one `/ai/*` request goes to, with the key: `(provider, saved base, key, target)`, or the status and
+/// message the phone gets. Everything comes from this desktop's settings and keychain.
+fn ai_request(app: &tauri::AppHandle, url: &str) -> Result<(AiProvider, String, String, String), (u16, String)> {
+    let saved = setting(app, "ai").map_err(|e| (500, e))?;
+    let (provider, base) =
+        ai_config(saved.as_deref()).ok_or((400, "No AI provider is set up on this computer".to_string()))?;
+    if provider == AiProvider::Local {
+        return Err((400, "The AI provider on this computer runs locally, so the phone cannot use it".into()));
+    }
+    let key = match crate::secret_get(format!("api-key.{}", provider.id())) {
+        Ok(Some(k)) if !k.trim().is_empty() => k,
+        Ok(_) => return Err((400, format!("No {} API key on this computer", provider.label()))),
+        Err(e) => return Err((500, e)),
+    };
+    let target = ai_suffix(url).and_then(|suffix| ai_target(&base, &suffix)).map_err(|e| (400, e))?;
+    Ok((provider, base, key, target))
+}
+
 fn asset(app: &tauri::AppHandle, path: &str) -> Res {
     let file = if path == "/" { "/index.html" } else { path };
     match app.asset_resolver().get(file.to_string()) {
@@ -485,28 +639,54 @@ fn asset(app: &tauri::AppHandle, path: &str) -> Res {
 
 /// Proxies to Ollama (or the dev server) and streams the answer back as it comes, so tutor replies stay streamed
 /// (SPR-13). Written by hand because tiny_http buffers chunked bodies.
-fn forward(mut req: Request, to: &str) {
+fn forward(req: Request, to: &str) {
+    forward_to(req, to, &[], None)
+}
+
+/// `extra`: headers the desktop adds (the AI relay's key). `redact`, set for a request that used one, sends upstream
+/// errors through `redact_for_phone` and answers them as text, never as the vendor's own body.
+fn forward_to(mut req: Request, to: &str, extra: &[(&'static str, String)], redact: Option<&[&str]>) {
     let res = (|| -> Result<reqwest::blocking::Response, String> {
         let method = reqwest::Method::from_bytes(req.method().as_str().as_bytes()).map_err(|e| e.to_string())?;
         let ctype = header(&req, "Content-Type").map(str::to_string);
+        let accept = header(&req, "Accept").map(str::to_string); // SSE: Gemini asks for text/event-stream
         let b = body(&mut req)?;
         // Ollama refuses origins it doesn't know: send none, like the desktop's own requests.
         let mut out = reqwest::blocking::Client::builder().timeout(None).build().map_err(|e| e.to_string())?.request(method, to).body(b);
         if let Some(c) = ctype {
             out = out.header("Content-Type", c);
         }
+        if let Some(a) = accept {
+            out = out.header("Accept", a);
+        }
+        for (name, value) in extra {
+            out = out.header(*name, value);
+        }
         out.send().map_err(|e| e.to_string())
     })();
     let mut r = match res {
         Ok(r) => r,
         Err(e) => {
-            let _ = req.respond(text(502, e));
+            let msg = match redact {
+                Some(secrets) => redact_for_phone(&e, secrets),
+                None => e,
+            };
+            let _ = req.respond(text(502, msg));
             return;
         }
     };
+    let status = r.status();
+    if !status.is_success() {
+        if let Some(secrets) = redact {
+            let mut body = String::new();
+            let _ = r.take(64 * 1024).read_to_string(&mut body);
+            let _ = req.respond(text(status.as_u16(), redact_for_phone(&format!("{status} {body}"), secrets)));
+            return;
+        }
+    }
     let ctype = r.headers().get("content-type").and_then(|v| v.to_str().ok()).unwrap_or("application/octet-stream").to_string();
     let mut w = req.into_writer();
-    let head = format!("HTTP/1.1 {}\r\nContent-Type: {ctype}\r\nCache-Control: no-store\r\nTransfer-Encoding: chunked\r\n\r\n", r.status());
+    let head = format!("HTTP/1.1 {status}\r\nContent-Type: {ctype}\r\nCache-Control: no-store\r\nTransfer-Encoding: chunked\r\n\r\n");
     if w.write_all(head.as_bytes()).is_err() {
         return;
     }
@@ -643,4 +823,118 @@ mod tests {
         assert_eq!(redact_for_phone("sent Bearer abc123", &[]), "sent Bearer [redacted]");
         assert_eq!(redact_for_phone(&"x".repeat(500), &[]).chars().count(), 200); // the cap survives redaction
     }
+    #[test]
+    fn ai_config_reads_the_desktop_setting() {
+        assert_eq!(ai_config(None), None);
+        assert_eq!(ai_config(Some("not json")), None);
+        assert_eq!(ai_config(Some("{}")), None); // no provider saved yet
+        assert_eq!(ai_config(Some(r#"{"provider":"martian"}"#)), None); // a provider we know nothing about
+        assert_eq!(
+            ai_config(Some(r#"{"provider":"openrouter"}"#)),
+            Some((AiProvider::OpenRouter, "https://openrouter.ai/api/v1".into()))
+        );
+        assert_eq!(
+            ai_config(Some(r#"{"provider":"openai","baseURL":" https://api.openai.com/v1/ "}"#)),
+            Some((AiProvider::OpenAI, "https://api.openai.com/v1".into()))
+        );
+        assert_eq!(ai_config(Some(r#"{"provider":"ollama","baseURL":""}"#)), Some((AiProvider::Local, "".into())));
+        assert_eq!(
+            ai_config(Some(r#"{"provider":"gemini","baseURL":3}"#)),
+            Some((AiProvider::Gemini, "https://generativelanguage.googleapis.com/v1beta".into()))
+        );
+    }
+
+    #[test]
+    fn ai_headers_match_each_provider_sdk() {
+        assert_eq!(ai_headers(AiProvider::OpenAI, "k"), vec![("Authorization", "Bearer k".to_string())]);
+        assert_eq!(ai_headers(AiProvider::OpenRouter, "k"), vec![("Authorization", "Bearer k".to_string())]);
+        assert_eq!(
+            ai_headers(AiProvider::Anthropic, "k"),
+            vec![("x-api-key", "k".to_string()), ("anthropic-version", "2023-06-01".to_string())]
+        );
+        assert_eq!(ai_headers(AiProvider::Gemini, "k"), vec![("x-goog-api-key", "k".to_string())]);
+        assert!(ai_headers(AiProvider::Local, "k").is_empty());
+    }
+
+    #[test]
+    fn ai_target_keeps_each_sdk_path_on_the_saved_base() {
+        // The path each provider's SDK appends to baseURL (node_modules/@ai-sdk/*), through the `/ai` prefix.
+        assert_eq!(
+            ai_target("https://openrouter.ai/api/v1", "/chat/completions").as_deref(),
+            Ok("https://openrouter.ai/api/v1/chat/completions")
+        );
+        assert_eq!(ai_target("https://api.openai.com/v1/", "/responses").as_deref(), Ok("https://api.openai.com/v1/responses"));
+        assert_eq!(ai_target("https://api.anthropic.com/v1", "/messages").as_deref(), Ok("https://api.anthropic.com/v1/messages"));
+        assert_eq!(
+            ai_target("https://generativelanguage.googleapis.com/v1beta", "/models/gemini-2.5-flash:streamGenerateContent?alt=sse").as_deref(),
+            Ok("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:streamGenerateContent?alt=sse")
+        );
+        assert_eq!(ai_target("https://host.example/openai", "/models").as_deref(), Ok("https://host.example/openai/models"));
+        assert_eq!(ai_target("http://127.0.0.1:8080/v1", "/models").as_deref(), Ok("http://127.0.0.1:8080/v1/models"));
+    }
+
+    #[test]
+    fn ai_target_refuses_to_leave_the_saved_host() {
+        let base = "https://openrouter.ai/api/v1";
+        for suffix in [
+            "",
+            "chat/completions",
+            "//evil.example/x",
+            "/../admin",
+            "/chat/../../admin",
+            "/x/../../../y",
+            "https://evil.example/x",
+            "/https://evil.example/x",
+            "/chat completions",
+            "/chat\\completions",
+            "/chat?u=https://evil.example",
+        ] {
+            assert!(ai_target(base, suffix).is_err(), "suffix {suffix:?} was accepted");
+        }
+        assert!(ai_target("file:///etc/passwd", "/x").is_err()); // a saved address that is not http(s)
+        assert!(ai_target("openrouter.ai", "/x").is_err()); // no scheme
+        assert!(ai_target("https://", "/x").is_err()); // no host
+    }
+
+    #[test]
+    fn ai_suffix_is_only_the_path_the_sdk_built() {
+        assert_eq!(ai_suffix("/ai/chat/completions"), Ok("/chat/completions".into()));
+        assert_eq!(
+            ai_suffix("/ai/models/x:streamGenerateContent?alt=sse"),
+            Ok("/models/x:streamGenerateContent?alt=sse".into())
+        );
+        assert_eq!(ai_suffix("/ai"), Err("Unsupported AI path for the companion relay".into()));
+        assert_eq!(ai_suffix("/ai//x"), Err("Unsupported AI path for the companion relay".into()));
+    }
+
+    #[test]
+    fn ai_errors_never_carry_the_key_or_the_address() {
+        let key = "sk-or-v1-secret";
+        let base = "https://openrouter.ai/api/v1";
+        let msg = format!("401 POST {base}/chat/completions\nAuthorization: Bearer {key}\nsaid: invalid api key {key}");
+        let out = redact_for_phone(&msg, &[key, base]);
+        assert!(!out.contains(key) && !out.contains("openrouter.ai") && out.contains("401"));
+    }
+
+    #[test]
+    fn gated_routes_need_the_sprigo_header() {
+        // /sql and /transcribe: a POST with the header, nothing else.
+        for p in ["/sql", "/transcribe"] {
+            assert!(request_allowed(p, &Method::Post, Some("1")), "{p} refused its own request");
+            assert!(!request_allowed(p, &Method::Post, None), "{p} accepted a request without the header");
+            assert!(!request_allowed(p, &Method::Get, Some("1")), "{p} accepted a GET");
+        }
+        // /ai spends the desktop's cloud key too, and its model listing is a GET.
+        for m in [Method::Get, Method::Post] {
+            assert!(request_allowed("/ai/models", &m, Some("1")), "/ai refused {m:?} with the header");
+            assert!(request_allowed("/ai/chat/completions", &m, Some("1")));
+            assert!(!request_allowed("/ai/models", &m, None), "/ai accepted {m:?} without the header");
+        }
+        assert!(!request_allowed("/ai", &Method::Options, Some("1"))); // the preflight itself is never answered
+        // Everything else is the bundled UI, /ollama (already keyless) and the dev server.
+        for p in ["/", "/assets/app.js", "/ollama/api/tags"] {
+            assert!(request_allowed(p, &Method::Get, None), "{p} was gated");
+        }
+    }
+
 }

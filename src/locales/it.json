@@ -899,6 +899,7 @@
     "failed": "La lezione non è stata generata",
     "retry": "Riprova",
     "openSettings": "Impostazioni AI",
+    "onComputer": "Le impostazioni AI sono sul tuo computer.",
     "empty": "Questa lezione non ha esercizi.",
     "regenerate": "Genera nuovi esercizi",
     "thinking": "Penso…",

@@ -73,13 +73,17 @@ export function Loading({ title }: { title: string }) {
 export function Failed({ msg, retry, quit }: { msg: string; retry: () => void; quit: () => void }) {
   const { t } = useTranslation();
   const { go } = useApp();
+  // The phone has no AI tab (src/screens/Settings.tsx), so "AI settings" would be a dead end there.
+  const onComputer = db.isCompanion && !db.isWeb;
   return (
     <div className="result-wrap" role="alert">
       <h2 style={{ fontSize: "var(--fs-24)", fontWeight: 900 }}>{t("ai.failed")}</h2>
       <p className="muted small" style={{ maxWidth: 480, overflowWrap: "anywhere" }}>{msg}</p>
       <div className="od-row" style={gap("var(--s-4)")}>
         <button className="btn btn-primary" onClick={retry}>{t("ai.retry")}</button>
-        <button className="btn btn-ghost" onClick={() => { quit(); go("settings"); }}>{t("ai.openSettings")}</button>
+        {onComputer
+          ? <span className="muted small">{t("ai.onComputer")}</span>
+          : <button className="btn btn-ghost" onClick={() => { quit(); go("settings"); }}>{t("ai.openSettings")}</button>}
       </div>
     </div>
   );
