@@ -691,6 +691,17 @@ html[data-theme="dark"] .face .scene{filter:brightness(.6) saturate(.8)}
 .rp-card{display:flex;flex-direction:column;gap:var(--s-4)}
 .rp-face{position:relative;aspect-ratio:4/3;border-radius:var(--r);overflow:hidden}
 .rp-actions{display:grid;grid-template-columns:1fr 1fr;gap:var(--s-3)}
+/* #225: relationship ring and the "your story" link on each card */
+.rp-ring{position:absolute;top:var(--s-2);right:var(--s-2);width:44px;height:44px;padding:3px;border-radius:50%;background:var(--card);box-shadow:0 1px 4px rgba(0,0,0,.25)}
+.rp-ring-track{fill:none;stroke:var(--border);stroke-width:4}
+.rp-ring-fill{fill:none;stroke-width:4;stroke-linecap:round;transition:stroke-dasharray .35s ease}
+.rp-ring-num{fill:var(--text);font-size:14px;font-weight:900}
+.rp-story{grid-column:1/-1;justify-content:flex-start;gap:var(--s-2)}
+.rp-story-new{display:inline-flex;align-items:center;padding:1px 7px;border-radius:999px;background:var(--gold-tint);color:var(--gold-dark);font-size:var(--fs-11);font-weight:900;line-height:1.6}
+html[data-theme="dark"]:not([data-contrast="high"]) .rp-story-new{color:var(--gold)} /* 5.93:1 on the dark gold tint, like .call-fix */
+.story-list{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:var(--s-3)}
+.story-moment{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--s-3);padding:var(--s-3) var(--s-4);border-radius:var(--r);background:var(--surface)}
+.story-moment .rp-story-new{flex:none}
 .rp-add{text-align:left;border-style:dashed;box-shadow:none;background:transparent}
 .rp-add:hover{background:var(--surface)}
 .rp-add-face{display:flex;align-items:center;justify-content:center;gap:var(--s-2);background:var(--purple-tint);color:var(--purple-dark);font-size:var(--fs-34)}

@@ -565,6 +565,12 @@
       }
     },
     "pickTopic": "О чём поговорить с {{name}}?",
+    "levelRing": "{{name}}, уровень {{level}}",
+    "levelRingProgress": "{{xp}} из {{need}} XP до следующего уровня",
+    "levelUp": "{{name}} достиг(ла) уровня {{level}}!",
+    "storyTitle": "Ваша история с {{name}}",
+    "storyEmpty": "Пока ничего. Поговорите с {{name}}, чтобы начать историю.",
+    "storyNew": "Новое",
     "ownTopic": "Или напиши свою тему",
     "ownTopicPlaceholder": "например, планирование дня рождения",
     "start": "Начать",

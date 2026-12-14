@@ -19,7 +19,7 @@ import { evictIds, type Memory, type MemoryOps, type MemorySource } from "./memo
 import { grade, newCard, review, strengthOf, type Grade, type WordCard } from "./srs";
 import { USAGE_SQL, type AiFeature, type UsageRow } from "./usage";
 import { newTutorId, parseTutorPackage, type CustomTutor, type TutorPackage, type TutorProfile, type TutorSource } from "./tutors";
-import { addCharacterXp as addCharacterXpDb, listRelationships as listRelationshipsDb, relationshipFor as relationshipForDb, type AwardedXp, type CharacterRelationship } from "./relationshipStore";
+import { addCharacterXp as addCharacterXpDb, listRelationships as listRelationshipsDb, markMomentsSeen as markMomentsSeenDb, relationshipFor as relationshipForDb, type AwardedXp, type CharacterRelationship } from "./relationshipStore";
 import { cleanEntry, cleanNote, isDayKey } from "./notes";
 export { NEW_STATS, type Stats };
 
@@ -520,6 +520,7 @@ export type { AwardedXp, CharacterRelationship } from "./relationshipStore";
 export const addCharacterXp = async (profileId: number, characterId: string, xp: number): Promise<AwardedXp | null> => addCharacterXpDb(await db(), profileId, characterId, xp);
 export const listRelationships = async (profileId: number): Promise<CharacterRelationship[]> => listRelationshipsDb(await db(), profileId);
 export const relationshipFor = async (profileId: number, characterId: string): Promise<CharacterRelationship | null> => relationshipForDb(await db(), profileId, characterId);
+export const markMomentsSeen = async (profileId: number, characterId: string, seen: number): Promise<void> => markMomentsSeenDb(await db(), profileId, characterId, seen);
 
 // ---- PIN (DECISIONS E4: a privacy lock between people sharing a device, not real security) ----
 

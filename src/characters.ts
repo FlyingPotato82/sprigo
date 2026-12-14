@@ -1,6 +1,7 @@
 // Roleplay cast. Pure data, no browser APIs: goals and personas are English prompt text, topic titles live in i18n as roleplay.topics.<char>.<topic>.
 import { parseBrief, type RehearsalBrief } from "./rehearsal.ts";
 import { parseDrill, type Drill } from "./drills.ts";
+import type { StoryMoment } from "./relationship.ts";
 export type Topic = { id: string; goal: string };
 /** Which parts and colors make up a character's cartoon bust. Parts are drawn in src/face/parts.tsx. */
 export type FaceSpec = {
@@ -12,7 +13,7 @@ export type FaceSpec = {
 };
 /** `custom`: written or imported by the learner (#167), so prompts take its persona, name and goal as data (src/tutors.ts).
  *  `imported`: came from a package, so it may not write learner memory. */
-export type Character = { name: string; gender: "f" | "m"; color: string; kokoroVoice: string; persona: string; face: FaceSpec; topics: Topic[]; avatar?: string; scene?: string; custom?: boolean; imported?: boolean };
+export type Character = { name: string; gender: "f" | "m"; color: string; kokoroVoice: string; persona: string; face: FaceSpec; topics: Topic[]; story?: StoryMoment[]; avatar?: string; scene?: string; custom?: boolean; imported?: boolean };
 
 export const CHARACTERS = {
   mia: {
@@ -26,6 +27,11 @@ export const CHARACTERS = {
       { id: "lateCheckout", goal: "ask for a late checkout and settle the bill" },
       { id: "lostItem", goal: "report a lost item and describe it so the hotel can find it" },
     ],
+    story: [
+      { level: 1, text: "Mia mentions that the hotel cat, Biscuit, sleeps behind the front desk every afternoon." },
+      { level: 2, text: "Mia admits she once lent a guest her own umbrella on a rainy night." },
+      { level: 4, text: "Mia says the rooftop opens at sunset and only the staff know the best corner." },
+    ],
   },
   kai: {
     name: "Kai", gender: "m", color: "var(--blue)", kokoroVoice: "am_puck",
@@ -36,6 +42,11 @@ export const CHARACTERS = {
       { id: "allergies", goal: "explain a food allergy and check what is safe to eat" },
       { id: "cooking", goal: "cook a simple dish together in the kitchen, following the chef's instructions" },
       { id: "market", goal: "shop for ingredients at a market stall and ask about prices and freshness" },
+    ],
+    story: [
+      { level: 1, text: "Kai says his grandmother taught him to cook by smell, never by timers." },
+      { level: 3, text: "Kai confesses that his signature dish began as a mistake with the wrong spice." },
+      { level: 5, text: "Kai offers to show the learner the tiny herb garden behind the kitchen." },
     ],
   },
   nora: {
@@ -70,6 +81,10 @@ export const CHARACTERS = {
       { id: "experience", goal: "describe your past work experience and one achievement" },
       { id: "salary", goal: "discuss salary and working hours and ask your own questions about the company" },
     ],
+    story: [
+      { level: 2, text: "Emma mentions she still keeps a note about the first job she ever wanted." },
+      { level: 4, text: "Emma admits she reads a candidate's cover letter twice before deciding." },
+    ],
   },
   leo: {
     name: "Leo", gender: "m", color: "var(--green-dark)", kokoroVoice: "am_liam",
@@ -80,6 +95,11 @@ export const CHARACTERS = {
       { id: "directions", goal: "ask the guide for directions and how to get around the city" },
       { id: "tickets", goal: "buy museum tickets and ask about opening hours and prices" },
       { id: "dayTrip", goal: "plan a day trip together: where to go, how to get there and what to see" },
+    ],
+    story: [
+      { level: 1, text: "Leo points out a small fountain that most tour groups walk straight past." },
+      { level: 3, text: "Leo says he once got lost in his own city for a whole afternoon." },
+      { level: 5, text: "Leo shares the story behind the old clock above the main square." },
     ],
   },
 } satisfies Record<string, Character>;

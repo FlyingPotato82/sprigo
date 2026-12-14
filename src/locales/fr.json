@@ -541,6 +541,12 @@
       }
     },
     "pickTopic": "De quoi voulez-vous parler, {{name}} et toi ?",
+    "levelRing": "{{name}}, niveau {{level}}",
+    "levelRingProgress": "{{xp}} sur {{need}} XP avant le niveau suivant",
+    "levelUp": "{{name}} a atteint le niveau {{level}} !",
+    "storyTitle": "Ton histoire avec {{name}}",
+    "storyEmpty": "Rien pour l'instant. Discute avec {{name}} pour commencer ton histoire.",
+    "storyNew": "Nouveau",
     "ownTopic": "Ou écris ton propre sujet",
     "ownTopicPlaceholder": "p. ex. organiser une fête d'anniversaire",
     "start": "Commencer",

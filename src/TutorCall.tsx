@@ -15,7 +15,7 @@ import { FREE_CONTEXT, RECENT, baselineOf, learnerState, nextHint, summarize, ty
 import { Face, type FaceState } from "./face/Face";
 import { Avatar } from "./screens/Profiles";
 import { type Character, type CharacterId } from "./characters";
-import { judge, learnerFacts, loadPractice, rememberSession, tutorTurn } from "./lessons";
+import { judge, learnerFacts, loadPractice, rememberSession, storyCue, tutorTurn } from "./lessons";
 import { inlineName, remembersLearner } from "./tutors";
 import { warmUp } from "./ai";
 import { FILLER_MS, NOTES_MAX, currentUnit, filler, isNoise, mergeInput, partialSay, sentences, silenceDelay, spokenText, type TutorEvent, type TutorMsg, type TutorReply } from "./tutor";
@@ -47,13 +47,14 @@ type Call = {
 
 export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
   const { t } = useTranslation();
-  const { course, enrollment, profile, done, s, setS, gainXp, toast, ai } = useApp();
+  const { course, enrollment, profile, done, s, setS, gainXp, toast, ai, reloadRelationships } = useApp();
   const lang = course?.iso ?? "en";
   const levelDef = course && enrollment ? course.levels[enrollment.level] : undefined;
   const unit = levelDef ? currentUnit(levelDef, done) : undefined;
   usePrewarm(lang, ch.gender);
   useEffect(warmUp, []);
   const about = useMemo(() => (profile ? learnerFacts(profile.id) : Promise.resolve([])), [profile?.id]); // loaded once per call
+  const cue = useMemo(() => storyCue(profile?.id, who, ch), [profile?.id]); // #225: the next unlocked moment, read once per call
   const usual = useMemo(() => (profile ? db.speechBaseline(profile.id).catch(() => null) : Promise.resolve(null)), [profile?.id]);
 
   const c = useRef<Call>({ hist: [], notes: "", last: null, queue: [], fixes: [], nudges: 0, fills: 0, running: false, over: false, opened: false, micOn: false, paused: false, failed: null, cut: null, speaking: false, micStarting: false, camStarting: false, pr: null, pending: null, pxp: 0, judging: false, speech: [], silences: 0, mood: { state: "neutral", turns: 0 } }).current;
@@ -207,7 +208,7 @@ export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
       const mood = nextHint(c.mood, learnerState(said, (await usual) ?? baselineOf(said.slice(0, -RECENT))));
       c.mood = mood.prev;
       mark("req");
-      const r = await tutorTurn({ course, level: enrollment.level, native: profile.native_lang, about: facts, coach: mood.hint }, ch, unit, c.hist, c.notes, e, describePractice(c.pr, topics), onText);
+      const r = await tutorTurn({ course, level: enrollment.level, native: profile.native_lang, about: facts, coach: mood.hint, cue: await cue }, ch, unit, c.hist, c.notes, e, describePractice(c.pr, topics), onText);
       mark("llm");
       if (c.over) return true;
       rateTurns(ats);
@@ -389,7 +390,12 @@ export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
     const clean = Math.max(0, mine - c.fixes.length);
     const xp = (mine * 5 + clean * 5 + c.pxp + (Date.now() - started.current >= BONUS_MS ? 20 : 0)) * xpMult(s);
     if (xp) { setS((s) => recordSession(s, { xp, gems: 0, kind: "practice" }, today())); gainXp(xp); }
-    if (profile && xp) void db.addCharacterXp(profile.id, who, xp).catch(() => {}); // #225: background, never delays the end screen
+    if (profile && xp) void db.addCharacterXp(profile.id, who, xp)
+      .then((rel) => {
+        if (rel?.leveledUp) toast(t("roleplay.levelUp", { name: ch.name, level: rel.level }));
+        return reloadRelationships(); // the card's ring and "New" mark read this
+      })
+      .catch(() => {}); // #225: background, never delays the end screen
     sfx("done");
     setResult({ xp, gems: 0, fixes: [...c.fixes] });
     if (profile && c.speech.length) void db.saveSpeechSession(profile.id, enrollment?.id ?? null, summarize(c.speech, c.silences), { ...FREE_CONTEXT, mode: "tutor", topicFamiliarity: "prepared" }, null, who).catch(() => {});

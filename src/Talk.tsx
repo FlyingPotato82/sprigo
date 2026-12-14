@@ -10,7 +10,7 @@ import { sttReady } from "./stt";
 import { Face, type FaceState } from "./face/Face";
 import { CHAT_MAX_TURNS as CHAT_TURNS, CHAT_MIN_TURNS, FREE_GOAL, type Character, type Talk } from "./characters";
 import { inlineName, isTutorId, remembersLearner } from "./tutors";
-import { avoidancePass, chatTurn, debrief, learnerFacts, loadStory, rehearseTurn, rememberSession, translateReply, type ChatMsg, type Story as StoryData } from "./lessons";
+import { avoidancePass, chatTurn, debrief, learnerFacts, loadStory, rehearseTurn, rememberSession, storyCue, translateReply, type ChatMsg, type Story as StoryData } from "./lessons";
 import { translationFor } from "./activities";
 import { REHEARSE_LONG, type Debrief } from "./rehearsal";
 import * as db from "./db";
@@ -330,7 +330,7 @@ function Rounds({ stats }: { stats: RoundStat[] }) {
 export function Chat({ talk, ch }: { talk: Talk; ch: Character }) {
   const { who, topic, voice, rehearse, drill } = talk;
   const { t } = useTranslation();
-  const { course, enrollment, profile, s, setS, gainXp, toast, ai } = useApp();
+  const { course, enrollment, profile, s, setS, gainXp, toast, ai, reloadRelationships } = useApp();
   const name = rehearse ? rehearse.who : ch.name;
   const lang = course?.iso ?? "en";
   const [voicing, setVoicing] = useState<number | null>(null); // AI message being spoken (or its voice being made)
@@ -345,6 +345,8 @@ export function Chat({ talk, ch }: { talk: Talk; ch: Character }) {
   const [msgs, setMsgs] = useState<ChatMsg[]>([]);
   // Loaded once per chat; a rehearsal does not use (or mark as used) the learner's facts.
   const about = useMemo(() => (profile && !rehearse ? learnerFacts(profile.id) : Promise.resolve([])), [profile?.id]);
+  // #225: the next unlocked story moment joins the persona prompt, read once per chat (a rehearsal is a role, not the character).
+  const cue = useMemo(() => (rehearse ? Promise.resolve("") : storyCue(profile?.id, who, ch)), [profile?.id]);
   const [busy, setBusy] = useState(true);
   const [err, setErr] = useState("");
   const [text, setText] = useState("");
@@ -423,7 +425,7 @@ export function Chat({ talk, ch }: { talk: Talk; ch: Character }) {
         if (last?.from === "me") rate(last.text, history.length - 1, history[history.length - 2]?.text);
         return;
       }
-      const r = await chatTurn({ course, level: enrollment.level, native: profile.native_lang, about: await about }, ch, topic, history,
+      const r = await chatTurn({ course, level: enrollment.level, native: profile.native_lang, about: await about, cue: await cue }, ch, topic, history,
         drill ? { rules: drillRules(drill), keep: DRILL_KEEP } : {});
       if (ending.current) return;
       const fixed = history.map((m, i) => i === history.length - 1 && m.from === "me" ? { ...m, correction: r.correction.trim() || undefined } : m);
@@ -466,7 +468,12 @@ export function Chat({ talk, ch }: { talk: Talk; ch: Character }) {
   /** The character's own XP (#225): the session's XP once the talk finishes, never a drill (practice, not a relationship). */
   const awardCharacter = (xp: number) => {
     if (drill || !profile || !xp) return;
-    void db.addCharacterXp(profile.id, who, xp).catch(() => {}); // background: a lost award must not break the end screen
+    void db.addCharacterXp(profile.id, who, xp)
+      .then((rel) => {
+        if (rel?.leveledUp) toast(t("roleplay.levelUp", { name: ch.name, level: rel.level }));
+        return reloadRelationships(); // the card's ring and "New" mark read this
+      })
+      .catch(() => {}); // background: a lost award must not break the end screen
   };
   const remember = () => {
     // ponytail: only free-topic chats and rehearsals, never drills; in a scene the learner plays a role, so "I'm a doctor" is not about them.

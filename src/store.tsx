@@ -56,6 +56,8 @@ type Ctx = {
   profile: Profile | null; enrollments: Enrollment[];
   /** The signed-in profile's custom tutors (#167); reload after an import or edit. */
   tutors: db.Tutor[]; reloadTutors: () => Promise<void>;
+  /** #225: per-character XP and seen moments for the roleplay cards; reload after a talk awards XP. */
+  relationships: Record<string, db.CharacterRelationship>; reloadRelationships: () => Promise<void>;
   enrollment: Enrollment | null; course: Course | null; done: Set<string>; legendary: Set<string>;
   login: (p: Profile) => Promise<void>; logout: () => Promise<void>;
   createProfile: (p: db.NewProfile, courseIso: string) => Promise<void>;
@@ -96,6 +98,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
   const [tutors, setTutors] = useState<db.Tutor[]>([]);
+  const [relationships, setRelationships] = useState<Record<string, db.CharacterRelationship>>({});
   const [done, setDone] = useState<Set<string>>(new Set());
   const [legendary, setLegendary] = useState<Set<string>>(new Set());
   const [viewLevel, setViewLevel] = useState<Cefr | null>(null);
@@ -135,6 +138,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return () => { live = false; };
   }, [ready, profile?.id]);
 
+  const relReload = useRef(0);
+  const reloadRelationships = useCallback(async () => {
+    if (!profile) return;
+    const seq = ++relReload.current; // a slow read must not overwrite a newer one (finish → reload, then another)
+    const rows = await db.listRelationships(profile.id);
+    if (seq !== relReload.current) return;
+    setRelationships(Object.fromEntries(rows.map((r) => [r.character_id, r])));
+  }, [profile?.id]);
+
   // Loads everything that belongs to a profile (E6) and applies its UI prefs.
   const login = useCallback(async (p: Profile) => {
     const fresh = (await db.getProfile(p.id))!;
@@ -142,6 +154,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (stats !== fresh.stats) { fresh.stats = stats; await db.updateProfile(p.id, { stats }); }
     setEnrollments(await db.listEnrollments(p.id));
     setTutors(await db.listTutors(p.id)); // before the profile, so a custom tutor route never resolves against an empty list
+    setRelationships(Object.fromEntries((await db.listRelationships(p.id)).map((r) => [r.character_id, r])));
     setViewLevel(null);
     setProfile(fresh);
     applyTheme(fresh.theme);
@@ -201,6 +214,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setAiBackup: async (c) => { await saveAiBackup(c); await activateConfig(ai, c); setAiBackupState(c); },
     courses, courseErrors, profile, enrollments, enrollment, course, done, legendary, tutors,
     reloadTutors: async () => { if (profile) setTutors(await db.listTutors(profile.id)); },
+    relationships, reloadRelationships,
     login,
     logout: async () => {
       await db.setSetting(LAST_PROFILE, null);

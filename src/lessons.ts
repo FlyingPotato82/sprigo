@@ -3,7 +3,7 @@ import { crossChecked, formsPrompt, formsSchema, fromTable, pickAsks } from "./c
 import { z } from "zod";
 import { generate, generatePlain, generateStream } from "./ai";
 import { log } from "./devlog";
-import { applyMemoryOps, cachedGuides, enrollmentProfile, getCached, listMemories, listMistakes, markMemoriesUsed, memoryOn, putCached } from "./db";
+import { applyMemoryOps, cachedGuides, enrollmentProfile, getCached, listMemories, listMistakes, markMemoriesUsed, markMomentsSeen, memoryOn, putCached, relationshipFor } from "./db";
 import { REGISTRY, givesAway, langEn, lessonPrompt, mistakeLine, lessonSchema, plannedActivities, checkPrompt, checkSchema, rejected, reviewSystem, shuffleAnswer, solvePrompt, solveSchema, solveSystem, systemPrompt, toItems, type Item, type LessonContext, isEchoCorrection } from "./activities";
 import { CHAT_MAX_TURNS, CHAT_MIN_TURNS, FREE_GOAL, type Character } from "./characters";
 import { CEFR, guideId, levelsOf, storyId, type Course, type CourseLevel, type Cefr } from "./course";
@@ -15,7 +15,8 @@ import { avoidancePrompt, avoidanceSchema, looseAvoidance } from "./drills";
 import { fromGuides, lookupSchema, wordKey, type Lookup } from "./lookup";
 import { feedbackPrompt, feedbackSchema, looseFeedback, taskPrompt, taskSchema, writeId, type WritingTask } from "./writing";
 import { cleanNote, noteFor, noteFresh, notePrompt, noteSystem, NOTE_KEY, type GardenNote, type NoteInfo } from "./gardenNote";
-import { goalInPrompt, inlineName, nameInPrompt, personaInPrompt } from "./tutors";
+import { goalInPrompt, inlineName, nameInPrompt, personaInPrompt, storyInPrompt } from "./tutors";
+import { levelOf, nextMoment } from "./relationship";
 
 /** `A1:checkpoint` (path node) and `A1:test` (skip-level test) share one flow (DECISIONS B8). */
 export const examLevel = (id: string) => /^([ABC][12]):(checkpoint|test)$/.exec(id)?.[1] as Cefr | undefined;
@@ -272,7 +273,7 @@ const looseTurn = turnSchema.extend({ correction: z.string().catch(""), translat
 
 /** The character's next turn; also corrects the learner's last message. Empty history = opening line.
  *  `opts.rules` add lines to the system prompt (drills); `opts.keep` caps how many past messages the prompt carries. */
-export async function chatTurn(c: Base & { about?: string[] }, ch: Character, topic: { goal: string }, history: ChatMsg[], opts: { rules?: string[]; keep?: number } = {}) {
+export async function chatTurn(c: Base & { about?: string[]; cue?: string }, ch: Character, topic: { goal: string }, history: ChatMsg[], opts: { rules?: string[]; keep?: number } = {}) {
   const native = langEn(c.native);
   const free = topic.goal.startsWith(FREE_GOAL);
   const sent = history.filter((m) => m.from === "me").length;
@@ -285,6 +286,7 @@ export async function chatTurn(c: Base & { about?: string[] }, ch: Character, to
       // A free topic is the learner's own; the job in the persona must not pull it back into a work scene (a landlord asking about rent in a football chat).
       ? `${personaInPrompt(ch, "Your personality: ")} The learner picked the topic, so this is a casual chat between two people, not a scene from your job. Keep your personality and manner, but never bring up your work, customers, place or tasks unless the learner does. Topic: ${goalInPrompt(ch, topic.goal.slice(FREE_GOAL.length))}.`
       : `${personaInPrompt(ch)} The learner's goal: ${goalInPrompt(ch, topic.goal)}.`,
+    c.cue ? `The learner has earned these new things you may share when it fits: ${c.cue}` : "",
     c.about?.length ? `You have talked with this learner before and remember: ${c.about.join(" ")} Where it fits the chat, ask about one of these or link the topic to it, one thing at a time; never list what you know.` : "",
     `Stay in character. \`reply\`: ${c.course.name} only, 1–2 short sentences suited to ${c.level}, in your own manner. Always ${c.course.name}, even when the learner or the goal is written in another language. \`translation\`: translate the complete reply into ${native}; do not repeat the ${c.course.name} text.`,
     free
@@ -388,14 +390,31 @@ export function lessonWord(enrollmentId: number, c: Base, word: string, sentence
 // ---- Tutor call: the tutor's reply to one event ----
 
 /** With `onText` the reply streams (SPR-13); see generateStream. */
-export function tutorTurn(c: Base & { about?: string[]; coach?: string }, ch: Character, unit: Unit, history: TutorMsg[], notes: string, event: TutorEvent, screen = "",
+export function tutorTurn(c: Base & { about?: string[]; coach?: string; cue?: string }, ch: Character, unit: Unit, history: TutorMsg[], notes: string, event: TutorEvent, screen = "",
   onText?: (raw: string) => boolean) {
   const system = tutorSystem({
     name: ch.name, persona: ch.persona, target: c.course.name, native: langEn(c.native), level: c.level,
-    unit: unit.title, words: unitWords(unit), grammar: unitGrammar(unit), about: c.about ?? [], custom: ch.custom,
+    unit: unit.title, words: unitWords(unit), grammar: unitGrammar(unit), about: c.about ?? [], cue: c.cue, custom: ch.custom,
   });
   const prompt = tutorPrompt(inlineName(ch), history, notes, event, screen, c.coach, langEn(c.native));
   return onText ? generateStream(tutorSchema, system, prompt, "tutor", onText, looseTutor) : generate(tutorSchema, system, prompt, "tutor", undefined, looseTutor);
+}
+
+// ---- Story moments (#225): the next unlocked cue joins the persona prompt at the start of a talk ----
+
+/** The next story moment the learner has unlocked but not yet shared, as one cue for the persona prompt; "" when there is none.
+ *  Read once when the talk/call starts, and that cue counts as shared: `seen` moves past it, forward-only, so the next
+ *  talk picks the next moment. A custom tutor's package is untrusted, so its cue is fenced like its persona. */
+export async function storyCue(profileId: number | null | undefined, characterId: string, ch: Character): Promise<string> {
+  if (!profileId || !ch.story?.length) return "";
+  try {
+    const rel = await relationshipFor(profileId, characterId);
+    const seen = Math.max(0, rel?.seen ?? 0);
+    const moment = nextMoment(levelOf(rel?.xp ?? 0), seen, ch.story);
+    if (!moment) return "";
+    await markMomentsSeen(profileId, characterId, seen + 1);
+    return storyInPrompt(ch, moment.text);
+  } catch (e) { log.error("relationship", "story cue failed", e); return ""; }
 }
 
 // ---- Profile memory (SPR-22): after a conversation, keep what is worth knowing about the learner ----

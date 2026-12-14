@@ -514,6 +514,12 @@
       }
     },
     "pickTopic": "{{name}} ile ne hakkında konuşacaksın?",
+    "levelRing": "{{name}}, seviye {{level}}",
+    "levelRingProgress": "Sonraki seviyeye {{xp}}/{{need}} XP",
+    "levelUp": "{{name}} {{level}}. seviyeye ulaştı!",
+    "storyTitle": "{{name}} ile hikâyen",
+    "storyEmpty": "Henüz bir şey yok. Hikâyeni başlatmak için {{name}} ile sohbet et.",
+    "storyNew": "Yeni",
     "ownTopic": "Ya da kendi konunu yaz",
     "ownTopicPlaceholder": "ör. doğum günü partisi planlamak",
     "start": "Başla",
