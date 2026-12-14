@@ -13,7 +13,7 @@ import { checkWriting, loadWritingTask } from "./lessons";
 import { recordSession, today, xpMult } from "./progress";
 import { segments, toMistakes, writeId, type Feedback, type WritingTask } from "./writing";
 import type { Cefr } from "./course";
-import { dirOf } from "./textDir";
+import { dirOf, nativeDir } from "./textDir";
 
 const gap = (g: string) => ({ "--od-gap": g }) as React.CSSProperties;
 
@@ -101,17 +101,17 @@ export function Writing({ level, unit: unitId }: { level: Cefr; unit: string }) 
       </div>
       {fb.corrections.length
         ? <ol className="od-stack" style={{ ...gap("var(--s-3)"), paddingInlineStart: "var(--s-6)" }}>
-          {fb.corrections.map((c, i) => <li key={i}><b lang={lang} dir={dirOf(lang)}>{c.original} → {c.corrected}</b><br /><span className="muted small">{c.why}</span></li>)}
+          {fb.corrections.map((c, i) => <li key={i}><b lang={lang} dir={dirOf(lang)}>{c.original} → {c.corrected}</b><br /><span className="muted small" dir={nativeDir(profile?.native_lang)}>{c.why}</span></li>)}
         </ol>
         : <p style={{ color: "var(--green)", fontWeight: 800 }}>{t("write.noCorrections")}</p>}
       <h3 style={{ fontWeight: 900 }}>{t("write.rewritten")}</h3>
       <div className="card" lang={lang} dir={dirOf(lang)} style={{ fontSize: "var(--fs-20)" }}><Words text={fb.rewritten} lang={lang} /></div>
-      {fb.comment && <p className="muted">{fb.comment}</p>}
+      {fb.comment && <p className="muted" dir={nativeDir(profile?.native_lang)}>{fb.comment}</p>}
     </div>;
     footer = <><span /><button className="btn btn-primary" onClick={finish}>{t("lesson.finish")}</button></>;
   } else {
     body = <div className="od-stack" style={gap("var(--s-5)")}>
-      <h2 className="ex-title">{task.task}</h2>
+      <h2 className="ex-title" dir={nativeDir(profile?.native_lang)}>{task.task}</h2>
       {task.hints.length > 0 && <div className="od-cluster" style={gap("var(--s-3)")} aria-label={t("write.hints")}>
         {task.hints.map((h) => <span key={h} className="word-chip" lang={lang} dir={dirOf(lang)}><Words text={h} lang={lang} /></span>)}
       </div>}

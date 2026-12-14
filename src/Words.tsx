@@ -8,7 +8,7 @@ import { tokens, type Lookup } from "./lookup";
 import { normalize } from "./activities";
 import { SpeakButton } from "./SpeakButton";
 import { Icon } from "./icons";
-import { dirOf } from "./textDir";
+import { dirOf, nativeDir } from "./textDir";
 
 /** Target-language text whose words open their meaning on tap (#28); words in the learner's list are marked (#27).
  *  `off` while the text would give away a graded answer. */
@@ -79,9 +79,9 @@ function WordCard({ word, sentence, lang, anchor, onClose }: { word: string; sen
             <b lang={lang} dir={dirOf(lang)}>{r.lemma}</b>{r.pos && <span className="muted small">{r.pos}</span>}
             <SpeakButton className="icon-btn" text={r.lemma} lang={lang} aria-label={t("lesson.listen")}><Icon name="headphones" /></SpeakButton>
           </div>
-          <p style={{ fontWeight: 800 }}>{r.translation}</p>
+          <p style={{ fontWeight: 800 }} dir={nativeDir(profile?.native_lang)}>{r.translation}</p>
           {r.example && <p className="small" lang={lang} dir={dirOf(lang)}>{r.example}</p>}
-          {r.example_translation && <p className="muted small">{r.example_translation}</p>}
+          {r.example_translation && <p className="muted small" dir={nativeDir(profile?.native_lang)}>{r.example_translation}</p>}
           <button className="btn btn-ghost" disabled={added} onClick={add}>{t(added ? "lookup.inWords" : "lookup.add")}</button>
         </>}
     </div>,

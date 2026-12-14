@@ -29,7 +29,7 @@ import { Done, Failed, Shell, useQuit, usePrewarm, type Result } from "./Talk";
 import { scoreTurn, type TurnScore } from "./turnScore";
 import { ScoreBadge, ScoreSummary } from "./ScoreBadge";
 import type { ScoreItem } from "./scoreSummary";
-import { dirOf } from "./textDir";
+import { dirOf, nativeDir } from "./textDir";
 
 const BONUS_MS = 5 * 60_000; // a call this long earns +20 XP
 const RESUME_MS = 400; // the mic waits this long after the tutor's last word before it listens again
@@ -615,7 +615,7 @@ export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
       <Done title={t("tutor.done")} r={result} />
       {result.fixes.length > 0 && <div className="call-fixes">
         <h3>{t("tutor.corrections")}</h3>
-        {result.fixes.map((f, i) => <p key={i} className="call-fix small"><Icon name="spark" /> {f}</p>)}
+        {result.fixes.map((f, i) => <p key={i} className="call-fix small" dir={nativeDir(profile?.native_lang)}><Icon name="spark" /> {f}</p>)}
       </div>}
       <ScoreSummary items={scoreItems} />
     </>;
@@ -623,16 +623,16 @@ export function TutorCall({ who, ch }: { who: CharacterId; ch: Character }) {
   } else {
     body = err ? <Failed msg={err} retry={retry} quit={quit} /> : (
       <div className={`call-grid${pr ? " practice-open" : ""}`} style={enrollment ? biomeVars(enrollment.level) : undefined}>
-        {pr && <PracticePanel pr={pr} topics={topics} loading={prLoading} error={prErr} lang={lang}
+        {pr && <PracticePanel pr={pr} topics={topics} loading={prLoading} error={prErr} lang={lang} native={profile?.native_lang}
           onTopic={(tp) => void chooseTopic(tp)} onAnswer={submit} onNext={advance} onHint={() => fire({ kind: "practice_stuck" })}
           onRetry={retryTopic} onClose={practiceClose} />}
         <section className="call-pane tutor" aria-label={ch.name}>
           <Face spec={ch.face} color={ch.color} label={ch.name} state={faceState} scene={who} image={ch.avatar} sceneImage={ch.scene} />
           <b className="call-name">{ch.name}</b>
           {talking && engine && <small className="muted small" role="status">{t("ai.speakingWith", { engine: t(`voice.engine.${engine}`) })}</small>}
-          {last?.correction.trim() && <p className="call-fix small"><Icon name="spark" /> {last.correction}</p>}
+          {last?.correction.trim() && <p className="call-fix small" dir={nativeDir(profile?.native_lang)}><Icon name="spark" /> {last.correction}</p>}
           {captions && lastTutor && !replay && <div className="call-transcript" lang={lang} aria-live="polite">
-            <button className="call-line" onClick={() => setShowTr((v) => !v)}><span dir={dirOf(lang)}><Words text={spokenText(lastTutor)} lang={lang} /></span>{showTr && last?.translation && <small>{last.translation}</small>}</button>
+            <button className="call-line" onClick={() => setShowTr((v) => !v)}><span dir={dirOf(lang)}><Words text={spokenText(lastTutor)} lang={lang} /></span>{showTr && last?.translation && <small dir={nativeDir(profile?.native_lang)}>{last.translation}</small>}</button>
           </div>}
           {replay && <div className="call-transcript" lang={lang} dir={dirOf(lang)} aria-live="polite">
             <p className="call-line">{replay}</p>

@@ -38,7 +38,7 @@ import { levelsOf, parseStoryId, parseUnitRef, storyId, type Cefr } from "../cou
 import { BOOKMARKS_CHANGED, BookmarkButton } from "../BookmarkButton";
 import { GuideSheet, jumpTo } from "./Learn";
 import { TutorsSheet } from "./Tutors";
-import { dirOf } from "../textDir";
+import { dirOf, nativeDir } from "../textDir";
 
 const iconBox = (bg: string, fg: string, size = 48, radius: number | string = "var(--r)"): React.CSSProperties => ({
   width: size, height: size, flex: "none", display: "flex", alignItems: "center", justifyContent: "center", borderRadius: radius, background: bg, color: fg,
@@ -249,18 +249,18 @@ export function exampleFor(word: string, items: Item[]): { text: string; transla
 function WordSheet({ word: w, example, lang }: { word: db.Word; example?: { text: string; translation?: string }; lang: string }) {
   const { t } = useTranslation();
   const [hint, setHint] = useState(false);
-  const { closeSheet } = useApp();
+  const { closeSheet, profile } = useApp();
   return (
     <div className="od-stack selectable" style={{ "--od-gap": "var(--s-4)" } as React.CSSProperties}>
       <h3 style={{ margin: 0 }} dir={dirOf(lang)}>{w.word}</h3>
       <div className="od-row" style={{ "--od-gap": "var(--s-3)", justifyContent: "center" } as React.CSSProperties}>
-        <span>{w.translation}</span>
+        <span dir={nativeDir(profile?.native_lang)}>{w.translation}</span>
         <SpeakButton className="icon-btn" text={w.word} lang={lang} aria-label={t("lesson.listen")} title={t("lesson.listen")}><Icon name="headphones" /></SpeakButton>
       </div>
       {example && <section className="od-stack" style={{ "--od-gap": "var(--s-2)" } as React.CSSProperties}>
         <span className="practice-group-title" style={{ margin: 0 }}>{t("practice.wordExample")}</span>
         <div className="card od-row" style={{ "--od-gap": "var(--s-3)", padding: "var(--s-4)" } as React.CSSProperties}>
-            <span className="od-field od-fill"><span dir={dirOf(lang)}>{example.text}</span>{example.translation && <span className="muted small">{example.translation}</span>}</span>
+            <span className="od-field od-fill"><span dir={dirOf(lang)}>{example.text}</span>{example.translation && <span className="muted small" dir={nativeDir(profile?.native_lang)}>{example.translation}</span>}</span>
             <SpeakButton className="icon-btn" text={example.text} lang={lang} aria-label={t("lesson.listen")} title={t("lesson.listen")}><Icon name="headphones" /></SpeakButton>
           </div>
       </section>}
