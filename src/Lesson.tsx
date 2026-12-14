@@ -330,6 +330,10 @@ export function Lesson({ id }: { id: string }) {
     return () => document.removeEventListener("keydown", onKey);
   });
 
+  // The language the learner answers in: a "translate into your language" item is written in the native language,
+  // so its box must not take the course's right-to-left direction.
+  const replyLang = (x: { answer: string; context: string }) => profile ? answerLang(x, lang, profile.native_lang) : lang;
+
   let body: React.ReactNode;
   if (load.state === "loading") body = (
     <div className="result-wrap" role="status">
@@ -443,9 +447,9 @@ export function Lesson({ id }: { id: string }) {
       {it.cells ? <div className="card ctx-cells">{it.cells.map((c, n) => <span key={n}>{c}<small className="muted">{t(`conjugate.cells.${n}`)}</small></span>)}</div>
         : it.context && <div className="card" dir={dirOf(lang)} style={{ fontWeight: 700, fontSize: "var(--fs-20)", marginBottom: "var(--s-5)" }}>{it.context}</div>}
       <textarea key={i} className="input" rows={3} value={text} disabled={!!fb || checking} autoFocus aria-label={t("lesson.yourAnswer")} placeholder={t("lesson.typeHere")}
-        lang={lang} dir={dirOf(lang)} style={{ width: "100%", resize: "none", fontSize: "var(--fs-20)" }}
+        lang={replyLang(it)} dir={dirOf(replyLang(it))} style={{ width: "100%", resize: "none", fontSize: "var(--fs-20)" }}
         onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); if (canCheck) check(); } }} />
-      {speakOk && profile && <MicButton item={i} lang={answerLang(it, lang, profile.native_lang)} disabled={!!fb || checking}
+      {speakOk && profile && <MicButton item={i} lang={replyLang(it)} disabled={!!fb || checking}
         onText={(said) => { if (said.trim()) setText((x) => [x.trim(), said.trim()].filter(Boolean).join(" ")); }} />}
     </>
   );

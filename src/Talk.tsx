@@ -589,7 +589,7 @@ export function Chat({ talk, ch }: { talk: Talk; ch: Character }) {
         ? <><span className="muted small">{t("roleplay.callHint")}</span>{mine > 0 ? <button className="btn btn-ghost" disabled={busy} onClick={end}>{endLabel}</button> : <span />}</>
         : <><span className="muted small">{t("roleplay.tapHint")}</span><button className="btn btn-primary" disabled={busy} onClick={finish}>{t("lesson.finish")}</button></>
       : <>
-        <input className="input" style={{ flex: 1, fontSize: "var(--fs-17)" }} lang={lang} dir={dirOf(lang)} value={text} autoFocus aria-label={t("roleplay.message")} placeholder={t("roleplay.placeholder")}
+        <input className="input" style={{ flex: 1, fontSize: "var(--fs-17)" }} lang={lang} dir={dirOf(lang) && "auto"} value={text} autoFocus aria-label={t("roleplay.message")} placeholder={t("roleplay.placeholder")}
           onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") send(); }} />
         <span className="od-row" style={gap("var(--s-4)")}>
           {mine > 0 && <button className="btn btn-ghost" disabled={busy} onClick={end}>{endLabel}</button>}
