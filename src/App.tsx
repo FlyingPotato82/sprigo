@@ -24,7 +24,10 @@ import { parseStoryId, type Cefr } from "./course";
 import { parseWriteId } from "./writing";
 import { Writing } from "./Write";
 import { Listening } from "./Listen";
+import { Episode, EpisodePlayerBar } from "./Episode";
+import { stopEpisode } from "./episodePlayback";
 import { parseListeningId } from "./listening";
+import { parseEpisodeId } from "./episodes";
 import { Learn } from "./screens/Learn";
 import { Garden } from "./screens/Garden";
 import { Grammar } from "./screens/Grammar";
@@ -210,7 +213,7 @@ function FutureOrFailed({ e, future }: { e: BootError; future: boolean }) {
 
 export default function App() {
   const { t, i18n } = useTranslation();
-  const { ready, bootError, profile, route, sheet, openSheet, closeSheet, toastMsg, toastOn, lessonId, endLesson, s, setS, course, tutors } = useApp();
+  const { ready, bootError, profile, enrollment, route, sheet, openSheet, closeSheet, toastMsg, toastOn, lessonId, endLesson, s, setS, course, tutors } = useApp();
   const { wrappedEntry, wrappedYear, openWrapped, closeWrapped } = useApp();
   const splash = useSplash(ready);
   const langName = useLangName();
@@ -223,8 +226,12 @@ export default function App() {
   const story = lessonId?.startsWith("story:") ? parseStoryId(lessonId) : undefined;
   const writing = lessonId?.startsWith("write:") ? parseWriteId(lessonId) : undefined;
   const listening = lessonId?.startsWith("listen:") ? parseListeningId(lessonId) : undefined;
-  const badTalk = talk === null || story === null || writing === null || listening === null || (!!callWho && !callCh);
+  const episode = lessonId?.startsWith("episode:") ? parseEpisodeId(lessonId) : undefined;
+  const badTalk = talk === null || story === null || writing === null || listening === null || episode === null || (!!callWho && !callCh);
   useEffect(() => { if (badTalk) endLesson(); }, [badTalk]);
+
+  // Logout, profile switch or course switch removes the mini-bar with the episode screen; never leave audio playing unstoppable.
+  useEffect(() => { stopEpisode(); }, [profile?.id, enrollment?.id]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && sheet) closeSheet(); };
@@ -417,10 +424,12 @@ export default function App() {
       {lessonId && (lessonId.startsWith("story:") ? (story && <Story key={lessonId} {...story} />)
         : lessonId.startsWith("write:") ? (writing && <Writing key={lessonId} level={writing.level as Cefr} unit={writing.unit} />)
         : lessonId.startsWith("listen:") ? (listening && <Listening key={lessonId} level={listening.level} unit={listening.unit} />)
+        : lessonId.startsWith("episode:") ? (episode && <Episode key={lessonId} level={episode.level} unit={episode.unit} />)
         : lessonId.startsWith("cards:") ? <Flashcards key={lessonId} deck={lessonId.slice(6)} />
         : lessonId.startsWith("tutor:") ? (callCh && <ErrorBoundary key={lessonId} scope="call"><TutorCall who={callWho!} ch={callCh} /></ErrorBoundary>)
         : /^(chat|call|rehearse|drill):/.test(lessonId) ? (talk && talkCh && <Chat key={lessonId} talk={talk} ch={talkCh} />) : <Lesson id={lessonId} />)}
       </div>
+      <EpisodePlayerBar />
       </>}
       {profile && wrappedYear !== null && <Wrapped year={wrappedYear} onClose={closeWrapped} />}
 
