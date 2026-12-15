@@ -847,7 +847,15 @@
     "deleteWarn": "All progress of {{name}}'s profile will be permanently deleted. This can't be undone.",
     "deleteType": "Type \"{{name}}\" to confirm",
     "deleted": "Deleted {{name}}",
-    "deleteFailed": "Could not delete the profile"
+    "deleteFailed": "Could not delete the profile",
+    "badges": {
+      "native": "Native speaker",
+      "tutor": "Tutor",
+      "reviewedBy": "Reviewed by {{by}} on {{date}}",
+      "accuracy": "~{{pct}}%",
+      "accuracyDetail": "{{pct}}% of {{items}} sampled exercises with {{model}} — automatic rule checks, not human grading",
+      "accuracyFallback": "~{{pct}}% · {{model}}"
+    }
   },
   "ai": {
     "title": "AI provider",
