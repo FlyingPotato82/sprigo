@@ -738,6 +738,7 @@
     "qLessons": "{{count}} ders tamamla",
     "chestTitle": "Açılmamış bir hasat sepetin var",
     "chestTap": "Dokunarak aç",
+    "leagueRank": "{{rank}}. sıra",
     "gems": "{{count}} jeton",
     "hearts": "{{count}} damla",
     "qPractice": "{{count}} pratik oturumu bitir"
@@ -1473,6 +1474,8 @@
       "title": "Kısa bir soru",
       "dismiss": "Şimdi değil",
       "collapse": "Küçült",
+      "skip": "Geç",
+      "position": "Soru {{n}}",
       "send": "Yanıtı gönder",
       "thanks": "Yanıt için teşekkürler.",
       "comment": "Eklemek istediğin bir şey? (İsteğe bağlı)",

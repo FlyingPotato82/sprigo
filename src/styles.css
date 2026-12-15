@@ -125,6 +125,8 @@ svg{display:block}
   border-right:2px solid var(--border);padding:var(--s-5) var(--s-4);gap:var(--s-2);background:var(--card);z-index:20;
 }
 .logo{padding:var(--s-2) var(--s-4) var(--s-5);font-weight:900;font-size:var(--fs-24);color:var(--green);letter-spacing:var(--tr-tight);user-select:none}
+.logo.has-mascot{display:flex;align-items:center;gap:var(--s-2)}
+.logo-mascot{width:36px;height:48px;flex:none;margin-block:-10px -4px}
 .nav-item{
   display:flex;align-items:center;gap:var(--s-4);padding:var(--s-3) var(--s-4);border-radius:var(--r);
   font-weight:800;font-size:var(--fs-15);color:var(--text-muted);
@@ -413,6 +415,11 @@ button[aria-busy="true"]{cursor:progress}
 .fb small{display:block;font-weight:700;font-size:var(--fs-13);color:var(--text-muted)}
 /* result */
 .result-wrap{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:var(--s-6);gap:var(--s-5)}
+/* Spri mascot beside the result badge; keeps the badge as a sibling in a row. */
+.result-hero{display:flex;align-items:center;justify-content:center;gap:var(--s-6);flex-wrap:wrap}
+.result-mascot{width:120px;height:120px;display:block}
+@media(prefers-reduced-motion:no-preference){.result-mascot{animation:mascot-pop .35s cubic-bezier(.2,1.4,.4,1) both}}
+@keyframes mascot-pop{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:scale(1)}}
 .result-badge{width:120px;height:120px;border-radius:50%;background:var(--gold);display:flex;align-items:center;justify-content:center;box-shadow:0 var(--edge-3) 0 var(--gold-dark)}
 .result-stats{display:flex;gap:var(--s-4);flex-wrap:wrap;justify-content:center}
 .result-stat{border:2px solid;border-radius:var(--r-card);padding:var(--s-3) var(--s-5);min-width:110px}
@@ -441,6 +448,8 @@ button[aria-busy="true"]{cursor:progress}
 .sheet p{color:var(--text-muted);margin-bottom:var(--s-6)}
 .sheet .btn{margin:var(--s-2) 0}
 .sheet .btn + .btn{margin-top:var(--s-4)}
+/* Segmented choices in a sheet: no stacked-button margins, so the row lines up, and equal widths. */
+.sheet .seg .btn{margin:0;flex:1 1 0;min-width:max-content}
 .sheet-balance{justify-content:center;margin:calc(-1 * var(--s-3)) 0 var(--s-5)}
 
 /* mobile */
@@ -550,7 +559,13 @@ button[aria-busy="true"]{cursor:progress}
 .survey-q{margin:var(--s-3) 0;font-size:var(--fs-15);font-weight:700}
 .survey-opts{gap:var(--s-2)}
 .survey-opts .btn{min-height:34px;padding:var(--s-2) var(--s-4);border-radius:var(--r-pill);font-size:var(--fs-13);letter-spacing:0;text-transform:none}
-.survey-card .input{min-height:38px;padding:var(--s-2) var(--s-3);font-size:var(--fs-13)}
+.survey-actions{display:flex;align-items:center;gap:var(--s-3);margin-top:var(--s-4);padding-top:var(--s-3);border-top:2px solid var(--border)}
+.survey-skip{display:inline-flex;align-items:center;gap:var(--s-1);margin-inline-start:auto;min-height:32px;padding:var(--s-1) var(--s-3);border-radius:var(--r-pill);color:var(--text-muted);font-size:var(--fs-13);font-weight:800}
+.survey-skip span{font-size:var(--fs-15);line-height:1}
+.survey-skip:hover{background:var(--surface);color:var(--text)}
+.survey-skip:disabled{opacity:.5}
+.survey-actions .btn{min-height:36px;padding:var(--s-2) var(--s-4);font-size:var(--fs-13)}
+.survey-card .input,.survey-rail .input{min-height:38px;padding:var(--s-2) var(--s-3);font-size:var(--fs-13)}
 /* Folded: the title, a dot, and a small dismiss, in the same corner. */
 .survey-pill{position:fixed;right:max(var(--s-5),env(safe-area-inset-right));bottom:calc(var(--s-6) + env(safe-area-inset-bottom));z-index:40;display:flex;align-items:center;padding:var(--s-1);border:2px solid var(--border);border-radius:var(--r-pill);background:var(--card);box-shadow:var(--elev)}
 .survey-pill-open{display:flex;align-items:center;gap:var(--s-3);min-height:36px;padding:var(--s-1) var(--s-4);border-radius:var(--r-pill);font-weight:800;font-size:var(--fs-13)}
@@ -563,7 +578,15 @@ button[aria-busy="true"]{cursor:progress}
   .survey-card{left:0;right:0;bottom:calc(72px + env(safe-area-inset-bottom));width:auto;max-height:calc(100vh - 160px);border-bottom:0;border-radius:var(--r-sheet) var(--r-sheet) 0 0;padding:var(--s-4) max(var(--s-5),env(safe-area-inset-right)) var(--s-4) max(var(--s-5),env(safe-area-inset-left))}
   .survey-pill{right:max(var(--s-5),env(safe-area-inset-right));bottom:calc(72px + env(safe-area-inset-bottom))}
 }
-@media (prefers-reduced-motion:reduce){.survey-card{transition:none}}
+/* Wide screens: the survey takes the league's slot in the rail, the league folds to one line. */
+@media(min-width:1100px){.survey-card.no-rail-only,.survey-pill.no-rail-only{display:none}}
+.survey-rail{transition:opacity .2s ease,transform .2s ease;overflow-wrap:anywhere}
+.survey-rail.leaving{opacity:0;transform:translateY(6px)}
+.league-slim{display:flex;align-items:center;gap:var(--s-3);width:100%;padding:var(--s-3) var(--s-4);text-align:start;font-size:var(--fs-13)}
+.league-slim:hover{background:var(--surface)}
+.league-slim b{font-weight:800}
+@media (prefers-reduced-motion:reduce){.survey-card,.survey-rail{transition:none}}
+:root[data-motion="reduce"] .survey-rail{transition:none}
 :root[data-motion="reduce"] .survey-card{transition:none}
 
 /* Stories and roleplay chat (Faz 4; not in the design) */
@@ -626,6 +649,8 @@ button.bubble:hover{border-color:var(--blue)}
 .goal-figure span{font-size:var(--fs-13);font-weight:700;color:var(--text-muted)}
 .goal-edit-row>.select{flex:none;min-width:9.5rem}
 .goal-edit-row>.input{flex:1;min-width:9.5rem;width:auto}
+/* An odd card out takes the whole row instead of leaving a hole beside it. */
+.profile-cards>:last-child:nth-child(odd){grid-column:1/-1}
 @media (max-width:560px){.profile-cards{grid-template-columns:1fr}}
 /* Phones: the garden button goes under the name, so the name and date keep the full width. */
 @media (max-width:767px){.profile-head{display:grid;grid-template-columns:auto 1fr;row-gap:var(--s-3)}.profile-head .avatar{grid-row:span 2}.profile-garden{justify-self:start}}
@@ -661,6 +686,7 @@ button.bubble:hover{border-color:var(--blue)}
 .boot-error{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:var(--s-5)}
 .boot-error .card{max-width:440px;padding:var(--s-6)}
 .boot-error h3{margin-bottom:var(--s-3)}
+.boot-mascot{display:block;width:140px;height:140px;margin:0 auto var(--s-4)}
 .boot-detail{margin-top:var(--s-4);font-size:var(--fs-12);white-space:pre-wrap;word-break:break-word;color:var(--text-muted)}
 
 /* Character faces: parts in src/face/parts.tsx, variables set by src/face/Face.tsx */
@@ -696,7 +722,7 @@ html[data-theme="dark"] .face .scene{filter:brightness(.6) saturate(.8)}
 .rp-ring-track{fill:none;stroke:var(--border);stroke-width:4}
 .rp-ring-fill{fill:none;stroke-width:4;stroke-linecap:round;transition:stroke-dasharray .35s ease}
 .rp-ring-num{fill:var(--text);font-size:14px;font-weight:900}
-.rp-story{grid-column:1/-1;justify-content:flex-start;gap:var(--s-2)}
+.rp-story{grid-column:1/-1;justify-content:center;gap:var(--s-2)}
 .rp-story-new{display:inline-flex;align-items:center;padding:1px 7px;border-radius:999px;background:var(--gold-tint);color:var(--gold-dark);font-size:var(--fs-11);font-weight:900;line-height:1.6}
 html[data-theme="dark"]:not([data-contrast="high"]) .rp-story-new{color:var(--gold)} /* 5.93:1 on the dark gold tint, like .call-fix */
 .story-list{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:var(--s-3)}
@@ -837,6 +863,14 @@ html[data-theme="dark"] .garden-hero{background:var(--btd)}
 .garden-fruit span.on{background:var(--fruit);border:none;color:var(--on-accent)}
 @media(prefers-reduced-motion:no-preference){.garden-tree{animation:sway 6s ease-in-out infinite}}
 @keyframes sway{0%,100%{transform:translateX(-50%) rotate(-1deg)}50%{transform:translateX(-50%) rotate(1deg)}}
+
+/* ===== boot splash (Spri) ===== */
+.splash{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--s-4);transition:opacity .2s ease}
+.splash.out{opacity:0}
+.splash-mascot{display:block;width:160px;height:160px}
+.splash-word{font-weight:900;font-size:var(--fs-24);color:var(--green);letter-spacing:var(--tr-tight);user-select:none}
+@media(prefers-reduced-motion:no-preference){.splash-mascot{animation:mascot-bob 2.4s ease-in-out infinite}}
+@keyframes mascot-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
 
 /* ===== live frame (SPR-11): the biome frames the call, never covers it ===== */
 .call-grid{gap:var(--s-3);padding:var(--s-3);border-radius:var(--r-sheet);background:var(--bh,var(--surface))}

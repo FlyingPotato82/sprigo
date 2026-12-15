@@ -15,7 +15,7 @@ const SURVEY = {
 };
 
 /** The feedback API: surveys answered from `survey`, writes collected in `sent`, survey checks counted by `checks`. */
-async function mockFeedback(page: Page, { survey }: { survey?: typeof SURVEY } = {}) {
+async function mockFeedback(page: Page, { survey, more = [] }: { survey?: typeof SURVEY; more?: (typeof SURVEY)[] } = {}) {
   const sent: { path: string; body: any }[] = [];
   let checks = 0;
   await page.route(`${API}/**`, async (route) => {
@@ -23,7 +23,7 @@ async function mockFeedback(page: Page, { survey }: { survey?: typeof SURVEY } =
     if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
     if (req.method() === "GET" && path === "/api/surveys") {
       checks += 1;
-      return route.fulfill(json({ data: survey ? [survey] : [] }));
+      return route.fulfill(json({ data: survey ? [survey, ...more] : more }));
     }
     sent.push({ path, body: req.postDataJSON() });
     return route.fulfill(json({ data: { id: 1 } }, 201));
@@ -80,6 +80,7 @@ test("Send posts the feedback once and shows the thank-you state", async ({ page
 test("the survey floats in the corner, folds to a pill, and expands again", async ({ page }) => {
   const api = await mockFeedback(page, { survey: SURVEY });
   await onboard(page);
+  await page.setViewportSize({ width: 1000, height: 800 }); // below the rail breakpoint: the floating card
   await page.getByRole("button", { name: "Learn" }).click();
 
   const card = page.getByRole("region", { name: "A quick question" });
@@ -170,26 +171,60 @@ test("on a phone the survey docks to the bottom edge, above the nav", async ({ p
   expect(api.checks()).toBe(1);
 });
 
-test("the pill's dismiss records the survey as dismissed for good", async ({ page }) => {
-  const api = await mockFeedback(page, { survey: SURVEY });
+const SECOND = {
+  id: 8,
+  question_json: JSON.stringify({ en: "Are the lessons too long?" }),
+  options_json: JSON.stringify({ en: ["Yes", "No"] }),
+  allow_comment: 0,
+};
+
+test("several surveys come one after another: answering sends and brings the next, Skip moves on", async ({ page }) => {
+  const api = await mockFeedback(page, { survey: SURVEY, more: [SECOND] });
   await onboard(page);
+  await page.setViewportSize({ width: 1000, height: 800 });
   await page.getByRole("button", { name: "Learn" }).click();
 
   const card = page.getByRole("region", { name: "A quick question" });
-  await expect(card).toBeVisible();
-  await card.getByRole("button", { name: "Collapse" }).click();
-  const pill = page.getByRole("button", { name: "A quick question" });
-  await expect(pill).toBeVisible();
+  await expect(card.getByText("How is Sprigo going?")).toBeVisible();
+  await expect(card.getByText("1/2")).toBeVisible();
+  await card.getByRole("radio", { name: "Great" }).click();
+  await card.getByRole("button", { name: "Send answer" }).click();
+  await expect(card.getByText("Thanks for answering.")).toBeVisible();
+  expect(api.sent.map((s) => s.body.survey_id)).toEqual([7]);
 
-  await page.getByRole("button", { name: "Not now" }).click();
-  await expect(pill).toHaveCount(0);
-  expect(api.sent).toHaveLength(0); // dismissing sends nothing
-  expect(await page.evaluate(() => localStorage.getItem("sprigo.surveys.done"))).toBe('["7"]');
+  // The next one follows in the same card.
+  await expect(card.getByText("Are the lessons too long?")).toBeVisible();
+  await expect(card.getByText("2/2")).toBeVisible();
+  await card.getByRole("button", { name: "Skip" }).click();
+  await expect(card).toHaveCount(0);
+  expect(api.sent).toHaveLength(1); // skipping sends nothing
+  expect(await page.evaluate(() => localStorage.getItem("sprigo.surveys.done"))).toBe('["7","8"]');
 
   await page.reload();
   await expect(page.getByText("Greetings & Introductions")).toBeVisible();
   await expect(page.getByRole("region", { name: "A quick question" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "A quick question" })).toHaveCount(0);
+});
+
+test("on wide screens the survey takes the league's place in the rail, and the league folds to one line", async ({ page }) => {
+  await mockFeedback(page, { survey: SURVEY });
+  await onboard(page);
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await page.getByRole("button", { name: "Learn" }).click();
+
+  const rail = page.locator("aside.rail");
+  const card = rail.getByRole("region", { name: "A quick question" });
+  await expect(card.getByText("How is Sprigo going?")).toBeVisible();
+  await expect(card).not.toHaveCSS("position", "fixed");
+  await expect(page.getByRole("region", { name: "A quick question" })).toHaveCount(1); // the floating one stays hidden
+  await expect(rail.locator(".league-slim")).toBeVisible();
+  await expect(rail.locator(".league-row")).toHaveCount(0);
+
+  // Skip moves past it; with none left, the full league comes back.
+  await card.getByRole("button", { name: "Skip" }).click();
+  await expect(card).toHaveCount(0);
+  await expect(rail.locator(".league-slim")).toHaveCount(0);
+  await expect(rail.locator(".league-row").first()).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem("sprigo.surveys.done"))).toBe('["7"]');
 });
 
 test("with the survey check off, the cached survey is dropped and a later session asks nothing", async ({ page }) => {

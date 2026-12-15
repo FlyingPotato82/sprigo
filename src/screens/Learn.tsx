@@ -401,7 +401,7 @@ export function Learn() {
     <>
       <LiveButton className="mobile-only" />
       {setup}{errors}
-      <SurveyCard />
+      <SurveyCard className="no-rail-only" />
       <WrappedCard className="no-rail-only" />
       <SearchBox levelName={levelName} subs={shown} native={native} />
       <button className="btn btn-ghost" style={{ marginTop: "var(--s-6)" }} onClick={() => openSheet(<LevelSheet />)} aria-haspopup="dialog">
