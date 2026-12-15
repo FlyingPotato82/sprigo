@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <!-- Spri, the Sprigo mascot: a curious young moon rabbit with a sprig between its ears
+       and a gold crescent on its forehead. Emotion: sad.
+       Colours are the light-theme tokens from src/styles.css :root (inlined, SVG cannot read CSS variables):
+         fur gradient  border #e5ddcc to a darker mix of border and bark #d4c09f
+         outline  bark #8a6242 at 55% opacity, so the cream fur holds on the cream bg #fbf8f1
+         sprig  leaf #6aa84f to green #467e39, stem green-dark #3a6a2b
+         belly, muzzle, glints  card #fffdf8
+         ink  text #2e2a24
+         cheeks, inner ears, nose  orange #cf7a4c
+         crescent  gold #e8c35a
+       Groups carry ids (ears, sprig, eyes, mouth, crescent) for later animation. -->
+  <defs>
+    <linearGradient id="fur" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#e5ddcc"/>
+      <stop offset="1" stop-color="#d4c09f"/>
+    </linearGradient>
+    <linearGradient id="leaf" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#6aa84f"/>
+      <stop offset="1" stop-color="#467e39"/>
+    </linearGradient>
+    <mask id="crescent-cut">
+      <rect x="220" y="160" width="80" height="80" fill="#fff"/>
+      <circle cx="267" cy="193" r="17" fill="#000"/>
+    </mask>
+  </defs>
+
+  <ellipse id="ground-shadow" cx="256" cy="476" rx="122" ry="14" fill="#2e2a24" opacity="0.12"/>
+
+  <g id="ears" stroke="#8a6242" stroke-opacity="0.55" stroke-width="4">
+    <g id="ear-left" transform="rotate(-100 222 190)">
+      <ellipse cx="205" cy="105" rx="36" ry="92" fill="url(#fur)"/>
+      <ellipse cx="205" cy="112" rx="19" ry="68" fill="#cf7a4c" opacity="0.5" stroke="none"/>
+    </g>
+    <g id="ear-right" transform="rotate(100 290 190)">
+      <ellipse cx="307" cy="105" rx="36" ry="92" fill="url(#fur)"/>
+      <ellipse cx="307" cy="112" rx="19" ry="68" fill="#cf7a4c" opacity="0.5" stroke="none"/>
+    </g>
+  </g>
+
+  <g id="sprig">
+    <path d="M256 162 C254 140 258 118 272 104" fill="none" stroke="#3a6a2b" stroke-width="9" stroke-linecap="round"/>
+    <path d="M257 136 C236 140 216 152 206 172 C232 178 252 162 257 136Z" fill="url(#leaf)"/>
+    <path d="M272 104 C292 100 312 110 318 134 C294 140 276 126 272 104Z" fill="url(#leaf)"/>
+  </g>
+
+  <g id="body" stroke="#8a6242" stroke-opacity="0.55" stroke-width="4">
+    <ellipse cx="256" cy="385" rx="98" ry="82" fill="url(#fur)"/>
+    <ellipse cx="256" cy="400" rx="58" ry="54" fill="#fffdf8" stroke="none"/>
+    <ellipse id="foot-left" cx="203" cy="455" rx="42" ry="20" fill="url(#fur)"/>
+    <ellipse id="foot-right" cx="309" cy="455" rx="42" ry="20" fill="url(#fur)"/>
+    <ellipse id="paw-left" cx="212" cy="392" rx="22" ry="27" fill="#e5ddcc"/>
+    <ellipse id="paw-right" cx="300" cy="392" rx="22" ry="27" fill="#e5ddcc"/>
+  </g>
+
+  <g id="head">
+    <ellipse cx="256" cy="255" rx="128" ry="110" fill="url(#fur)" stroke="#8a6242" stroke-opacity="0.55" stroke-width="4"/>
+    <ellipse id="muzzle" cx="256" cy="305" rx="52" ry="36" fill="#fffdf8"/>
+    <circle id="crescent" cx="256" cy="198" r="21" fill="#e8c35a" mask="url(#crescent-cut)"/>
+    <g id="cheeks" fill="#cf7a4c" opacity="0.5">
+      <ellipse cx="174" cy="300" rx="22" ry="13"/>
+      <ellipse cx="338" cy="300" rx="22" ry="13"/>
+    </g>
+    <g id="eyes">
+      <ellipse cx="208" cy="266" rx="16" ry="18" fill="#2e2a24"/>
+      <ellipse cx="304" cy="266" rx="16" ry="18" fill="#2e2a24"/>
+      <circle cx="213" cy="259" r="6.5" fill="#fffdf8"/>
+      <circle cx="309" cy="259" r="6.5" fill="#fffdf8"/>
+      <path d="M190 240 Q204 238 220 226 M292 226 Q308 238 322 240" fill="none" stroke="#2e2a24" stroke-width="5" stroke-linecap="round"/>
+      <path id="tear" d="M224 280 Q232 294 224 302 Q216 294 224 280Z" fill="#3d7a99" opacity="0.8"/>
+    </g>
+    <path id="nose" d="M245 290 Q256 284 267 290 Q263 301 256 302 Q249 301 245 290Z" fill="#cf7a4c"/>
+    <path id="mouth" d="M244 317 Q256 310 268 317" fill="none" stroke="#2e2a24" stroke-width="4" stroke-linecap="round"/>
+  </g>
+</svg>

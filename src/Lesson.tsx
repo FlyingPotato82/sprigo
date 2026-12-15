@@ -18,6 +18,7 @@ import { recordSession, tally, today, xpMult, type Graded } from "./progress";
 import { acceptAppeal } from "./appeal";
 import { bankMatch, inField, keyAction, type KeyAction, type KeyState } from "./keys";
 import { dirOf, nativeDir } from "./textDir";
+import { MASCOT } from "./mascot";
 
 /** Opens a lesson, or the out-of-hearts sheet (design behaviour). Steps need an AI provider (DECISIONS C6). */
 export function useStartLesson() {
@@ -359,8 +360,11 @@ export function Lesson({ id }: { id: string }) {
   );
   else if (result) body = (
     <div className="result-wrap">
-      <div className="result-badge" style={{ color: result.passed === false ? "var(--on-accent)" : "var(--on-gold)", ...(result.passed === false && { background: "var(--red)", boxShadow: "0 6px 0 var(--red-dark)" }) }}>
-        <Icon name={result.passed === false ? "refresh" : "trophy"} />
+      <div className="result-hero">
+        <div className="result-badge" style={{ color: result.passed === false ? "var(--on-accent)" : "var(--on-gold)", ...(result.passed === false && { background: "var(--red)", boxShadow: "0 6px 0 var(--red-dark)" }) }}>
+          <Icon name={result.passed === false ? "refresh" : "trophy"} />
+        </div>
+        <img className="result-mascot" src={result.passed === false ? MASCOT.sad : MASCOT.celebrate} alt="" aria-hidden="true" width={120} height={120} />
       </div>
       <h2 style={{ fontSize: "var(--fs-24)", fontWeight: 900 }}>
         {result.passed === undefined ? t("lesson.done") : result.passed ? (legend ? t("lesson.legendPassed") : unitTest ? t("lesson.unitPassed") : t("lesson.examPassed", { level: exam })) : t("lesson.examFailed")}

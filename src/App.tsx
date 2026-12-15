@@ -31,6 +31,8 @@ import { Settings } from "./screens/Settings";
 import { Avatar, ProfileGate, useLangName } from "./screens/Profiles";
 import { Practice, League, Shop, Profile, Stories, Roleplay, Friends, Notifications, LiveButton } from "./screens/Screens";
 import { Wrapped } from "./WrappedDeck";
+import { Splash, useSplash } from "./Splash";
+import { MASCOT } from "./mascot";
 
 const NAV: { id: Route; icon: IconName }[] = [
   { id: "learn", icon: "home" }, { id: "practice", icon: "dumbbell" }, { id: "league", icon: "trophy" },
@@ -161,6 +163,7 @@ function BootErrorScreen({ e }: { e: BootError }) {
   if (e.kind === "onPhone" || e.kind === "onDesktop") return (
     <div className="boot-error" role="alert">
       <div className="card od-stack" style={{ "--od-gap": "var(--s-4)" } as React.CSSProperties}>
+        <img className="boot-mascot" src={MASCOT.error} alt="" aria-hidden="true" width={140} height={140} />
         <h3>{t(`boot.${e.kind}Title`)}</h3>
         <p className="muted">{t(`boot.${e.kind}Desc`)}</p>
         <button className="btn btn-primary btn-block" onClick={() => location.reload()}>{t("boot.continueHere")}</button>
@@ -171,6 +174,7 @@ function BootErrorScreen({ e }: { e: BootError }) {
   if (e.kind === "unreachable" || e.kind === "locked") return (
     <div className="boot-error" role="alert">
       <div className="card od-stack" style={{ "--od-gap": "var(--s-4)" } as React.CSSProperties}>
+        <img className="boot-mascot" src={MASCOT.error} alt="" aria-hidden="true" width={140} height={140} />
         <h3>{t(e.kind === "locked" ? "boot.lockedTitle" : "boot.unreachableTitle", { device: e.detail })}</h3>
         <p className="muted">{t(e.kind === "locked" ? "boot.lockedDesc" : "boot.unreachableDesc")}</p>
         {e.kind === "unreachable" && <pre className="boot-detail">{e.detail}</pre>}
@@ -192,6 +196,7 @@ function FutureOrFailed({ e, future }: { e: BootError; future: boolean }) {
   return (
     <div className="boot-error" role="alert">
       <div className="card">
+        <img className="boot-mascot" src={MASCOT.error} alt="" aria-hidden="true" width={140} height={140} />
         <h3>{t(future ? "boot.newerTitle" : "boot.failedTitle")}</h3>
         <p className="muted">{t(future ? "boot.newerDesc" : "boot.failedDesc")}</p>
         {!future && <pre className="boot-detail">{e.detail}</pre>}
@@ -205,6 +210,7 @@ export default function App() {
   const { t, i18n } = useTranslation();
   const { ready, bootError, profile, route, sheet, openSheet, closeSheet, toastMsg, toastOn, lessonId, endLesson, s, setS, course, tutors } = useApp();
   const { wrappedEntry, wrappedYear, openWrapped, closeWrapped } = useApp();
+  const splash = useSplash(ready);
   const langName = useLangName();
   const Screen = SCREENS[route];
   const resolve = (id: CharacterId) => characterOf(id, tutors);
@@ -224,7 +230,8 @@ export default function App() {
   }, [sheet, closeSheet]);
 
   // Modal focus (#34): what's behind a sheet or lesson is inert; focus moves into it, and back to where it was once it closes.
-  const sheetBox = useRef<HTMLDivElement>(null);
+  // State, not a ref: the sheet mounts only after the boot splash, so effects must re-run when the node appears.
+  const [sheetBox, setSheetBox] = useState<HTMLDivElement | null>(null);
   const back = useRef<{ sheet?: HTMLElement; lesson?: HTMLElement }>({});
   // #43: the launch sheets and the weekly report each open on their own; the report must yield to them.
   const launchSheet = useRef(false);
@@ -248,16 +255,17 @@ export default function App() {
   const restore = (to?: HTMLElement) => () => { requestAnimationFrame(() => { if (to?.isConnected) to.focus({ preventScroll: true }); }); };
   useEffect(() => { if (sheet) return restore(back.current.sheet); }, [!!sheet]);
   // Also when one sheet replaces another: the focused button went with the old one.
-  useEffect(() => { if (sheet && !sheetBox.current!.contains(document.activeElement)) sheetBox.current!.focus(); }, [sheet]);
+  useEffect(() => { if (sheet && sheetBox && !sheetBox.contains(document.activeElement)) sheetBox.focus(); }, [sheet, sheetBox]);
   // A sheet is named by its heading, kept current when the heading changes. ponytail: read from the DOM, so sheets need no id plumbing
   useEffect(() => {
-    const box = sheetBox.current;
+    const box = sheetBox;
     if (!box) return; // not rendered until boot is done
     const name = () => { const h = box.querySelector("h2, h3")?.textContent; if (h) box.setAttribute("aria-label", h); else box.removeAttribute("aria-label"); };
     const m = new MutationObserver(name);
     m.observe(box, { childList: true, subtree: true, characterData: true });
+    name();
     return () => m.disconnect();
-  }, [ready, !!bootError]);
+  }, [sheetBox]);
   useEffect(() => {
     if (!lessonId) return;
     requestAnimationFrame(() => {
@@ -376,13 +384,13 @@ export default function App() {
   }, [ready, profile?.id, profile?.stats.wrappedShown, wrappedEntry, sheet]);
 
   if (bootError) return <BootErrorScreen e={bootError} />;
-  if (!ready) return null;
+  if (splash.show) return <Splash out={splash.out} />;
   return (
     <>
       {!profile ? <ProfileGate /> : <>
       <div className="app" inert={!!(lessonId || sheet || wrappedYear !== null)}>
         <aside className="sidebar" aria-label={t("nav.main")} inert={route === "garden"}>
-          <div className="logo">sprigo</div>
+          <div className="logo has-mascot"><img className="logo-mascot" src={MASCOT.mark} alt="" aria-hidden="true" width={36} height={48} />sprigo</div>
           <nav>
             <LiveButton />
             {NAV.map((n) => <NavBtn key={n.id} {...n} />)}
@@ -413,7 +421,7 @@ export default function App() {
       {profile && wrappedYear !== null && <Wrapped year={wrappedYear} onClose={closeWrapped} />}
 
       <div className={`sheet-scrim ${sheet ? "open" : ""}`} onClick={(e) => e.target === e.currentTarget && closeSheet()}>
-        <div className="sheet" role="dialog" aria-modal="true" tabIndex={-1} ref={sheetBox}>{sheet}</div>
+        <div className="sheet" role="dialog" aria-modal="true" tabIndex={-1} ref={setSheetBox}>{sheet}</div>
       </div>
       <div className={`toast ${toastOn ? "show" : ""}`} role="status">{toastMsg}</div>
     </>
