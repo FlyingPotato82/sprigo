@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  BODY_MAX, OPTION_MAX, OPTIONS_MAX, QUESTION_MAX, ApiError, cleanBody, doneIds, feedbackProblem, idValue, pickSurvey,
+  BODY_MAX, OPTION_MAX, OPTIONS_MAX, QUESTION_MAX, ApiError, cleanBody, doneIds, feedbackProblem, idValue, pendingSurveys, pickSurvey,
   refused, surveyCheckOn, surveyList, surveyOf, withDone,
 } from "./feedback.ts";
 
@@ -123,4 +123,12 @@ test("idValue: the integer key when it is one", () => {
   assert.equal(idValue("12"), 12);
   assert.equal(idValue("abc"), "abc");
   assert.equal(idValue("01a"), "01a");
+});
+
+test("pendingSurveys: every unanswered survey, in order, without duplicates", () => {
+  const row = (id: number) => ({ id, question_json: JSON.stringify({ en: `Q${id}` }), options_json: JSON.stringify({ en: ["A", "B"] }) });
+  const rows = [row(1), row(2), row(2), row(3)];
+  assert.deepEqual(pendingSurveys(rows, [], "en").map((s) => s.id), ["1", "2", "3"]);
+  assert.deepEqual(pendingSurveys(rows, ["2"], "en").map((s) => s.id), ["1", "3"]);
+  assert.deepEqual(pendingSurveys(rows, ["1", "2", "3"], "en"), []);
 });

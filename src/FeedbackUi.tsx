@@ -6,7 +6,7 @@ import { useApp } from "./store";
 import { getSetting } from "./db";
 import { openLink } from "./Help";
 import {
-  BODY_MAX, COMMENT_MAX, KINDS, SURVEYS_CHECK, SURVEYS_DONE, doneIds, fetchActiveSurvey, feedbackProblem, refused,
+  BODY_MAX, COMMENT_MAX, KINDS, SURVEYS_CHECK, SURVEYS_DONE, doneIds, fetchActiveSurveys, feedbackProblem, refused,
   sendFeedback, sendSurveyResponse, surveyCheckOn, withDone, type FeedbackKind, type Survey,
 } from "./feedback";
 
@@ -77,30 +77,35 @@ const markDone = (id: string) => {
   try { localStorage.setItem(SURVEYS_DONE, withDone(localStorage.getItem(SURVEYS_DONE), id)); } catch { /* private mode */ }
 };
 
-/** The one survey this session asks about: the module keeps the answer, so StrictMode's second mount and a route
- *  change both reuse it instead of asking the server again. */
-let asked: Promise<Survey | null> | null = null;
-function surveyOnce(lang: string) {
+/** The surveys this session asks about, fetched once: the module keeps the answer, so StrictMode's second mount and a
+ *  route change both reuse it instead of asking the server again. */
+let asked: Promise<Survey[]> | null = null;
+function surveysOnce(lang: string) {
   asked ??= (async () => {
-    if (!surveyCheckOn(await getSetting(SURVEYS_CHECK).catch(() => null))) return null;
+    if (!surveyCheckOn(await getSetting(SURVEYS_CHECK).catch(() => null))) return [];
     let done: string[] = [];
     try { done = doneIds(localStorage.getItem(SURVEYS_DONE)); } catch { /* private mode */ }
-    return fetchActiveSurvey(done, lang);
+    return fetchActiveSurveys(done, lang);
   })();
   return asked;
 }
 
-/** Folded to its pill for this launch, and a survey already answered or dismissed: a route change brings neither back. */
+/** Folded to its pill for this launch, and the ids answered or skipped this session: a route change brings neither back. */
 let collapsed = false;
-let settled = false;
+const settled = new Set<string>();
 
-/** Turning the check off in Settings calls this, so a survey fetched earlier this session cannot show again. */
-export function forgetSurvey() { asked = Promise.resolve(null); collapsed = false; settled = false; }
+/** Turning the check off in Settings calls this, so surveys fetched earlier this session cannot show again. */
+export function forgetSurvey() { asked = Promise.resolve([]); collapsed = false; settled.clear(); }
 
-/** At most one survey, floating in the corner of the Learn screen: answer it, fold it away, or dismiss it for good. */
-export function SurveyCard() {
+/**
+ * The Learn screen's surveys, one at a time: answering sends it and brings the next, "Skip" moves on without an
+ * answer. Floating in the corner by default, where it can also fold to a pill; `inRail` puts it in the rail's
+ * league slot, and `onActive` tells the host whether a survey is showing.
+ */
+export function SurveyCard({ inRail = false, className = "", onActive }: { inRail?: boolean; className?: string; onActive?: (on: boolean) => void } = {}) {
   const { t, i18n } = useTranslation();
-  const [survey, setSurvey] = useState<Survey | null>(null);
+  const [queue, setQueue] = useState<Survey[]>([]);
+  const [total, setTotal] = useState(0);
   const [choice, setChoice] = useState<number | null>(null);
   const [comment, setComment] = useState("");
   const [busy, setBusy] = useState(false);
@@ -110,62 +115,79 @@ export function SurveyCard() {
   const [leaving, setLeaving] = useState(false);
   const commentId = useId();
   const pillRef = useRef<HTMLButtonElement>(null);
-  const closeRef = useRef<HTMLButtonElement>(null);
+  const skipRef = useRef<HTMLButtonElement>(null);
   const wasOpen = useRef(open);
   const lang = i18n.resolvedLanguage ?? i18n.language;
+  const survey = queue[0] ?? null;
 
   useEffect(() => {
     let live = true;
-    void surveyOnce(lang).then((s) => { if (live) setSurvey(settled ? null : s); });
+    void surveysOnce(lang).then((all) => {
+      if (!live) return;
+      setTotal(all.length);
+      setQueue(all.filter((s) => !settled.has(s.id)));
+    });
     return () => { live = false; };
   }, [lang]);
 
-  // The ✕ and the pill hand keyboard focus to each other; the first render never takes it.
+  // The pill and the card hand keyboard focus to each other; the first render never takes it.
   useEffect(() => {
     if (wasOpen.current === open) return;
     wasOpen.current = open;
-    (open ? closeRef : pillRef).current?.focus();
+    (open ? skipRef : pillRef).current?.focus();
   }, [open]);
 
-  // A sent answer is thanked for a moment, then the card fades and goes.
+  /** Drops the current survey and shows the next one, if any. */
+  const next = () => {
+    setQueue((q) => q.slice(1));
+    setChoice(null); setComment(""); setErr(""); setSent(false); setLeaving(false);
+  };
+
+  // A sent answer is thanked for a moment; then the next survey comes, or the last card fades and goes.
   useEffect(() => {
     if (!sent) return;
-    const fade = window.setTimeout(() => setLeaving(true), 1600);
-    const gone = window.setTimeout(() => setSurvey(null), 2000);
-    return () => { clearTimeout(fade); clearTimeout(gone); };
-  }, [sent]);
+    const last = queue.length <= 1;
+    const fade = last ? window.setTimeout(() => setLeaving(true), 1200) : 0;
+    const go = window.setTimeout(next, last ? 1600 : 900);
+    return () => { clearTimeout(fade); clearTimeout(go); };
+  }, [sent]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const active = survey !== null;
+  useEffect(() => { onActive?.(active); }, [active, onActive]);
+  useEffect(() => () => onActive?.(false), [onActive]);
 
   if (!survey) return null;
   const collapse = () => { collapsed = true; setOpen(false); };
   const expand = () => { collapsed = false; setOpen(true); };
-  const dismiss = () => { markDone(survey.id); settled = true; setSurvey(null); };
+  const skip = () => { markDone(survey.id); settled.add(survey.id); next(); };
   const answer = async () => {
     if (choice === null) return;
     setBusy(true); setErr("");
     // The server checks the `en` label at the chosen index; the learner saw the localized one.
-    try { await sendSurveyResponse(survey.id, survey.optionKeys[choice] ?? survey.options[choice], comment); markDone(survey.id); settled = true; setSent(true); }
+    try { await sendSurveyResponse(survey.id, survey.optionKeys[choice] ?? survey.options[choice], comment); markDone(survey.id); settled.add(survey.id); setSent(true); }
     catch (e) { setErr(t(refused(e) ? "feedback.survey.rejected" : "feedback.error")); }
     finally { setBusy(false); }
   };
+  const position = total > 1 ? `${total - queue.length + 1}/${total}` : "";
 
-  if (!open) return (
-    <div className="survey-pill">
+  if (!open && !inRail) return (
+    <div className={`survey-pill ${className}`}>
       <button ref={pillRef} className="survey-pill-open" onClick={expand}>
         <span className="survey-dot" aria-hidden="true" />
-        {t("feedback.survey.title")}
+        {t("feedback.survey.title")}{position && <span className="muted">{position}</span>}
       </button>
-      <button className="survey-pill-x" aria-label={t("feedback.survey.dismiss")} title={t("feedback.survey.dismiss")} onClick={dismiss}>✕</button>
     </div>
   );
 
   return (
     <section
-      className={`card survey-card${leaving ? " leaving" : ""}`} role="region" aria-label={t("feedback.survey.title")}
-      onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); collapse(); } }}
+      className={`${inRail ? "rail-card survey-rail" : "card survey-card"}${leaving ? " leaving" : ""} ${className}`} role="region" aria-label={t("feedback.survey.title")}
+      onKeyDown={(e) => { if (e.key === "Escape" && !inRail) { e.stopPropagation(); collapse(); } }}
     >
       <div className="od-row survey-head" style={gap("var(--s-2)")}>
         <b className="od-fill">{t("feedback.survey.title")}</b>
-        {!sent && <button ref={closeRef} className="survey-x" aria-label={t("feedback.survey.collapse")} title={t("feedback.survey.collapse")} onClick={collapse}>✕</button>}
+        {position && <span className="muted small" aria-label={t("feedback.survey.position", { n: position })}>{position}</span>}
+        {!inRail && !sent && <button className="survey-x" aria-label={t("feedback.survey.collapse")} title={t("feedback.survey.collapse")} onClick={collapse}>–</button>}
       </div>
       {sent ? <p className="small" role="status" style={{ marginTop: "var(--s-3)" }}>{t("feedback.survey.thanks")}</p> : <>
         <p className="survey-q">{survey.question}</p>
@@ -176,20 +198,23 @@ export function SurveyCard() {
             </button>
           ))}
         </div>
-        {choice !== null && (
-          <div className="od-stack" style={gap("var(--s-3)")}>
-            {survey.allowComment && (
-              <label className="od-field" htmlFor={commentId}>
-                <span className="muted small">{t("feedback.survey.comment")}</span>
-                <textarea id={commentId} className="input" rows={2} maxLength={COMMENT_MAX} value={comment} onChange={(e) => setComment(e.target.value)} />
-              </label>
-            )}
-            {err && <p className="small" role="alert" style={{ color: "var(--red)" }}>{err}</p>}
+        {choice !== null && survey.allowComment && (
+          <label className="od-field" htmlFor={commentId} style={{ marginTop: "var(--s-3)" }}>
+            <span className="muted small">{t("feedback.survey.comment")}</span>
+            <textarea id={commentId} className="input" rows={2} maxLength={COMMENT_MAX} value={comment} onChange={(e) => setComment(e.target.value)} />
+          </label>
+        )}
+        {err && <p className="small" role="alert" style={{ color: "var(--red)", marginTop: "var(--s-3)" }}>{err}</p>}
+        <div className="survey-actions">
+          {choice !== null && (
             <button className="btn btn-primary" disabled={busy} onClick={answer}>
               {t(busy ? "feedback.sending" : "feedback.survey.send")}
             </button>
-          </div>
-        )}
+          )}
+          <button ref={skipRef} className="survey-skip" disabled={busy} onClick={skip}>
+            {t("feedback.survey.skip")}<span aria-hidden="true">›</span>
+          </button>
+        </div>
       </>}
     </section>
   );

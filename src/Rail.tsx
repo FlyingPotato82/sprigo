@@ -1,4 +1,6 @@
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { SurveyCard } from "./FeedbackUi";
 import { Icon } from "./icons";
 import { useApp } from "./store";
 import { treeState, treeSvg } from "./tree";
@@ -10,9 +12,11 @@ const QUEST_KEY = { q1: "rail.qXp", q2: "rail.qLessons", q3: "rail.qPractice" } 
 
 export function Rail() {
   const { t } = useTranslation();
-  const { s, setS, go, openSheet, closeSheet, course, done } = useApp();
+  const { s, setS, go, route, openSheet, closeSheet, course, done } = useApp();
   const tree = treeState(done, s.streak, s.lastActive);
   const league = useLeague();
+  const [surveyOn, setSurveyOn] = useState(false);
+  const myRank = league.rows.findIndex((p) => p.me) + 1;
   const pct = s.quests.reduce((a, q) => a + Math.min(q.cur / q.goal, 1), 0) / (s.quests.length || 1) * 100; // each quest weighs the same
 
   const openChest = () => {
@@ -55,7 +59,17 @@ export function Rail() {
         ))}
       </div>
 
-      <div className="rail-card">
+      {route === "learn" && <SurveyCard inRail onActive={setSurveyOn} />}
+
+      {surveyOn && route === "learn" ? (
+        <div className="rail-card" style={{ padding: 0, overflow: "hidden" }}>
+          <button className="league-slim" onClick={() => go("league")}>
+            <b className="od-fill">{t("league.title", { name: league.name })}</b>
+            {myRank > 0 && <span className="muted">{t("rail.leagueRank", { rank: myRank })}</span>}
+            {myRank > 0 && <span className="league-xp">{league.rows[myRank - 1]!.xp} XP</span>}
+          </button>
+        </div>
+      ) : <div className="rail-card">
         <div className="od-row" style={{ justifyContent: "space-between", marginBottom: "var(--s-3)" }}>
           <h3>{t("league.title", { name: league.name })}</h3>
           <button className="small link-btn" onClick={() => go("league")}>{t("league.all")}</button>
@@ -68,7 +82,7 @@ export function Rail() {
             <span className="league-xp">{p.xp} XP</span>
           </div>
         ))}
-      </div>
+      </div>}
 
       {s.chests > 0 && (
         <div className="rail-card" style={{ textAlign: "center" }}>

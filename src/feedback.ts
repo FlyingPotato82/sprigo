@@ -119,14 +119,18 @@ export function surveyList(json: unknown): RawSurvey[] {
   return Array.isArray(rows) ? rows.filter((r): r is RawSurvey => !!r && typeof r === "object") : [];
 }
 
-/** The first survey not yet answered or dismissed; the server has already filtered by active and end date. */
-export function pickSurvey(rows: RawSurvey[], done: string[], lang: string): Survey | null {
+/** Every survey not yet answered or skipped, in the server's order; the server has already filtered by active and end date. */
+export function pendingSurveys(rows: RawSurvey[], done: string[], lang: string): Survey[] {
+  const out: Survey[] = [];
   for (const row of rows) {
     const s = surveyOf(row, lang);
-    if (s && !done.includes(s.id)) return s;
+    if (s && !done.includes(s.id) && !out.some((o) => o.id === s.id)) out.push(s);
   }
-  return null;
+  return out;
 }
+
+/** The first survey not yet answered or skipped. */
+export const pickSurvey = (rows: RawSurvey[], done: string[], lang: string): Survey | null => pendingSurveys(rows, done, lang)[0] ?? null;
 
 /** An id as the row sent it: the backend's integer key when it looks like one, else the string. */
 export const idValue = (id: string): string | number => (/^\d+$/.test(id) ? Number(id) : id);
@@ -184,13 +188,13 @@ export async function sendFeedback({ kind, body }: { kind: FeedbackKind; body: s
   });
 }
 
-/** The next survey to show, or null: off, offline, no active survey, or all answered. A failure is silent. */
-export async function fetchActiveSurvey(done: string[], lang = uiLang()): Promise<Survey | null> {
+/** The surveys to ask, in order; empty when off, offline, none active, or all answered. A failure is silent. */
+export async function fetchActiveSurveys(done: string[], lang = uiLang()): Promise<Survey[]> {
   try {
-    return pickSurvey(surveyList(await request(API.surveys, { headers: { Accept: "application/json" } })), done, lang);
+    return pendingSurveys(surveyList(await request(API.surveys, { headers: { Accept: "application/json" } })), done, lang);
   } catch (e) {
     log.warn("survey", "check failed", e);
-    return null;
+    return [];
   }
 }
 
