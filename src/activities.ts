@@ -94,7 +94,13 @@ export const lessonSchema = (acts: LessonActivity[]) =>
 /** `langs`: the course and native languages, whose alphabets the items may use besides Latin. */
 export function toItems(acts: LessonActivity[], out: Record<string, unknown[]>, langs: string[]): Item[] {
   const stray = strayScript(langs);
-  return acts.flatMap((a) => (out[a.key] ?? []).filter((g) => !stray(g)).map((g) => REGISTRY[a.type]!.toItem(g, langs[0])).filter((x): x is Item => !!x));
+  return acts.flatMap((a) => (out[a.key] ?? []).flatMap((raw) => {
+    if (stray(raw)) return [];
+    const g = persianItem(raw, langs);
+    if (g === null) return [];
+    const it = REGISTRY[a.type]!.toItem(g, langs[0]);
+    return it ? [it] : [];
+  }));
 }
 
 // Small models now and then slip a word of another alphabet into a sentence ("Tíz perccel後に", "емiatt").
@@ -109,15 +115,21 @@ export function strayScript(langs: string[]): (g: unknown) => boolean {
 // ---- Prompts ----
 
 export type LessonContext = { course: Course; level: Cefr; levelDef: CourseLevel; unitTitle: string; step: CourseLevel["units"][number]["steps"][number]; native: string };
-export const langEn = (iso: string) => new Intl.DisplayNames(["en"], { type: "language" }).of(iso) ?? iso;
+const baseLang = (iso: string) => iso.split(/[-_]/)[0];
+export const langEn = (iso: string) => baseLang(iso) === "fa" ? "Persian (Farsi)" : new Intl.DisplayNames(["en"], { type: "language" }).of(iso) ?? iso;
+/** The course's language as prompts name it: Persian also says Farsi, so a model does not drift to Arabic (#235). */
+export const courseName = (c: { iso?: string; name: string }) =>
+  (c.iso ? baseLang(c.iso) === "fa" : c.name === "Persian") ? "Persian (Farsi)" : c.name;
 
 export function systemPrompt(c: Pick<LessonContext, "course" | "level" | "native">) {
+  const fa = baseLang(c.native) === "fa" || (!!c.course.iso && baseLang(c.course.iso) === "fa");
   return [
-    `You write exercises for a language-learning app. The learner is a native ${langEn(c.native)} speaker learning ${c.course.name} at CEFR level ${c.level}.`,
+    `You write exercises for a language-learning app. The learner is a native ${langEn(c.native)} speaker learning ${courseName(c.course)} at CEFR level ${c.level}.`,
     `Target-language text must be natural and suit ${c.level}. Every instruction ("prompt"), translation, note and explanation is written in ${langEn(c.native)}.`,
+    fa ? "Persian (Farsi) is written in Persian words and Persian letters (ی، ک، ه), never Arabic: do not write Arabic text, Arabic words or Arabic letter forms." : "",
     "Practice the step's vocabulary and grammar. Choice questions have exactly one correct option. Do not repeat the same sentence across exercises.",
     "Respond only with JSON matching the schema.",
-  ].join("\n");
+  ].filter(Boolean).join("\n");
 }
 
 /** One line per past mistake for the prompt (PLAN §3.3); learn/match items carry no single answer. */
@@ -173,7 +185,7 @@ export function describeItem(it: Item): string {
 
 /** `text`: the reading some questions are about, if any. */
 export function checkPrompt(c: Reviewed, items: Item[], text = "") {
-  const lang = c.course.name, native = langEn(c.native);
+  const lang = courseName(c.course), native = langEn(c.native);
   return [
     `Step: ${c.step.title}${c.step.description ? ` — ${c.step.description}` : ""}`,
     ...(text ? [`Some questions are about this text: ${text}`] : []),
@@ -221,6 +233,44 @@ const FA_SHAPES: [RegExp, string][] = [
   [/\u200c/g, ""], // ZWNJ, so میروم matches میروم
   [/[\u064b-\u0652]/g, ""], // harakat (fatha, kasra, damma, sukun, shadda…)
 ];
+// Model output keeps its ZWNJ and harakat for display; only the two Arabic look-alike letters are Persian spellings.
+const FA_LETTERS: [RegExp, string][] = [
+  [/[\u064a\u0649]/g, "\u06cc"], // ي / ى → ی
+  [/\u0643/g, "\u06a9"], // ك → ک
+];
+/** Maps Arabic yeh/kaf/alef maqsura in generated Persian text to Persian letters, for display and validation (#235). */
+export const faLetters = (t: string) => FA_LETTERS.reduce((s, [re, to]) => s.replace(re, to), t);
+
+const stringsOf = (v: unknown): string[] =>
+  typeof v === "string" ? [v] : Array.isArray(v) ? v.flatMap(stringsOf) : v && typeof v === "object" ? Object.values(v).flatMap(stringsOf) : [];
+const mapStrings = (v: unknown, f: (s: string) => string): unknown =>
+  typeof v === "string" ? f(v) : Array.isArray(v) ? v.map((x) => mapStrings(x, f))
+    : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, mapStrings(x, f)])) : v;
+
+/** Words that are Arabic, not Persian: Persian uses این/در/که/او where Arabic has these function words. Shared
+ *  loanwords (کتاب، معلم، سلام) and names are absent, and ة marks Arabic feminine endings (Persian writes ه). */
+const ARABIC_ONLY = new Set("هذا هذه هؤلاء ذلك تلك الذي التي الذين هو هي في إلى أنا أنت أنتم نحن كان كانت ليس لماذا ماذا أين متى".split(" "));
+/** Whether a generated string is clearly Arabic rather than Persian, so a fa item can be dropped (#235). */
+export const hasArabicInPersian = (text: string) =>
+  text.normalize("NFKC").split(/[^\p{L}\p{M}\u200c]+/u)
+    .map((w) => w.replace(/\p{M}/gu, ""))
+    .some((w) => /ة/.test(w) || ARABIC_ONLY.has(w));
+
+/** True when either side of a lesson uses Persian (#235). */
+const isFaLangs = (langs: string[]) => langs.some((l) => baseLang(l) === "fa");
+
+/** Persian-safe model text when the course or native language is fa (#235): folds Arabic letter forms, and null means
+ *  the text is clearly Arabic (the caller retries or drops that field). Non-Persian language pairs pass through. */
+export function persianText(s: string, langs: string[]): string | null {
+  if (!isFaLangs(langs)) return s;
+  return hasArabicInPersian(s) ? null : faLetters(s);
+}
+
+/** Persian-safe item: null when any of its text is clearly Arabic; otherwise folds Arabic letter forms (#235). */
+export function persianItem<T>(item: T, langs: string[]): T | null {
+  if (!isFaLangs(langs)) return item;
+  return stringsOf(item).some(hasArabicInPersian) ? null : mapStrings(item, faLetters) as T;
+}
 
 /** `lang`: the course language, so Turkish İ/I lower to i/ı (#96), Persian spellings match whichever letter shapes
  *  wrote them and Russian ё matches е. Without it the system locale decides; the stray dot (U+0307) "İ" leaves outside

@@ -8,6 +8,9 @@ import * as db from "../db";
 import { log } from "../devlog";
 import type { Profile } from "../db";
 import { levelRange, type Course } from "../course";
+import { courseScoreFor } from "../courseScores";
+import { COURSE_SCORES } from "../courseScoresData";
+import { RECOMMENDED_OLLAMA } from "../modelGuide";
 
 const COLORS = ["#12b886", "#4c6ef5", "#b07cf0", "#f4862a", "#e91e63", "#00b8a9", "#f5b014", "#5c6bc0"];
 // ponytail: fixed list of native languages the AI can translate into; extend when someone asks.
@@ -200,6 +203,41 @@ export function ProfileGate() {
   );
 }
 
+/** v1.20: review and accuracy badges for a course in the picker; nothing at all when there is no data yet. */
+function CourseBadges({ c }: { c: Course }) {
+  const { t, i18n } = useTranslation();
+  const { ai } = useApp();
+  const formatDate = (day: string) => {
+    const d = new Date(`${day}T12:00:00`);
+    return Number.isNaN(d.getTime()) ? day : new Intl.DateTimeFormat(i18n.language, { day: "numeric", month: "short", year: "numeric" }).format(d);
+  };
+  const review = (kind: "native" | "tutor") => {
+    const stamp = c.review?.[kind];
+    if (!stamp) return null;
+    const title = t("profiles.badges.reviewedBy", { by: stamp.by, date: formatDate(stamp.date) });
+    const label = t(`profiles.badges.${kind}`);
+    return (
+      <span key={kind} className="course-badge" role="img" aria-label={`${label} — ${title}`} title={title}>
+        <Icon name="check" size={13} /><span>{label}</span>
+      </span>
+    );
+  };
+  const configured = courseScoreFor(c.iso, ai?.model ?? "", COURSE_SCORES);
+  const score = configured ?? courseScoreFor(c.iso, RECOMMENDED_OLLAMA.model, COURSE_SCORES);
+  const fallback = !configured && !!score;
+  const detail = score ? t("profiles.badges.accuracyDetail", { pct: score.accuracy, items: score.items, model: score.model }) : "";
+  const label = score && (fallback
+    ? t("profiles.badges.accuracyFallback", { pct: score.accuracy, model: score.model })
+    : t("profiles.badges.accuracy", { pct: score.accuracy }));
+  const accuracy = score && (
+    <span key="accuracy" className="course-badge accuracy" role="img" aria-label={detail} title={detail}>
+      {label}
+    </span>
+  );
+  const badges = [review("native"), review("tutor"), accuracy].filter(Boolean);
+  return badges.length ? <span className="course-badges">{badges}</span> : null;
+}
+
 /** Enrolled courses + "add a language" (DECISIONS E5). Opened from the rail flag chip and Settings. */
 export function CourseSheet() {
   const { t } = useTranslation();
@@ -218,7 +256,7 @@ export function CourseSheet() {
       {enrolled.map(({ e, c }) => (
         <button key={e.id} className="card row-item" onClick={() => pick(c!)} aria-current={e.id === enrollment?.id}>
           <span style={{ fontSize: "var(--fs-24)" }}><CourseFlag c={c!} /></span>
-          <span className="od-field od-fill"><b>{langName(c!.iso)}</b><span className="muted small">{e.level} · {e.xp} XP</span></span>
+          <span className="od-field od-fill"><b>{langName(c!.iso)}</b><span className="muted small">{e.level} · {e.xp} XP</span><CourseBadges c={c!} /></span>
           {e.id === enrollment?.id && <span style={{ color: "var(--green)", width: 24, height: 24, display: "inline-flex" }}><Icon name="check" size={24} /></span>}
         </button>
       ))}
@@ -228,7 +266,7 @@ export function CourseSheet() {
       {others.length ? others.map((c) => (
         <button key={c.iso} className="card row-item" onClick={() => pick(c)}>
           <span style={{ fontSize: "var(--fs-24)" }}><CourseFlag c={c} /></span>
-          <span className="od-field od-fill"><b>{langName(c.iso)}</b><span className="muted small">{c.native_name} · {levelRange(c)}</span></span>
+          <span className="od-field od-fill"><b>{langName(c.iso)}</b><span className="muted small">{c.native_name} · {levelRange(c)}</span><CourseBadges c={c} /></span>
           <span className="btn btn-ghost" style={{ pointerEvents: "none" }}>{t("profiles.start")}</span>
         </button>
       )) : <p className="muted small">{t("profiles.noMoreCourses")}</p>}

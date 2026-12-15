@@ -879,7 +879,15 @@
     "deleteWarn": "Todo el progreso del perfil de {{name}} se eliminará de forma permanente. No se puede deshacer.",
     "deleteType": "Escribe \"{{name}}\" para confirmar",
     "deleted": "{{name}} eliminado",
-    "deleteFailed": "No se pudo eliminar el perfil"
+    "deleteFailed": "No se pudo eliminar el perfil",
+    "badges": {
+      "native": "Nativo",
+      "tutor": "Tutor",
+      "reviewedBy": "Revisado por {{by}} el {{date}}",
+      "accuracy": "~{{pct}}%",
+      "accuracyDetail": "{{pct}} % de {{items}} ejercicios de muestra con {{model}} — comprobaciones automáticas de reglas, no una evaluación humana",
+      "accuracyFallback": "~{{pct}}% · {{model}}"
+    }
   },
   "ai": {
     "title": "Proveedor de IA",

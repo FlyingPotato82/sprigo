@@ -839,7 +839,15 @@
     "deleteWarn": "{{name}} profilinin tüm ilerlemesi kalıcı olarak silinir. Bu işlem geri alınamaz.",
     "deleteType": "Onaylamak için \"{{name}}\" yaz",
     "deleted": "{{name}} silindi",
-    "deleteFailed": "Profil silinemedi"
+    "deleteFailed": "Profil silinemedi",
+    "badges": {
+      "native": "Ana dil konuşuru",
+      "tutor": "Öğretmen",
+      "reviewedBy": "{{by}} tarafından {{date}} tarihinde incelendi",
+      "accuracy": "~{{pct}}%",
+      "accuracyDetail": "{{model}} ile örneklenen {{items}} alıştırmanın %{{pct}} kadarı — otomatik kural denetimleri, insan değerlendirmesi değil",
+      "accuracyFallback": "~{{pct}}% · {{model}}"
+    }
   },
   "ai": {
     "title": "Yapay zekâ sağlayıcısı",
