@@ -1,7 +1,7 @@
 // Phone companion only (docs/MOBILE.md): the app lives on the desktop, so with no desktop there is nothing to
 // load. Instead of the browser's own error page, show offline.html, which says how to bring Sprigo back.
 // Nothing else is cached: every other request goes to the desktop as usual.
-const CACHE = "sprigo-offline-1";
+const CACHE = "sprigo-offline-2";
 const KEEP = ["/offline.html", "/apple-touch-icon.png"];
 
 self.addEventListener("install", (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(KEEP)).then(() => self.skipWaiting())));

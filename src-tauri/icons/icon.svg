@@ -1,60 +1,52 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
-  <!-- Sprigo app icon: a friendly tutor in a speech bubble, answered by a second language bubble,
-       with a small sprig growing from the tutor's head. macOS grid: 824px body on a 1024 canvas.
-       Regenerate PNG/ICNS/ICO with `pnpm tauri icon src-tauri/icons/icon.svg`.
-
-       Colours are the light-theme tokens from src/styles.css :root. SVG cannot read CSS variables,
-       so the values are inlined; the token names below are written without their leading dashes.
-         body gradient  leaf #6aa84f to green #467e39
-         answer bubble  blue #3d7a99 to blue-dark #2d627d
-         tutor bubble, sprig, answer dots, eye glints  card #fffdf8
-         face ink  text #2e2a24
-         cheeks  orange #cf7a4c, tinted to 50% opacity
-         bubble shadow  green-dark #3a6a2b, tinted to 35% opacity
-       Any other colour used here is a bug. -->
+  <!-- Sprigo app icon: Spri's face filling the tile, ears and sprig against the garden green.
+       macOS grid: 824px body on a 1024 canvas. Regenerate PNG/ICNS/ICO with `pnpm tauri icon src-tauri/icons/icon.svg`.
+       Colours are the light-theme tokens from src/styles.css :root (inlined, SVG cannot read CSS variables):
+         sky  leaf #6aa84f to green #467e39; sprig leaves card #fffdf8 with stem green-dark #3a6a2b
+         fur  border #e5ddcc to #d4c09f, as in src/assets/mascot/spri-avatar.svg
+         muzzle, glints  card #fffdf8; ink text #2e2a24; cheeks, inner ears, nose orange #cf7a4c; crescent gold #e8c35a -->
   <defs>
-    <linearGradient id="body" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#6aa84f"/> <!-- leaf -->
-      <stop offset="1" stop-color="#467e39"/> <!-- green -->
+    <clipPath id="tile"><rect x="100" y="100" width="824" height="824" rx="185"/></clipPath>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#6aa84f"/><stop offset="1" stop-color="#467e39"/>
     </linearGradient>
-    <linearGradient id="answer" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#3d7a99"/> <!-- blue -->
-      <stop offset="1" stop-color="#2d627d"/> <!-- blue-dark -->
+    <linearGradient id="fur" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ece5d6"/><stop offset="1" stop-color="#d4c09f"/>
     </linearGradient>
-    <filter id="shadow" x="-20%" y="-20%" width="140%" height="150%">
-      <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#3a6a2b" flood-opacity=".35"/>
-    </filter>
+    <mask id="crescent-cut">
+      <rect x="430" y="380" width="170" height="170" fill="#fff"/>
+      <circle cx="534" cy="452" r="40" fill="#000"/>
+    </mask>
   </defs>
-
-  <!-- body -->
-  <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#body)"/>
-
-  <!-- answer bubble (blue, top right) -->
-  <g filter="url(#shadow)">
-    <path d="M598 214h170a74 74 0 0 1 74 74v84a74 74 0 0 1-74 74h-22l14 52-66-52h-96a74 74 0 0 1-74-74v-84a74 74 0 0 1 74-74z" fill="url(#answer)"/>
+  <g clip-path="url(#tile)">
+    <rect x="100" y="100" width="824" height="824" fill="url(#sky)"/>
+    <!-- ears -->
+    <g transform="rotate(-16 330 420)">
+      <ellipse cx="330" cy="240" rx="92" ry="230" fill="url(#fur)"/>
+      <ellipse cx="330" cy="250" rx="48" ry="170" fill="#cf7a4c" opacity=".55"/>
+    </g>
+    <g transform="rotate(16 694 420)">
+      <ellipse cx="694" cy="240" rx="92" ry="230" fill="url(#fur)"/>
+      <ellipse cx="694" cy="250" rx="48" ry="170" fill="#cf7a4c" opacity=".55"/>
+    </g>
+    <!-- sprig -->
+    <path d="M512 380 C508 320 504 270 518 214" fill="none" stroke="#3a6a2b" stroke-width="18" stroke-linecap="round"/>
+    <path d="M510 300 C458 298 410 288 384 240 C444 206 506 232 510 300Z" fill="#fffdf8"/>
+    <path d="M518 236 C540 178 596 150 650 166 C638 224 580 252 518 236Z" fill="#fffdf8"/>
+    <!-- head -->
+    <ellipse cx="512" cy="700" rx="500" ry="380" fill="url(#fur)"/>
+    <circle cx="512" cy="460" r="48" fill="#e8c35a" mask="url(#crescent-cut)"/>
+    <g fill="#cf7a4c" opacity=".5">
+      <ellipse cx="236" cy="745" rx="70" ry="40"/><ellipse cx="788" cy="745" rx="70" ry="40"/>
+    </g>
+    <!-- eyes -->
+    <ellipse cx="368" cy="610" rx="58" ry="72" fill="#2e2a24"/>
+    <ellipse cx="656" cy="610" rx="58" ry="72" fill="#2e2a24"/>
+    <circle cx="388" cy="580" r="20" fill="#fffdf8"/><circle cx="676" cy="580" r="20" fill="#fffdf8"/>
+    <circle cx="352" cy="640" r="8" fill="#fffdf8"/><circle cx="640" cy="640" r="8" fill="#fffdf8"/>
+    <!-- muzzle, nose, mouth -->
+    <ellipse cx="512" cy="790" rx="160" ry="112" fill="#fffdf8"/>
+    <path d="M476 728 Q512 710 548 728 Q536 764 512 766 Q488 764 476 728Z" fill="#cf7a4c"/>
+    <path d="M512 766 V790 M512 790 Q484 818 458 794 M512 790 Q540 818 566 794" fill="none" stroke="#2e2a24" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>
   </g>
-  <circle cx="627" cy="330" r="19" fill="#fffdf8"/>
-  <circle cx="683" cy="330" r="19" fill="#fffdf8"/>
-  <circle cx="739" cy="330" r="19" fill="#fffdf8"/>
-
-  <!-- sprig on the tutor's head; same cream as the bubble so the two read as one silhouette -->
-  <g fill="#fffdf8">
-    <path d="M348 424q-4-42-18-70" stroke="#fffdf8" stroke-width="34" stroke-linecap="round" fill="none"/>
-    <ellipse cx="288" cy="300" rx="62" ry="33" transform="rotate(-38 288 300)"/>
-    <ellipse cx="382" cy="292" rx="46" ry="26" transform="rotate(24 382 292)"/>
-  </g>
-
-  <!-- tutor bubble (cream) -->
-  <g filter="url(#shadow)">
-    <path d="M298 360h300a118 118 0 0 1 118 118v168a118 118 0 0 1-118 118h-186l-118 86 26-92a118 118 0 0 1-140-116v-164a118 118 0 0 1 118-118z" fill="#fffdf8"/>
-  </g>
-
-  <!-- face -->
-  <ellipse cx="378" cy="532" rx="36" ry="46" fill="#2e2a24"/>
-  <ellipse cx="530" cy="532" rx="36" ry="46" fill="#2e2a24"/>
-  <circle cx="390" cy="516" r="12" fill="#fffdf8"/>
-  <circle cx="542" cy="516" r="12" fill="#fffdf8"/>
-  <path d="M398 626q56 50 112 0" fill="none" stroke="#2e2a24" stroke-width="26" stroke-linecap="round"/>
-  <ellipse cx="318" cy="610" rx="30" ry="18" fill="#cf7a4c" opacity=".5"/>
-  <ellipse cx="590" cy="610" rx="30" ry="18" fill="#cf7a4c" opacity=".5"/>
 </svg>
