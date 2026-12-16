@@ -10,7 +10,7 @@ async function onboard(page: Page) {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Create your profile" })).toBeVisible();
   await page.getByLabel("Name").fill("Ada");
-  await page.getByLabel("First course").selectOption("es");
+  await page.getByRole("radiogroup", { name: "First course" }).getByRole("radio", { name: /Spanish/ }).click();
   await page.getByRole("button", { name: "Create profile" }).click();
 
   const sheet = page.getByRole("dialog");

@@ -41,7 +41,7 @@ test.beforeEach(async ({ page }) => {
 async function onboard(page: Page) {
   await page.goto("/");
   await page.getByLabel("Name").fill("Ada");
-  await page.getByLabel("First course").selectOption("es");
+  await page.getByRole("radiogroup", { name: "First course" }).getByRole("radio", { name: /Spanish/ }).click();
   await page.getByRole("button", { name: "Create profile" }).click();
   const sheet = page.getByRole("dialog");
   await expect(sheet.getByText("Ollama found on this Mac")).toBeVisible();
