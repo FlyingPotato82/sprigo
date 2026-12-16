@@ -14,11 +14,18 @@ async function mockScores(page: Page, scores: unknown[]) {
     (route) => route.fulfill({ contentType: "application/javascript", body: `export const COURSE_SCORES = ${JSON.stringify(scores)};` }));
 }
 
+async function mockReviewedSpanish(page: Page) {
+  const es = readFileSync(new URL("../courses/es.yml", import.meta.url), "utf8");
+  const reviewed = es.replace("flag: 🇪🇸\n", "flag: 🇪🇸\nreview:\n  native: { by: \"Ada Lovelace\", date: \"2026-12-01\" }\n  tutor: { by: \"Grace Hopper\", date: \"2026-12-02\" }\n");
+  await page.route((url) => url.pathname === "/courses/es.yml" && url.search.includes("raw"),
+    (route) => route.fulfill({ contentType: "application/javascript", body: `export default ${JSON.stringify(reviewed)};` }));
+}
+
 async function onboard(page: Page) {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Create your profile" })).toBeVisible();
   await page.getByLabel("Name").fill("Ada");
-  await page.getByLabel("First course").selectOption("es");
+  await page.getByRole("radiogroup", { name: "First course" }).getByRole("radio", { name: /Spanish/ }).click();
   await page.getByRole("button", { name: "Create profile" }).click();
   const sheet = page.getByRole("dialog");
   await sheet.getByRole("radio", { name: /Ollama/ }).click();
@@ -26,11 +33,53 @@ async function onboard(page: Page) {
   await sheet.getByRole("button", { name: "Cancel" }).click();
 }
 
+test("onboarding course choice shows review stamps and accuracy badges", async ({ page }) => {
+  await mockReviewedSpanish(page);
+  await mockScores(page, [
+    { course: "es", model: "qwen3.5:4b", accuracy: 76, items: 154, steps: 18, date: "2026-12-15", evalVersion: 2 },
+  ]);
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Create your profile" })).toBeVisible();
+  const spanish = page.getByRole("radiogroup", { name: "First course" }).getByRole("radio", { name: "Spanish", exact: true });
+  const row = page.locator("label.course-option").filter({ has: page.getByRole("radio", { name: "Spanish", exact: true }) });
+  const native = row.getByRole("img", { name: /^Native speaker/ });
+  const tutor = row.getByRole("img", { name: /^Tutor/ });
+  const accuracy = row.getByRole("img", { name: /automatic rule checks/ });
+  await expect(native).toContainText("Native speaker");
+  await expect(tutor).toContainText("Tutor");
+  await expect(accuracy).toHaveText("~76% · qwen3.5:4b");
+  await expect(accuracy).toHaveAttribute("title", "76% of 154 sampled exercises with qwen3.5:4b — automatic rule checks, not human grading");
+  await expect(spanish).toHaveAccessibleName("Spanish");
+  await expect(spanish).toHaveAccessibleDescription(
+    "Native speaker — Reviewed by Ada Lovelace on Dec 1, 2026 Tutor — Reviewed by Grace Hopper on Dec 2, 2026 76% of 154 sampled exercises with qwen3.5:4b — automatic rule checks, not human grading",
+  );
+  await spanish.click();
+  await expect(spanish).toBeChecked();
+});
+
+test("course radios are one tab stop and ArrowDown changes the selection", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Create your profile" })).toBeVisible();
+  const picker = page.getByRole("radiogroup", { name: "First course" });
+  const radios = picker.getByRole("radio");
+  const selected = picker.getByRole("radio", { checked: true });
+  await expect(selected).toHaveCount(1);
+  await page.getByRole("combobox", { name: /Native language/ }).focus();
+  await page.keyboard.press("Tab");
+  await expect(selected).toBeFocused();
+  const count = await radios.count();
+  let before = -1;
+  for (let i = 0; i < count; i++) if (await radios.nth(i).isChecked()) before = i;
+  expect(before).toBeGreaterThanOrEqual(0);
+  await page.keyboard.press("ArrowDown");
+  const after = (before + 1) % count;
+  await expect(radios.nth(after)).toBeChecked();
+  await expect(radios.nth(after)).toBeFocused();
+  await expect(radios.nth(before)).not.toBeChecked();
+});
+
 test("a reviewed course shows native and tutor badges with reviewer and date", async ({ page }) => {
-  const es = readFileSync(new URL("../courses/es.yml", import.meta.url), "utf8");
-  const reviewed = es.replace("flag: 🇪🇸\n", "flag: 🇪🇸\nreview:\n  native: { by: \"Ada Lovelace\", date: \"2026-12-01\" }\n  tutor: { by: \"Grace Hopper\", date: \"2026-12-02\" }\n");
-  await page.route((url) => url.pathname === "/courses/es.yml" && url.search.includes("raw"),
-    (route) => route.fulfill({ contentType: "application/javascript", body: `export default ${JSON.stringify(reviewed)};` }));
+  await mockReviewedSpanish(page);
   await mockScores(page, []);
 
   await onboard(page);

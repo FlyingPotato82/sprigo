@@ -2,4 +2,35 @@
 // Each row keeps the model, date, sample steps and eval version behind its number; an empty list means no course was measured yet.
 import type { CourseScore } from "./courseScores";
 
-export const COURSE_SCORES: CourseScore[] = [];
+export const COURSE_SCORES: CourseScore[] = [
+  { course: "de", model: "gemma4:e2b", accuracy: 58, items: 148, steps: 18, date: "2026-12-15", evalVersion: 2 },
+  { course: "de", model: "qwen3:8b", accuracy: 68, items: 148, steps: 18, date: "2026-12-15", evalVersion: 2 },
+  { course: "de", model: "qwen3.5:4b", accuracy: 91, items: 148, steps: 18, date: "2026-12-15", evalVersion: 2 },
+  { course: "en", model: "gemma4:e2b", accuracy: 57, items: 159, steps: 18, date: "2026-12-15", evalVersion: 2 },
+  { course: "en", model: "qwen3:8b", accuracy: 53, items: 159, steps: 18, date: "2026-12-15", evalVersion: 2 },
+  { course: "en", model: "qwen3.5:4b", accuracy: 76, items: 159, steps: 18, date: "2026-12-15", evalVersion: 2 },
+  { course: "es", model: "gemma4:e2b", accuracy: 57, items: 154, steps: 18, date: "2026-12-15", evalVersion: 2 },
+  { course: "es", model: "qwen3:8b", accuracy: 71, items: 154, steps: 18, date: "2026-12-15", evalVersion: 2 },
+  { course: "es", model: "qwen3.5:4b", accuracy: 76, items: 154, steps: 18, date: "2026-12-15", evalVersion: 2 },
+  { course: "fa", model: "gemma4:e2b", accuracy: 64, items: 28, steps: 3, date: "2026-12-15", evalVersion: 2 },
+  { course: "fa", model: "qwen3:8b", accuracy: 61, items: 28, steps: 3, date: "2026-12-15", evalVersion: 2 },
+  { course: "fa", model: "qwen3.5:4b", accuracy: 96, items: 28, steps: 3, date: "2026-12-15", evalVersion: 2 },
+  { course: "fr", model: "gemma4:e2b", accuracy: 63, items: 154, steps: 18, date: "2026-12-15", evalVersion: 2 },
+  { course: "fr", model: "qwen3:8b", accuracy: 73, items: 154, steps: 18, date: "2026-12-15", evalVersion: 2 },
+  { course: "fr", model: "qwen3.5:4b", accuracy: 82, items: 154, steps: 18, date: "2026-12-15", evalVersion: 2 },
+  { course: "hu", model: "gemma4:e2b", accuracy: 71, items: 149, steps: 18, date: "2026-12-15", evalVersion: 2 },
+  { course: "hu", model: "qwen3:8b", accuracy: 78, items: 149, steps: 18, date: "2026-12-15", evalVersion: 2 },
+  { course: "hu", model: "qwen3.5:4b", accuracy: 78, items: 149, steps: 18, date: "2026-12-15", evalVersion: 2 },
+  { course: "nl", model: "gemma4:e2b", accuracy: 53, items: 194, steps: 15, date: "2026-12-15", evalVersion: 2 },
+  { course: "nl", model: "qwen3:8b", accuracy: 62, items: 194, steps: 15, date: "2026-12-15", evalVersion: 2 },
+  { course: "nl", model: "qwen3.5:4b", accuracy: 76, items: 194, steps: 15, date: "2026-12-15", evalVersion: 2 },
+  { course: "ro", model: "gemma4:e2b", accuracy: 71, items: 28, steps: 3, date: "2026-12-15", evalVersion: 2 },
+  { course: "ro", model: "qwen3:8b", accuracy: 79, items: 28, steps: 3, date: "2026-12-15", evalVersion: 2 },
+  { course: "ro", model: "qwen3.5:4b", accuracy: 86, items: 28, steps: 3, date: "2026-12-15", evalVersion: 2 },
+  { course: "ru", model: "gemma4:e2b", accuracy: 64, items: 28, steps: 3, date: "2026-12-15", evalVersion: 2 },
+  { course: "ru", model: "qwen3:8b", accuracy: 54, items: 28, steps: 3, date: "2026-12-15", evalVersion: 2 },
+  { course: "ru", model: "qwen3.5:4b", accuracy: 54, items: 28, steps: 3, date: "2026-12-15", evalVersion: 2 },
+  { course: "tr", model: "gemma4:e2b", accuracy: 44, items: 151, steps: 18, date: "2026-12-15", evalVersion: 2 },
+  { course: "tr", model: "qwen3:8b", accuracy: 67, items: 151, steps: 18, date: "2026-12-15", evalVersion: 2 },
+  { course: "tr", model: "qwen3.5:4b", accuracy: 89, items: 151, steps: 18, date: "2026-12-15", evalVersion: 2 },
+];

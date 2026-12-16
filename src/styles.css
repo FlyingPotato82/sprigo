@@ -305,6 +305,13 @@ html[data-theme="dark"] .node-label{background:var(--btd,var(--bg))}
 .course-badge{display:inline-flex;align-items:center;gap:var(--s-1);padding:1px var(--s-3);border:1.5px solid var(--green-tint-border);border-radius:var(--r-pill);background:var(--green-tint);color:var(--text);font-size:var(--fs-11);font-weight:800;line-height:1.6;white-space:nowrap}
 .course-badge .ic{--ic:13px;color:var(--green)}
 .course-badge.accuracy{border-color:var(--border);background:var(--surface);color:var(--text-muted)}
+/* Onboarding language picker: native radios (one tab stop, arrow keys) styled as the course sheet's card rows. */
+.course-picker{max-height:min(320px,45vh);overflow-y:auto;overscroll-behavior-y:auto;padding:var(--s-1)}
+.course-option{position:relative;text-align:left;padding:var(--s-3) var(--s-4);cursor:pointer}
+.course-option:has(.course-radio:checked){border-color:var(--green);background:var(--green-tint)}
+.course-option:has(.course-radio:focus-visible){outline:3px solid var(--blue);outline-offset:2px}
+.course-radio{position:absolute;inset-block-start:0;inset-inline-start:0;width:1px;height:1px;margin:0;opacity:0}
+.course-option-check{flex:none;width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center;color:var(--green)}
 .muted{color:var(--text-muted)}
 .small{font-size:var(--fs-13)}
 .link-btn{padding:0;font:inherit;font-weight:800;color:var(--blue-ink);background:none;border:none;cursor:pointer}

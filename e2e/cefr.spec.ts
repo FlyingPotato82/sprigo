@@ -14,7 +14,8 @@ test.beforeEach(async ({ page }) => {
 async function onboard(page: Page, course = "es") {
   await page.goto("/");
   await page.getByLabel("Name").fill("Ada");
-  await page.getByLabel("First course").selectOption(course);
+  const courseName = new Intl.DisplayNames(["en"], { type: "language" }).of(course) ?? course;
+  await page.getByRole("radiogroup", { name: "First course" }).getByRole("radio", { name: courseName, exact: true }).click();
   await page.getByRole("button", { name: "Create profile" }).click();
   const sheet = page.getByRole("dialog");
   await sheet.getByRole("radio", { name: /Ollama/ }).click();
