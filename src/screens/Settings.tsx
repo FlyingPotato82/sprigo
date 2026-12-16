@@ -47,6 +47,7 @@ export function ToggleRow({ k, initial, onChange }: { k: string; initial: boolea
   const id = useId();
   // ponytail: rows without onChange are visual only, as in the design; wired when each feature lands.
   const [on, setOnState] = useState(initial);
+  useEffect(() => setOnState(initial), [initial]); // follow changes made elsewhere (e.g. the drops sheet)
   const setOn = (v: boolean) => { setOnState(v); onChange?.(v); };
   return (
     <div className="od-row" style={gap("var(--s-4)")}>

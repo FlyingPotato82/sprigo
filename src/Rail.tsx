@@ -7,6 +7,7 @@ import { treeState, treeSvg } from "./tree";
 import { useLeague } from "./screens/Screens";
 import { CourseFlag, CourseSheet } from "./screens/Profiles";
 import { WrappedCard } from "./WrappedCard";
+import { DropsSheet } from "./Drops";
 
 const QUEST_KEY = { q1: "rail.qXp", q2: "rail.qLessons", q3: "rail.qPractice" } as const;
 
@@ -36,7 +37,7 @@ export function Rail() {
           <span style={{ display: "contents" }} dangerouslySetInnerHTML={{ __html: treeSvg(tree, true) }} />{s.streak}
         </button>
         <span className="stat-chip" role="img" aria-label={t("rail.gems", { count: s.gems })} style={{ color: "var(--gold-dark)" }}><Icon name="gem" />{s.gems}</span>
-        {s.heartsOn && <span className="stat-chip" role="img" aria-label={t("rail.hearts", { count: s.hearts })} style={{ color: "var(--blue)" }}><Icon name="drop" />{s.hearts}</span>}
+        {s.heartsOn && <button type="button" className="stat-chip" onClick={() => openSheet(<DropsSheet />)} aria-label={`${t("rail.hearts", { count: s.hearts })} · ${t("sheet.dropsTitle")}`} style={{ color: "var(--blue)" }}><Icon name="drop" />{s.hearts}</button>}
       </div></div>
 
       <WrappedCard className="rail-wrapped" />
