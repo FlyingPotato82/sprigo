@@ -467,6 +467,44 @@ button[aria-busy="true"]{cursor:progress}
 .sheet-scrim.open{display:flex}
 .sheet{background:var(--card);border-radius:var(--r-sheet);max-width:420px;width:100%;max-height:100%;overflow-y:auto;padding:var(--s-6);text-align:center}
 .sheet h3{font-size:var(--fs-20);font-weight:900;margin-bottom:var(--s-3)}
+/* course picker: wider sheet, 3 cards per row with a flag + landmark picture */
+.sheet:has(.course-sheet){max-width:720px}
+.course-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:var(--s-4);margin:var(--s-4) 0 var(--s-5)}
+/* the picture runs under the card border (clip-path clips at the border box, overflow would clip inside it),
+   and ::after redraws the border on top, so no sliver of card background shows between flag and frame */
+.course-card{position:relative;display:flex;flex-direction:column;padding:0;clip-path:inset(0 round var(--r-card));text-align:left;width:100%;border-bottom-width:4px}
+.course-card::after{content:"";position:absolute;inset:-2px -2px -4px;border:inherit;border-radius:inherit;pointer-events:none}
+.course-card .course-art{margin:-2px -2px 0;width:calc(100% + 4px);max-width:none}
+.course-card:hover{background:var(--surface)}
+.course-card[aria-current="true"]{border-color:var(--green)}
+.course-art{display:block;width:100%;height:auto;aspect-ratio:16/9;border-bottom:2px solid var(--border)}
+/* ⓘ model scores: sits beside the course name (the art is 16:9 of the cell width, hence 56.25cqw) */
+.course-cell{position:relative;container-type:inline-size;display:flex}
+/* container-type makes each cell its own stacking context, so lift the cell whose popover is open above later cells */
+.course-cell:has(.course-info:hover,.course-info:focus-within,.course-info.open){z-index:3}
+.course-info{position:absolute;right:var(--s-3);top:calc(56.25cqw + var(--s-3));z-index:2}
+.course-info-btn{display:inline-flex;width:28px;height:28px;align-items:center;justify-content:center;border-radius:50%;color:var(--text-muted)}
+.course-info-btn:hover,.course-info.open .course-info-btn{color:var(--text);background:var(--surface)}
+.course-info-pop{display:none;position:absolute;right:calc(-1 * var(--s-3));top:calc(100% + 6px);width:100cqw;padding:var(--s-4);background:var(--card);border:2px solid var(--border);border-radius:var(--r);box-shadow:0 6px 18px rgb(0 0 0 / .12);text-align:left;font-size:var(--fs-14)}
+.course-info-pop::before{content:"";position:absolute;left:0;right:0;top:-10px;height:10px} /* hover bridge over the gap */
+.course-info:hover .course-info-pop,.course-info:focus-within .course-info-pop,.course-info.open .course-info-pop{display:block}
+.course-info-pop ul{list-style:none;margin:var(--s-3) 0;padding:0;display:grid;gap:var(--s-3)}
+.course-info-pop li{display:grid;grid-template-columns:1fr auto;gap:var(--s-1) var(--s-3);align-items:center}
+.course-info-model{display:flex;align-items:center;gap:var(--s-2);font-weight:700;min-width:0;white-space:nowrap}
+.course-info-model .course-badge{font-size:var(--fs-11)}
+.course-info-pct{font-weight:800;font-variant-numeric:tabular-nums}
+.course-info-bar{grid-column:1/-1;height:6px;border-radius:var(--r-pill);background:var(--surface);overflow:hidden}
+.course-info-bar i{display:block;height:100%;background:var(--green);border-radius:inherit}
+.course-art-flag{transform-origin:80px 45px;transition:transform .3s cubic-bezier(.2,.8,.2,1)}
+.course-art-veil,.course-art-mark{transition:opacity .2s ease-out}
+.course-card:is(:hover,:focus-visible) .course-art-flag{transform:scale(1.08)}
+.course-card:is(:hover,:focus-visible) .course-art-veil,.course-card:is(:hover,:focus-visible) .course-art-mark{opacity:0}
+@media (prefers-reduced-motion:reduce){.course-art-flag{transition:none}.course-card:is(:hover,:focus-visible) .course-art-flag{transform:none}}
+.course-art-plain{display:flex;align-items:center;justify-content:center;font-size:var(--fs-32,2rem);background:var(--surface)}
+.course-card-body{display:flex;flex-direction:column;align-items:flex-start;gap:var(--s-1,2px);padding:var(--s-3) var(--s-4) var(--s-4);flex:1}
+.course-card-body b{display:flex;align-items:center;gap:var(--s-2)}
+.course-card-check{color:var(--green);display:inline-flex}
+.sheet .course-card-cta{pointer-events:none;align-self:stretch;margin:auto 0 0;margin-top:auto}
 .sheet p{color:var(--text-muted);margin-bottom:var(--s-6)}
 .sheet .btn{margin:var(--s-2) 0}
 .sheet .btn + .btn{margin-top:var(--s-4)}
