@@ -854,7 +854,11 @@
       "reviewedBy": "Reviewed by {{by}} on {{date}}",
       "accuracy": "~{{pct}}%",
       "accuracyDetail": "{{pct}}% of {{items}} sampled exercises with {{model}} — automatic rule checks, not human grading",
-      "accuracyFallback": "~{{pct}}% · {{model}}"
+      "accuracyFallback": "~{{pct}}% · {{model}}",
+      "modelsInfo": "Models for this course",
+      "modelsTitle": "Model scores",
+      "modelsBest": "Best",
+      "modelsNote": "Automatic rule checks over sampled exercises, not human grading."
     }
   },
   "ai": {

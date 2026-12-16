@@ -3,10 +3,14 @@
 # from the step's title, description, vocabulary, grammar and the level. Types: see src/course.ts.
 # Turkish has no articles and no grammatical gender; grammar steps follow suffixes and vowel harmony
 # instead of mirroring the English course.
+# review:
+#   native: { by: "Ad Soyad", date: "2026-12-01" }
+#   tutor: { by: "Ad Soyad", date: "2026-12-02" }
 name: Turkish
 native_name: Türkçe
 iso: tr
 flag: 🇹🇷
+
 
 levels:
   A1:

@@ -8,9 +8,10 @@ import * as db from "../db";
 import { log } from "../devlog";
 import type { Profile } from "../db";
 import { levelRange, type Course } from "../course";
-import { courseScoreFor } from "../courseScores";
+import { courseScoreFor, courseScoresFor } from "../courseScores";
 import { COURSE_SCORES } from "../courseScoresData";
 import { RECOMMENDED_OLLAMA } from "../modelGuide";
+import { CourseArt } from "../courseArt";
 
 const COLORS = ["#12b886", "#4c6ef5", "#b07cf0", "#f4862a", "#e91e63", "#00b8a9", "#f5b014", "#5c6bc0"];
 // ponytail: fixed list of native languages the AI can translate into; extend when someone asks.
@@ -219,8 +220,9 @@ export function ProfileGate() {
   );
 }
 
-/** v1.20: review and accuracy badges for a course in the picker; nothing at all when there is no data yet. */
-function CourseBadges({ c }: { c: Course }) {
+/** v1.20: review and accuracy badges for a course; nothing at all when there is no data yet.
+ * The course sheet passes `accuracy={false}`: its cards show only the native-speaker / tutor review stamps. */
+function CourseBadges({ c, accuracy: showAccuracy = true }: { c: Course; accuracy?: boolean }) {
   const { t, i18n } = useTranslation();
   const { ai } = useApp();
   const formatDate = (day: string) => {
@@ -238,8 +240,8 @@ function CourseBadges({ c }: { c: Course }) {
       </span>
     );
   };
-  const configured = courseScoreFor(c.iso, ai?.model ?? "", COURSE_SCORES);
-  const score = configured ?? courseScoreFor(c.iso, RECOMMENDED_OLLAMA.model, COURSE_SCORES);
+  const configured = showAccuracy ? courseScoreFor(c.iso, ai?.model ?? "", COURSE_SCORES) : null;
+  const score = showAccuracy ? configured ?? courseScoreFor(c.iso, RECOMMENDED_OLLAMA.model, COURSE_SCORES) : null;
   const fallback = !configured && !!score;
   const detail = score ? t("profiles.badges.accuracyDetail", { pct: score.accuracy, items: score.items, model: score.model }) : "";
   const label = score && (fallback
@@ -254,9 +256,41 @@ function CourseBadges({ c }: { c: Course }) {
   return badges.length ? <span className="course-badges">{badges}</span> : null;
 }
 
+/** ⓘ next to a course card's name: which models were measured for this course, best first. A sibling of the card
+ *  button (a button can't hold a button); opens on hover, focus or click (touch). Nothing for an unmeasured course. */
+function CourseModelsInfo({ c }: { c: Course }) {
+  const { t } = useTranslation();
+  const langName = useLangName();
+  const [open, setOpen] = useState(false);
+  const scores = courseScoresFor(c.iso, COURSE_SCORES);
+  if (!scores.length) return null;
+  const id = `course-models-${c.iso}`;
+  return (
+    <div className={`course-info ${open ? "open" : ""}`} onBlur={(e) => e.currentTarget.contains(e.relatedTarget) || setOpen(false)}>
+      <button type="button" className="course-info-btn" aria-label={`${t("profiles.badges.modelsInfo")} — ${langName(c.iso)}`}
+        aria-expanded={open} aria-describedby={id} onClick={() => setOpen(!open)}>
+        <Icon name="info" size={18} />
+      </button>
+      <div className="course-info-pop" id={id} role="tooltip">
+        <b>{t("profiles.badges.modelsTitle")}</b>
+        <ul>
+          {scores.map((s, i) => (
+            <li key={s.model}>
+              <span className="course-info-model">{s.model}{i === 0 && <span className="course-badge">{t("profiles.badges.modelsBest")}</span>}</span>
+              <span className="course-info-pct">{s.accuracy}%</span>
+              <span className="course-info-bar"><i style={{ width: `${s.accuracy}%` }} /></span>
+            </li>
+          ))}
+        </ul>
+        <span className="muted small">{t("profiles.badges.modelsNote")}</span>
+      </div>
+    </div>
+  );
+}
+
 /** Enrolled courses + "add a language" (DECISIONS E5). Opened from the rail flag chip and Settings. */
 export function CourseSheet() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { courses, enrollments, enrollment, switchCourse, closeSheet, toast } = useApp();
   const langName = useLangName();
   const pick = async (c: Course) => {
@@ -264,29 +298,45 @@ export function CourseSheet() {
     closeSheet();
     toast(t("profiles.switched", { course: langName(c.iso) }));
   };
-  const enrolled = enrollments.map((e) => ({ e, c: courses.find((c) => c.iso === e.course_iso) })).filter((x) => x.c);
-  const others = courses.filter((c) => !enrollments.some((e) => e.course_iso === c.iso));
-  return <>
+  // My courses: most XP first. Add a language: A–Z by the name shown in the interface language.
+  const enrolled = enrollments.map((e) => ({ e, c: courses.find((c) => c.iso === e.course_iso) })).filter((x) => x.c)
+    .sort((a, b) => b.e.xp - a.e.xp);
+  const others = courses.filter((c) => !enrollments.some((e) => e.course_iso === c.iso))
+    .sort((a, b) => langName(a.iso).localeCompare(langName(b.iso), i18n.language));
+  return <div className="course-sheet">
     <h3>{t("profiles.myCourses")}</h3>
-    <div className="od-stack" style={{ ...gap("var(--s-4)"), margin: "var(--s-4) 0 var(--s-5)" }}>
+    <div className="course-grid">
       {enrolled.map(({ e, c }) => (
-        <button key={e.id} className="card row-item" onClick={() => pick(c!)} aria-current={e.id === enrollment?.id}>
-          <span style={{ fontSize: "var(--fs-24)" }}><CourseFlag c={c!} /></span>
-          <span className="od-field od-fill"><b>{langName(c!.iso)}</b><span className="muted small">{e.level} · {e.xp} XP</span><CourseBadges c={c!} /></span>
-          {e.id === enrollment?.id && <span style={{ color: "var(--green)", width: 24, height: 24, display: "inline-flex" }}><Icon name="check" size={24} /></span>}
+        <div key={e.id} className="course-cell">
+        <button className="card course-card" onClick={() => pick(c!)} aria-current={e.id === enrollment?.id}>
+          <CourseArt iso={c!.iso} flag={c!.flag} />
+          <span className="course-card-body">
+            <b>{langName(c!.iso)}{e.id === enrollment?.id && <span className="course-card-check"><Icon name="check" size={18} /></span>}</b>
+            <span className="muted small">{e.level} · {e.xp} XP</span>
+            <CourseBadges c={c!} accuracy={false} />
+          </span>
         </button>
+        <CourseModelsInfo c={c!} />
+        </div>
       ))}
     </div>
     <h3>{t("profiles.addCourse")}</h3>
-    <div className="od-stack" style={{ ...gap("var(--s-4)"), margin: "var(--s-4) 0 var(--s-5)" }}>
-      {others.length ? others.map((c) => (
-        <button key={c.iso} className="card row-item" onClick={() => pick(c)}>
-          <span style={{ fontSize: "var(--fs-24)" }}><CourseFlag c={c} /></span>
-          <span className="od-field od-fill"><b>{langName(c.iso)}</b><span className="muted small">{c.native_name} · {levelRange(c)}</span><CourseBadges c={c} /></span>
-          <span className="btn btn-ghost" style={{ pointerEvents: "none" }}>{t("profiles.start")}</span>
+    {others.length ? <div className="course-grid">
+      {others.map((c) => (
+        <div key={c.iso} className="course-cell">
+        <button className="card course-card" onClick={() => pick(c)}>
+          <CourseArt iso={c.iso} flag={c.flag} />
+          <span className="course-card-body">
+            <b>{langName(c.iso)}</b>
+            <span className="muted small">{c.native_name} · {levelRange(c)}</span>
+            <CourseBadges c={c} accuracy={false} />
+            <span className="btn btn-ghost course-card-cta">{t("profiles.start")}</span>
+          </span>
         </button>
-      )) : <p className="muted small">{t("profiles.noMoreCourses")}</p>}
-    </div>
+        <CourseModelsInfo c={c} />
+        </div>
+      ))}
+    </div> : <p className="muted small">{t("profiles.noMoreCourses")}</p>}
     <button className="btn btn-ghost btn-block" onClick={closeSheet}>{t("sheet.cancel")}</button>
-  </>;
+  </div>;
 }

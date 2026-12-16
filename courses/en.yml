@@ -1,6 +1,9 @@
 # English course. Hierarchy: levels (CEFR) > units > steps > activities.
 # Activities name only a type (+ optional count and hints like scenario/goal); the AI writes the content
 # from the step's title, description, vocabulary, grammar and the level. Types: see src/course.ts.
+# review:
+#   native: { by: "Ad Soyad", date: "2026-12-01" }
+#   tutor: { by: "Ad Soyad", date: "2026-12-02" }
 name: English
 native_name: English
 iso: en

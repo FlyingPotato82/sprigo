@@ -1,4 +1,4 @@
-// v1.20: the course picker shows review stamps and accuracy badges. Course YAML and score data are served as
+// v1.20: the course pickers show review stamps; the onboarding choice also shows accuracy badges. Course YAML and score data are served as
 // per-test fixtures so the bundled courses stay unreviewed and scores stay deterministic.
 import { expect, test, type Page } from "./fixtures/test";
 import { readFileSync } from "node:fs";
@@ -101,43 +101,33 @@ test("a reviewed course shows native and tutor badges with reviewer and date", a
   await expect(french.getByRole("img")).toHaveCount(0);
 });
 
-test("an unmeasured configured model falls back to the recommended model's sampled score", async ({ page }) => {
-  const scores = [
+test("the course sheet shows review stamps only, never the accuracy chip", async ({ page }) => {
+  await mockScores(page, [
     { course: "ro", model: "qwen3.5:4b", accuracy: 82, items: 33, steps: 3, date: "2026-12-15", evalVersion: 2 },
-    { course: "ro", model: "qwen3:8b", accuracy: 90, items: 33, steps: 3, date: "2026-12-15", evalVersion: 2 },
-    // A stale row and a too-small sample must not be shown.
-    { course: "ro", model: "qwen3.5:4b-mlx", accuracy: 10, items: 33, steps: 3, date: "2026-12-16", evalVersion: 0 },
-    { course: "de", model: "qwen3.5:4b", accuracy: 99, items: 12, steps: 1, date: "2026-12-15", evalVersion: 2 },
-  ];
-  await mockScores(page, scores);
+    { course: "ro", model: "mock:latest", accuracy: 71, items: 33, steps: 3, date: "2026-12-15", evalVersion: 2 },
+  ]);
 
-  await onboard(page); // saves mock:latest, which has no score here
+  await onboard(page); // saves mock:latest, which has a score here too
   await page.getByRole("button", { name: "Switch course" }).click();
   const sheet = page.getByRole("dialog");
-  const ro = sheet.locator("button", { hasText: "Romanian" });
-  const chip = ro.getByRole("img", { name: /automatic rule checks/ });
-  const detail = "82% of 33 sampled exercises with qwen3.5:4b — automatic rule checks, not human grading";
-  await expect(chip).toHaveText("~82% · qwen3.5:4b");
-  await expect(chip).toHaveAttribute("title", detail);
-  await expect(chip).toHaveAttribute("aria-label", detail);
-
-  const german = sheet.locator("button", { hasText: "German" });
-  await expect(german.getByRole("img")).toHaveCount(0);
-  const french = sheet.locator("button", { hasText: "French" });
-  await expect(french.getByRole("img")).toHaveCount(0);
+  await expect(sheet.getByRole("heading", { name: "My courses" })).toBeVisible();
+  await expect(sheet.getByRole("img", { name: /automatic rule checks/ })).toHaveCount(0);
+  await expect(sheet.locator("button", { hasText: "Romanian" }).getByRole("img")).toHaveCount(0);
 });
 
-test("the configured model's score is preferred over the recommended model's", async ({ page }) => {
-  const scores = [
-    { course: "ro", model: "mock:latest", accuracy: 71, items: 33, steps: 3, date: "2026-12-15", evalVersion: 2 },
-    { course: "ro", model: "qwen3.5:4b", accuracy: 82, items: 33, steps: 3, date: "2026-12-15", evalVersion: 2 },
-  ];
-  await mockScores(page, scores);
-
-  await onboard(page); // saves mock:latest
+test("the info icon lists measured models best first; unmeasured courses have no icon", async ({ page }) => {
+  await mockScores(page, [
+    { course: "ro", model: "qwen3:8b", accuracy: 79, items: 33, steps: 3, date: "2026-12-15", evalVersion: 2 },
+    { course: "ro", model: "qwen3.5:4b", accuracy: 86, items: 33, steps: 3, date: "2026-12-15", evalVersion: 2 },
+  ]);
+  await onboard(page);
   await page.getByRole("button", { name: "Switch course" }).click();
   const sheet = page.getByRole("dialog");
-  const chip = sheet.locator("button", { hasText: "Romanian" }).getByRole("img", { name: /automatic rule checks/ });
-  await expect(chip).toHaveText("~71%");
-  await expect(chip).toHaveAttribute("title", "71% of 33 sampled exercises with mock:latest — automatic rule checks, not human grading");
+  const info = sheet.getByRole("button", { name: "Models for this course — Romanian" });
+  await info.click();
+  await expect(info).toHaveAttribute("aria-expanded", "true");
+  const pop = sheet.getByRole("tooltip");
+  await expect(pop).toBeVisible();
+  await expect(pop.locator("li")).toHaveText([/qwen3\.5:4b\s*Best\s*86%/, /qwen3:8b\s*79%/]);
+  await expect(sheet.getByRole("button", { name: /Models for this course — French/ })).toHaveCount(0);
 });

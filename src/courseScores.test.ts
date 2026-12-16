@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { EVAL_VERSION, MIN_SCORE_ITEMS, courseScoreFor, scoreModelKey, type CourseScore } from "./courseScores.ts";
+import { EVAL_VERSION, MIN_SCORE_ITEMS, courseScoreFor, courseScoresFor, scoreModelKey, type CourseScore } from "./courseScores.ts";
 import { COURSE_SCORES } from "./courseScoresData.ts";
 
 const row = (over: Partial<CourseScore> = {}): CourseScore => ({
@@ -50,4 +50,17 @@ test("the bundled course scores are in range and name a course, model, sample, d
     assert.match(r.date, /^\d{4}-\d{2}-\d{2}$/, `${r.course}/${r.model}: date recorded`);
     assert.ok(Number.isInteger(r.evalVersion) && r.evalVersion >= 1, `${r.course}/${r.model}: eval version recorded`);
   }
+});
+
+test("courseScoresFor lists each measured model once, best first, and skips unshowable rows", () => {
+  const rows = [
+    row({ model: "qwen3.5:4b-mlx", accuracy: 50, date: "2026-12-01" }),
+    row({ model: "qwen3.5:4b", accuracy: 82, date: "2026-12-15" }),
+    row({ model: "gemma4:e2b", accuracy: 60 }),
+    row({ model: "qwen3:8b", accuracy: 90, items: MIN_SCORE_ITEMS - 1 }),
+    row({ model: "llama3:8b", accuracy: 99, evalVersion: EVAL_VERSION - 1 }),
+    row({ course: "fr", model: "qwen3:8b", accuracy: 95 }),
+  ];
+  assert.deepEqual(courseScoresFor("ES", rows).map((s) => [s.model, s.accuracy]), [["qwen3.5:4b", 82], ["gemma4:e2b", 60]]);
+  assert.deepEqual(courseScoresFor("it", rows), []);
 });

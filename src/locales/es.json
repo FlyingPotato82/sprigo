@@ -886,7 +886,11 @@
       "reviewedBy": "Revisado por {{by}} el {{date}}",
       "accuracy": "~{{pct}}%",
       "accuracyDetail": "{{pct}} % de {{items}} ejercicios de muestra con {{model}} — comprobaciones automáticas de reglas, no una evaluación humana",
-      "accuracyFallback": "~{{pct}}% · {{model}}"
+      "accuracyFallback": "~{{pct}}% · {{model}}",
+      "modelsInfo": "Modelos para este curso",
+      "modelsTitle": "Puntuaciones de modelos",
+      "modelsBest": "Mejor",
+      "modelsNote": "Comprobaciones automáticas de reglas sobre ejercicios de muestra, no evaluación humana."
     }
   },
   "ai": {
