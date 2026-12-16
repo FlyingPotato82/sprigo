@@ -47,3 +47,12 @@ export function courseScoreFor(course: string, model: string, rows: readonly Cou
   }
   return newest;
 }
+
+/** Every measured model's current score for a course, best first (ties by model name); empty when unmeasured.
+ *  Same filters as courseScoreFor, one row per model key. Feeds the course card's model info popover. */
+export function courseScoresFor(course: string, rows: readonly CourseScore[]): CourseScore[] {
+  const iso = course.trim().toLowerCase();
+  const keys = new Set(rows.filter((r) => r.course.trim().toLowerCase() === iso).map((r) => scoreModelKey(r.model)));
+  return [...keys].map((k) => courseScoreFor(iso, k, rows)).filter((s): s is CourseScore => !!s)
+    .sort((a, b) => b.accuracy - a.accuracy || a.model.localeCompare(b.model));
+}

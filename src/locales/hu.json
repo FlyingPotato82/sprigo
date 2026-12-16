@@ -854,7 +854,11 @@
       "reviewedBy": "Ellenőrizte: {{by}}, {{date}}",
       "accuracy": "~{{pct}}%",
       "accuracyDetail": "{{model}} modellel {{items}} mintafeladat {{pct}}%-a — automatikus szabályellenőrzés, nem emberi értékelés",
-      "accuracyFallback": "~{{pct}}% · {{model}}"
+      "accuracyFallback": "~{{pct}}% · {{model}}",
+      "modelsInfo": "Modellek ehhez a kurzushoz",
+      "modelsTitle": "Modellpontszámok",
+      "modelsBest": "Legjobb",
+      "modelsNote": "Automatikus szabályellenőrzés mintafeladatokon, nem emberi értékelés."
     }
   },
   "ai": {

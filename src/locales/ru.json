@@ -918,7 +918,11 @@
       "reviewedBy": "Проверил(а) {{by}}, {{date}}",
       "accuracy": "~{{pct}}%",
       "accuracyDetail": "{{pct}}% из {{items}} выборочных упражнений с {{model}} — автоматические проверки правил, а не оценка человека",
-      "accuracyFallback": "~{{pct}}% · {{model}}"
+      "accuracyFallback": "~{{pct}}% · {{model}}",
+      "modelsInfo": "Модели для этого курса",
+      "modelsTitle": "Оценки моделей",
+      "modelsBest": "Лучшая",
+      "modelsNote": "Автоматические проверки правил на выборке упражнений, а не оценка человеком."
     }
   },
   "ai": {

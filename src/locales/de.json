@@ -854,7 +854,11 @@
       "reviewedBy": "Geprüft von {{by}} am {{date}}",
       "accuracy": "~{{pct}}%",
       "accuracyDetail": "{{pct}} % von {{items}} Stichprobenübungen mit {{model}} — automatische Regelprüfungen, keine menschliche Bewertung",
-      "accuracyFallback": "~{{pct}}% · {{model}}"
+      "accuracyFallback": "~{{pct}}% · {{model}}",
+      "modelsInfo": "Modelle für diesen Kurs",
+      "modelsTitle": "Modellwerte",
+      "modelsBest": "Am besten",
+      "modelsNote": "Automatische Regelprüfungen an Stichproben, keine menschliche Bewertung."
     }
   },
   "ai": {

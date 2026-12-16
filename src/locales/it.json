@@ -877,7 +877,11 @@
       "reviewedBy": "Revisionato da {{by}} il {{date}}",
       "accuracy": "~{{pct}}%",
       "accuracyDetail": "{{pct}}% di {{items}} esercizi campionati con {{model}} — controlli automatici delle regole, non una valutazione umana",
-      "accuracyFallback": "~{{pct}}% · {{model}}"
+      "accuracyFallback": "~{{pct}}% · {{model}}",
+      "modelsInfo": "Modelli per questo corso",
+      "modelsTitle": "Punteggi dei modelli",
+      "modelsBest": "Migliore",
+      "modelsNote": "Controlli automatici su esercizi campione, non una valutazione umana."
     }
   },
   "ai": {

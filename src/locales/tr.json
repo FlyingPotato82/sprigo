@@ -846,7 +846,11 @@
       "reviewedBy": "{{by}} tarafından {{date}} tarihinde incelendi",
       "accuracy": "~{{pct}}%",
       "accuracyDetail": "{{model}} ile örneklenen {{items}} alıştırmanın %{{pct}} kadarı — otomatik kural denetimleri, insan değerlendirmesi değil",
-      "accuracyFallback": "~{{pct}}% · {{model}}"
+      "accuracyFallback": "~{{pct}}% · {{model}}",
+      "modelsInfo": "Bu kurs için modeller",
+      "modelsTitle": "Model skorları",
+      "modelsBest": "En iyi",
+      "modelsNote": "Örneklenen alıştırmalarda otomatik kural denetimi; insan değerlendirmesi değil."
     }
   },
   "ai": {
