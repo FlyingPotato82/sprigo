@@ -202,6 +202,70 @@ test("a double-click keeps wrong-answer feedback available before a click advanc
   await expect(lesson.locator(".hearts-box")).toHaveText("4");
 });
 
+test("out-of-drops sheet turns drops off, continues the lesson and saves the setting", async ({ page }) => {
+  await onboard(page);
+  await page.getByRole("button", { name: "Learn" }).click();
+  await page.getByRole("button", { name: "Skip A1 — take the level test" }).click();
+  const lesson = page.getByRole("dialog", { name: "Lesson" });
+  const sheet = page.locator(".sheet");
+  for (let n = 0; n < 12 && !(await sheet.isVisible()); n++) {
+    await expect(lesson.locator('.result-wrap[role="status"]')).toBeHidden({ timeout: 15_000 });
+    if (await lesson.getByLabel("Your answer").isVisible()) {
+      await lesson.getByLabel("Your answer").fill("nope");
+      await lesson.getByRole("button", { name: "Check", exact: true }).click();
+      await expect(lesson.getByText("Incorrect")).toBeVisible();
+    } else if (await lesson.getByRole("button", { name: "Check", exact: true }).isVisible()) {
+      await lesson.locator(".opt", { hasText: /^\d?adiós$/ }).click();
+      await lesson.getByRole("button", { name: "Check", exact: true }).click();
+      await expect(lesson.getByText("Incorrect")).toBeVisible();
+    }
+    await lesson.getByRole("button", { name: /^(Continue|Finish)$/ }).click();
+  }
+  await expect(sheet).toBeVisible();
+  await expect(sheet.getByText("No drops left")).toBeVisible();
+  await expect(sheet.getByText(/Drops are optional/)).toBeVisible();
+  await sheet.getByRole("button", { name: "Turn off drops and continue" }).click();
+  await expect(sheet).toBeHidden();
+  await expect(lesson).toBeVisible();
+  await expect(lesson.getByText("Incorrect")).toBeHidden(); // continued to the next exercise
+  await expect(lesson.locator(".hearts-box")).toHaveCount(0);
+
+  await lesson.getByRole("button", { name: "Close lesson" }).click();
+  if (await sheet.isVisible()) await sheet.getByRole("button", { name: "Quit" }).click(); // the lesson may already be over
+  await page.locator(".profile-switch").click();
+  await page.getByRole("menuitem", { name: "Settings" }).click();
+  await page.getByRole("tab", { name: "Preferences" }).click();
+  const drops = page.getByRole("switch", { name: "Drops" });
+  await expect(drops).toHaveAttribute("aria-checked", "false");
+  await page.reload(); // the choice sticks across restarts
+  await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
+  await page.getByRole("tab", { name: "Preferences" }).click();
+  await expect(page.getByRole("switch", { name: "Drops" })).toHaveAttribute("aria-checked", "false");
+});
+
+test("the drop counter opens a sheet that explains drops and turns them off", async ({ page }) => {
+  await onboard(page);
+  await page.getByRole("button", { name: "Learn" }).click();
+  const chip = page.locator(".rail-card .stat-strip").getByRole("button", { name: /About drops/ });
+  await expect(chip).toBeVisible();
+  await chip.click();
+  const sheet = page.locator(".sheet");
+  await expect(sheet.getByRole("heading", { name: "About drops" })).toBeVisible();
+  await expect(sheet.getByText(/Each mistake costs one drop/)).toBeVisible();
+  const toggle = sheet.getByRole("switch", { name: "Drops" });
+  await expect(toggle).toHaveAttribute("aria-checked", "true");
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-checked", "false");
+  await expect(chip).toHaveCount(0);
+  await toggle.click(); // works both ways
+  await expect(toggle).toHaveAttribute("aria-checked", "true");
+  await expect(chip).toBeVisible();
+  await toggle.click();
+  await sheet.getByRole("button", { name: "Close" }).click();
+  await expect(sheet).toBeHidden();
+  await expect(chip).toHaveCount(0);
+});
+
 test("a story opens from Stories, marks known words and can be finished", async ({ page }) => {
   const story = await openStory(page);
   const option = story.locator(".opt", { hasText: /^\d?hola$/ });

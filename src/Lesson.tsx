@@ -19,11 +19,12 @@ import { acceptAppeal } from "./appeal";
 import { bankMatch, inField, keyAction, type KeyAction, type KeyState } from "./keys";
 import { dirOf, nativeDir } from "./textDir";
 import { MASCOT } from "./mascot";
+import { DropsSheet } from "./Drops";
 
 /** Opens a lesson, or the out-of-hearts sheet (design behaviour). Steps need an AI provider (DECISIONS C6). */
 export function useStartLesson() {
   const { t } = useTranslation();
-  const { s, ai, startLesson, openSheet, closeSheet, go } = useApp();
+  const { s, setS, ai, startLesson, openSheet, closeSheet, go } = useApp();
   const buy = useBuy();
   return (id: string) => {
     if (!ai && (!id.startsWith("practice-") || id === "practice-conjugate")) return openSheet(<>
@@ -34,7 +35,9 @@ export function useStartLesson() {
     if (!s.heartsOn || s.hearts > 0 || /^(story|listen|episode|chat|call|rehearse|drill|tutor):/.test(id) || TIME_LIMIT[id]) return startLesson(id); // stories, listening, chats and timed games cost no hearts
     openSheet(<>
       <h3>{t("sheet.noHearts")}</h3><p>{t("sheet.noHeartsDesc")}</p>
+      <p>{t("sheet.dropsOptional")}</p>
       <Balance gems={s.gems} />
+      <button className="btn btn-primary btn-block" onClick={() => { setS((s) => ({ ...s, heartsOn: false })); closeSheet(); startLesson(id); }}>{t("sheet.dropsOffContinue")}</button>
       <button className="btn btn-danger btn-block" onClick={() => buy("refill", 350)}>{t("sheet.refillFor", { count: 350 })}</button>
       <button className="btn btn-ghost btn-block" onClick={closeSheet}>{t("sheet.cancel")}</button>
     </>);
@@ -194,11 +197,14 @@ export function Lesson({ id }: { id: string }) {
   }, [running]);
   useEffect(() => { if (running && left <= 0) finishRef.current(); }, [running, left]);
 
-  // Out of drops: shown on Continue, not on the wrong answer, so the feedback (and its appeal, F) stays reachable.
-  const next = () => {
-    if (s.heartsOn && !limit && s.hearts <= 0) return openSheet(<HeartsOut onEnd={quit} />);
+  const advance = () => {
     if (i + 1 >= list.length) return finish();
     setI(i + 1); reset();
+  };
+  // Out of drops: shown on Continue, not on the wrong answer, so the feedback (and its appeal, F) stays reachable.
+  const next = () => {
+    if (s.heartsOn && !limit && s.hearts <= 0) return openSheet(<HeartsOut onEnd={quit} onContinue={advance} />);
+    advance();
   };
 
   const grade = (ok: boolean, correct: string, given: string, note?: string, judged = false) => {
@@ -487,7 +493,7 @@ export function Lesson({ id }: { id: string }) {
           <button className="icon-btn" onClick={() => setGen((g) => g + 1)} disabled={load.state === "loading"} aria-label={t("ai.regenerate")} title={t("ai.regenerate")}><Icon name="refresh" /></button>
         )}
         {limit ? <div className={`timer-box ${left <= 10 ? "low" : ""}`} role="timer" aria-label={t("practice.timeLeft", { count: left })}><Icon name="clock" />{Math.floor(left / 60)}:{String(Math.max(left, 0) % 60).padStart(2, "0")}</div>
-          : s.heartsOn && <div className="hearts-box"><Icon name="drop" />{s.hearts}</div>}
+          : s.heartsOn && <button type="button" className="hearts-box" onClick={() => openSheet(<DropsSheet />)} aria-label={`${t("rail.hearts", { count: s.hearts })} · ${t("sheet.dropsTitle")}`}><Icon name="drop" />{s.hearts}</button>}
       </div>
 
       <div className="lesson-body"><div className="lesson-inner">{body}</div></div>
@@ -563,13 +569,16 @@ function AppealSheet({ onSend, native }: { onSend: (reason: string) => Promise<v
   </>;
 }
 
-function HeartsOut({ onEnd }: { onEnd: () => void }) {
+function HeartsOut({ onEnd, onContinue }: { onEnd: () => void; onContinue: () => void }) {
   const { t } = useTranslation();
-  const { s } = useApp();
+  const { s, setS, closeSheet } = useApp();
   const buy = useBuy();
+  const turnOff = () => { setS((s) => ({ ...s, heartsOn: false })); closeSheet(); onContinue(); };
   return <>
     <h3>{t("sheet.heartsOut")}</h3><p>{t("sheet.heartsOutDesc")}</p>
+    <p>{t("sheet.dropsOptional")}</p>
     <Balance gems={s.gems} />
+    <button className="btn btn-primary btn-block" onClick={turnOff}>{t("sheet.dropsOffContinue")}</button>
     <button className="btn btn-danger btn-block" onClick={() => buy("refill", 350)}>{t("sheet.refillFor", { count: 350 })}</button>
     <button className="btn btn-ghost btn-block" onClick={onEnd}>{t("sheet.endLesson")}</button>
   </>;
