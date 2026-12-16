@@ -93,13 +93,21 @@ export function ProfileForm({ initial, onDone }: { initial?: Profile; onDone?: (
           <b id="profile-course-label">{t("profiles.course")}</b>
           {courses.length ? (
             <div className="od-stack course-picker" role="radiogroup" aria-labelledby="profile-course-label" style={{ "--od-gap": "var(--s-3)" } as React.CSSProperties}>
-              {courses.map((c) => (
-                <button type="button" key={c.iso} role="radio" aria-checked={c.iso === courseIso} className="card row-item course-option" onClick={() => setCourseIso(c.iso)}>
-                  <span style={{ fontSize: "var(--fs-24)" }}><CourseFlag c={c} /></span>
-                  <span className="od-field od-fill"><b>{langName(c.iso)}</b><span className="muted small">{c.native_name} · {levelRange(c)}</span><CourseBadges c={c} /></span>
-                  <span className="course-option-check" aria-hidden="true">{c.iso === courseIso && <Icon name="check" size={20} />}</span>
-                </button>
-              ))}
+              {courses.map((c) => {
+                const id = `profile-course-${c.iso}`, nameId = `${id}-name`, badgesId = `${id}-badges`;
+                const checked = c.iso === courseIso;
+                return (
+                  <label key={c.iso} htmlFor={id} className="card row-item course-option">
+                    <input id={id} type="radio" name="profile-course" value={c.iso} checked={checked}
+                      aria-labelledby={nameId} aria-describedby={badgesId} className="course-radio" onChange={() => setCourseIso(c.iso)} />
+                    <span style={{ fontSize: "var(--fs-24)" }} aria-hidden="true"><CourseFlag c={c} /></span>
+                    <span className="od-field od-fill"><b id={nameId}>{langName(c.iso)}</b><span className="muted small">{c.native_name} · {levelRange(c)}</span>
+                      <span id={badgesId}><CourseBadges c={c} /></span>
+                    </span>
+                    <span className="course-option-check" aria-hidden="true">{checked && <Icon name="check" size={20} />}</span>
+                  </label>
+                );
+              })}
             </div>
           ) : <span className="small" style={{ color: "var(--red)" }}>{t("profiles.noCourses")}</span>}
         </div>
