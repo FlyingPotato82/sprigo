@@ -752,7 +752,7 @@
     "heartsOut": "Damlaların bitti",
     "heartsOutDesc": "Mağazadan damla doldurabilir ya da yarın devam edebilirsin.",
     "dropsTitle": "Damlalar hakkında",
-    "dropsDesc": "Her hata bir damla götürür ve damlalar her gün yenilenir. Kendini zorlamak isteyen öğrenciler için isteğe bağlı bir zorluk; istediğin zaman kapatıp sınırsız öğrenebilirsin.",
+    "dropsDesc": "Her hatada bir damla gider ve damlalar her gün yenilenir. Kendini zorlamak isteyen öğrenciler için isteğe bağlı bir zorluk; istediğin zaman kapatıp sınırsız öğrenebilirsin.",
     "dropsOptional": "Damlalar isteğe bağlı; kendini zorlamak isteyenler için var.",
     "dropsOffContinue": "Damlaları kapat ve devam et",
     "refillFor": "{{count}} jetonla doldur",

@@ -202,13 +202,10 @@ test("a double-click keeps wrong-answer feedback available before a click advanc
   await expect(lesson.locator(".hearts-box")).toHaveText("4");
 });
 
-test("out-of-drops sheet turns drops off, continues the lesson and saves the setting", async ({ page }) => {
-  await onboard(page);
-  await page.getByRole("button", { name: "Learn" }).click();
-  await page.getByRole("button", { name: "Skip A1 — take the level test" }).click();
-  const lesson = page.getByRole("dialog", { name: "Lesson" });
+/** Answers wrong until the out-of-drops sheet opens; the test profile starts with 5 drops. */
+async function loseAllDrops(page: Page, lesson: ReturnType<Page["getByRole"]>) {
   const sheet = page.locator(".sheet");
-  for (let n = 0; n < 12 && !(await sheet.isVisible()); n++) {
+  for (let n = 0; n < 30 && !(await sheet.isVisible()); n++) {
     await expect(lesson.locator('.result-wrap[role="status"]')).toBeHidden({ timeout: 15_000 });
     if (await lesson.getByLabel("Your answer").isVisible()) {
       await lesson.getByLabel("Your answer").fill("nope");
@@ -221,7 +218,16 @@ test("out-of-drops sheet turns drops off, continues the lesson and saves the set
     }
     await lesson.getByRole("button", { name: /^(Continue|Finish)$/ }).click();
   }
-  await expect(sheet).toBeVisible();
+  await expect(sheet, "the out-of-drops sheet did not open after losing every drop").toBeVisible();
+  return sheet;
+}
+
+test("out-of-drops sheet turns drops off, continues the lesson and saves the setting", async ({ page }) => {
+  await onboard(page);
+  await page.getByRole("button", { name: "Learn" }).click();
+  await page.getByRole("button", { name: "Skip A1 — take the level test" }).click();
+  const lesson = page.getByRole("dialog", { name: "Lesson" });
+  const sheet = await loseAllDrops(page, lesson);
   await expect(sheet.getByText("No drops left")).toBeVisible();
   await expect(sheet.getByText(/Drops are optional/)).toBeVisible();
   await sheet.getByRole("button", { name: "Turn off drops and continue" }).click();
@@ -241,6 +247,40 @@ test("out-of-drops sheet turns drops off, continues the lesson and saves the set
   await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
   await page.getByRole("tab", { name: "Preferences" }).click();
   await expect(page.getByRole("switch", { name: "Drops" })).toHaveAttribute("aria-checked", "false");
+});
+
+test("out-of-drops sheet turns drops off before a lesson starts", async ({ page }) => {
+  await onboard(page);
+  await page.getByRole("button", { name: "Learn" }).click();
+  await page.getByRole("button", { name: "Skip A1 — take the level test" }).click();
+  const lesson = page.getByRole("dialog", { name: "Lesson" });
+  const sheet = await loseAllDrops(page, lesson);
+  await sheet.getByRole("button", { name: "End lesson" }).click();
+  await expect(lesson).toBeHidden();
+
+  await page.getByRole("button", { name: /Basic Greetings/ }).click();
+  await expect(sheet.getByText("You're out of drops")).toBeVisible();
+  await expect(sheet.getByText(/Drops are optional/)).toBeVisible();
+  await sheet.getByRole("button", { name: "Turn off drops and continue" }).click();
+  await expect(sheet).toBeHidden();
+  await expect(lesson).toBeVisible();
+  await expect(lesson.locator(".hearts-box")).toHaveCount(0);
+});
+
+test("turning drops off from the rail sheet updates the Settings switch", async ({ page }) => {
+  await onboard(page); // lands on Settings
+  await page.getByRole("tab", { name: "Preferences" }).click();
+  const settingsToggle = page.getByRole("switch", { name: "Drops" });
+  await expect(settingsToggle).toHaveAttribute("aria-checked", "true");
+  await page.locator(".rail-card .stat-strip").getByRole("button", { name: /About drops/ }).click();
+  const sheet = page.locator(".sheet");
+  const sheetToggle = sheet.getByRole("switch", { name: "Drops" });
+  await expect(sheetToggle).toHaveAttribute("aria-checked", "true");
+  await sheetToggle.click();
+  await expect(sheetToggle).toHaveAttribute("aria-checked", "false");
+  await sheet.getByRole("button", { name: "Close" }).click();
+  await expect(sheet).toBeHidden();
+  await expect(settingsToggle).toHaveAttribute("aria-checked", "false");
 });
 
 test("the drop counter opens a sheet that explains drops and turns them off", async ({ page }) => {
