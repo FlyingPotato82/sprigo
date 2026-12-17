@@ -1,0 +1,28 @@
+// Browser-dev scenario selection (`?scenario=<slug>`). Pure helpers so node --test can exercise them.
+// This is the tested source of truth for the slug rule; src/db.ts keeps its own inline copy so the
+// production bundle never imports anything from src/dev/.
+export const SCENARIO_PARAM = "scenario";
+export const SCENARIO_NONE = "none";
+const SLUG = /^[a-z0-9][a-z0-9-]{0,30}$/;
+
+/** True for a valid scenario slug: lowercase ascii letters, digits and dashes, 1–31 chars, not the reserved "none". */
+export function isValidScenarioSlug(raw: string): boolean {
+  return raw !== SCENARIO_NONE && SLUG.test(raw);
+}
+
+/** The scenario slug from a query string, or null for absent, `none`, or an invalid slug (invalid warns). */
+export function readScenario(search: string = location.search): string | null {
+  const raw = new URLSearchParams(search).get(SCENARIO_PARAM);
+  if (!raw || raw === SCENARIO_NONE) return null;
+  if (!SLUG.test(raw)) {
+    console.warn(`[dev] ignoring invalid scenario "${raw}"`);
+    return null;
+  }
+  return raw;
+}
+
+/** localStorage key suffix for the isolated browser-dev DB: `":<slug>"` or `""` for the plain dev DB. */
+export function devScenarioSuffix(search: string = location.search): string {
+  const slug = readScenario(search);
+  return slug ? `:${slug}` : "";
+}
