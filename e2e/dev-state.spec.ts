@@ -162,3 +162,46 @@ test("panel quick controls change language, theme and text size live", async ({ 
   await expect(page.locator("html")).toHaveAttribute("lang", "tr");
   await expect.poll(() => page.evaluate(() => localStorage.getItem("sprigo.uiLang"))).toBe("tr");
 });
+
+test("?devpanel=1 opens the panel on load and keeps it and the hash route across reload and scenario switch", async ({ page }) => {
+  await page.goto("/?scenario=progress-new&devpanel=1#practice");
+  await expect(page.locator(".app")).toBeVisible();
+  const panel = page.locator("#dev-panel");
+  await expect(panel).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Practice Hub" })).toBeVisible();
+
+  await page.reload();
+  await expect(page.locator(".app")).toBeVisible();
+  await expect(panel).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Practice Hub" })).toBeVisible();
+  expect(new URL(page.url()).searchParams.get("devpanel")).toBe("1");
+
+  await panel.locator('button[title="drops-rich"]').click();
+  await page.waitForURL(/scenario=drops-rich/);
+  const after = new URL(page.url());
+  expect(after.searchParams.get("scenario")).toBe("drops-rich");
+  expect(after.searchParams.get("devpanel")).toBe("1");
+  expect(after.hash).toBe("#practice");
+  await expect(page.locator(".app")).toBeVisible();
+  await expect(page.locator("#dev-panel")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Practice Hub" })).toBeVisible();
+});
+
+test("Alt+Shift+D and window.sprigoDev open the panel", async ({ page }) => {
+  await page.goto("/?scenario=progress-new#learn");
+  await expect(page.locator(".app")).toBeVisible();
+  const panel = page.locator("#dev-panel");
+  await expect(panel).toBeHidden();
+  await page.keyboard.press("Alt+Shift+D");
+  await expect(panel).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(panel).toBeHidden();
+
+  await page.waitForFunction(() => !!(window as any).sprigoDev);
+  await page.evaluate(() => (window as any).sprigoDev.open());
+  await expect(panel).toBeVisible();
+  await page.evaluate(() => (window as any).sprigoDev.close());
+  await expect(panel).toBeHidden();
+  await page.evaluate(() => (window as any).sprigoDev.toggle());
+  await expect(panel).toBeVisible();
+});

@@ -5,10 +5,18 @@ import i18n, { languages } from "../../i18n";
 import { useApp } from "../../store";
 import { SLOW_DELAY_MS, getNetBehavior, setNetBehavior, type NetBehavior, type NetMode } from "../netShim";
 import { GROUPS, SCENARIOS } from "../registry";
-import { SCENARIO_NONE, devScenarioSuffix, readScenario } from "../scenario";
+import { SCENARIO_NONE, devScenarioSuffix, readDevPanel, readScenario } from "../scenario";
 import "./devPanel.css";
 
+declare global {
+  interface Window {
+    /** Dev-only console handle: window.sprigoDev.open() / close() / toggle(). */
+    sprigoDev?: { open(): void; close(): void; toggle(): void };
+  }
+}
+
 function scenarioUrl(slug: string) {
+  // Keeps the hash route and any other query param (e.g. ?devpanel=1) intact.
   const url = new URL(location.href);
   url.searchParams.set("scenario", slug);
   return url.toString();
@@ -34,7 +42,7 @@ function useNextStep() {
 }
 
 export default function DevPanel() {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(() => readDevPanel());
   const current = readScenario();
   const { s, setS, profile, lessonId, startLesson, endLesson, theme, setTheme, updateProfile } = useApp();
   const nextStep = useNextStep();
@@ -50,7 +58,7 @@ export default function DevPanel() {
         setOpen(false);
         return;
       }
-      if (e.repeat || !(e.metaKey || e.ctrlKey) || !e.shiftKey) return;
+      if (e.repeat || !(e.metaKey || e.ctrlKey || e.altKey) || !e.shiftKey) return;
       if (e.key.toLowerCase() !== "d") return;
       e.preventDefault();
       setOpen((o) => !o);
@@ -58,6 +66,16 @@ export default function DevPanel() {
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
   }, [open]);
+
+  useEffect(() => {
+    const api = {
+      open: () => setOpen(true),
+      close: () => setOpen(false),
+      toggle: () => setOpen((o) => !o),
+    };
+    window.sprigoDev = api;
+    return () => { if (window.sprigoDev === api) delete window.sprigoDev; };
+  }, []);
 
   const go = (slug: string) => { location.href = scenarioUrl(slug); };
   const reset = () => {
@@ -86,7 +104,7 @@ export default function DevPanel() {
       <header className="dev-panel-head">
         <div>
           <strong className="dev-panel-title">Dev states</strong>
-          <div className="dev-panel-current">DB: {current ? `sprigo.devdb:${current}` : "sprigo.devdb"} · Cmd/Ctrl+Shift+D · Esc closes</div>
+          <div className="dev-panel-current">DB: {current ? `sprigo.devdb:${current}` : "sprigo.devdb"} · Cmd/Ctrl/Alt+Shift+D · Esc closes</div>
         </div>
         <button type="button" className="dev-panel-close" onClick={() => setOpen(false)} aria-label="Close panel">×</button>
       </header>

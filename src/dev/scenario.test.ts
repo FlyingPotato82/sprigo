@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { SCENARIO_PARAM, SCENARIO_SLUG, devScenarioSuffix, isValidScenarioSlug, readScenario } from "./scenario.ts";
+import { DEV_PANEL_PARAM, SCENARIO_PARAM, SCENARIO_SLUG, devScenarioSuffix, isValidScenarioSlug, readDevPanel, readScenario } from "./scenario.ts";
 
 test("reads a valid scenario slug", () => {
   assert.equal(SCENARIO_PARAM, "scenario");
@@ -60,4 +60,13 @@ test("db.ts inlines the same slug regex as scenario.ts", () => {
   const source = readFileSync(new URL("../db.ts", import.meta.url), "utf8");
   const matches = source.split(SCENARIO_SLUG.toString()).length - 1;
   assert.equal(matches, 1, "src/db.ts has exactly one copy of the SLUG regex");
+});
+
+test("devpanel param is read from the query string only", () => {
+  assert.equal(DEV_PANEL_PARAM, "devpanel");
+  assert.equal(readDevPanel("?devpanel=1"), true);
+  assert.equal(readDevPanel("?scenario=progress-new&devpanel=1"), true);
+  assert.equal(readDevPanel("?devpanel=0"), false);
+  assert.equal(readDevPanel("?devpanel=true"), false);
+  assert.equal(readDevPanel(""), false);
 });

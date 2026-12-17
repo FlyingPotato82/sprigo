@@ -3,6 +3,7 @@
 // production bundle never imports anything from src/dev/.
 export const SCENARIO_PARAM = "scenario";
 export const SCENARIO_NONE = "none";
+export const DEV_PANEL_PARAM = "devpanel";
 export const SCENARIO_SLUG = /^[a-z0-9][a-z0-9-]{0,30}$/;
 const warned = new Set<string>();
 
@@ -29,4 +30,9 @@ export function readScenario(search: string = location.search): string | null {
 export function devScenarioSuffix(search: string = location.search): string {
   const slug = readScenario(search);
   return slug ? `:${slug}` : "";
+}
+
+/** True when `?devpanel=1` is present in the query string (opens the dev panel on load; hash routes are separate). */
+export function readDevPanel(search: string = location.search): boolean {
+  return new URLSearchParams(search).get(DEV_PANEL_PARAM) === "1";
 }

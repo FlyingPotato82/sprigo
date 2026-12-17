@@ -5,10 +5,16 @@ state panel and scenario picker exercise every app state there without reading o
 Everything lives under [`src/dev/`](../src/dev/) and is compiled out of production
 (`import.meta.env.DEV && !isTauri && !isWeb`).
 
-## Panel and shortcut
+## Opening the panel
 
-- `Cmd/Ctrl+Shift+D` opens and closes the floating dev panel. It renders nothing while closed; Escape or its
-  close button hides it.
+- `Cmd/Ctrl+Shift+D` or `Alt+Shift+D` toggles the floating dev panel. It renders nothing while closed; Escape or
+  its close button hides it. No floating button is added over the app chrome.
+- `?devpanel=1` opens the panel on load and reopens it on every reload while the parameter is present. It works
+  alongside `?scenario=`, and switching scenarios keeps `devpanel=1` and the current hash route (`#learn`,
+  `#practice`, …) intact. Query parameters are read from `location.search`, separate from the hash route.
+- In the browser console, `window.sprigoDev.open()`, `.close()` and `.toggle()` control the same panel (dev build
+  only), for host browsers that swallow the shortcuts. Example:
+  `http://127.0.0.1:1420/?devpanel=1#learn` or `http://127.0.0.1:1420/?scenario=ai-ok&devpanel=1#learn`.
 - Live controls: progress/drops fields, start/end lesson, network shim mode (`ok`, `error`, `slow`, `offline`,
   plus the slow delay), UI language, theme, text size (zoom), readable font, high contrast, reduce motion and sound.
 - **Reset scenario** removes the current `sprigo.devdb:<slug>` key and reloads (the seed runs again).
