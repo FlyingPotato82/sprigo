@@ -40,9 +40,12 @@ const M2_IDS: ScenarioId[] = [
   "progress-new", "progress-streak", "progress-level", "progress-achievements", "progress-roll",
   "drops-empty", "drops-off", "drops-rich", "course-none", "course-picker", "course-midlesson",
 ];
+const M3_SEED_IDS: ScenarioId[] = [
+  "ai-none", "ai-ok", "ai-error", "ai-slow", "ai-nokey", "tts-nokey", "tts-slow", "net-offline", "net-online",
+];
 
 test("seeds are idempotent and never touch a non-empty DB", async () => {
-  for (const id of M2_IDS) {
+  for (const id of [...M2_IDS, ...M3_SEED_IDS]) {
     const db = await fresh();
     assert.equal(await applyScenario(db, [es], id), true, `${id} seeds on an empty DB`);
     const before = await snapshot(db);
@@ -55,8 +58,8 @@ test("seeds are idempotent and never touch a non-empty DB", async () => {
   assert.equal((await statsOf(db)).hearts, 5, "a different scenario does not overwrite progress-new");
 });
 
-test("non-M2 scenarios are no-ops in this milestone", async () => {
-  for (const id of ["ai-ok", "boot-future", "net-offline", "tts-slow"] as ScenarioId[]) {
+test("boot scenarios are prepared by devInstall, not SQL seeds; unknown ids are no-ops", async () => {
+  for (const id of ["boot-future", "boot-corrupt", "boot-locked", "boot-unreachable", "nope"] as ScenarioId[]) {
     const db = await fresh();
     assert.equal(await applyScenario(db, [es], id), false);
     assert.equal((await rows<{ n: number }>(db, "SELECT count(*) AS n FROM profiles"))[0]!.n, 0);
@@ -196,4 +199,45 @@ test("course presets: no course, picker, mid-lesson", async () => {
   assert.deepEqual([...done].sort(), a1.slice(0, 5).sort());
   assert.ok(!done.has(a1[5]!), "the next step is the current one");
   assert.equal(await setting(db, "last_profile"), "1");
+});
+
+test("ai presets: no ai setting, mock ollama, or OpenAI without a key", async () => {
+  let db = await fresh();
+  await applyScenario(db, [es], "ai-none");
+  assert.equal(await setting(db, "ai"), null, "ai-none has no provider (first-run setup)");
+  assert.equal(await setting(db, "last_profile"), "1");
+
+  for (const id of ["ai-ok", "ai-error", "ai-slow"] as ScenarioId[]) {
+    db = await fresh();
+    await applyScenario(db, [es], id);
+    assert.deepEqual(JSON.parse((await setting(db, "ai"))!), { provider: "ollama", baseURL: "http://localhost:11434", model: "mock:latest" });
+    assert.equal(await setting(db, "last_profile"), "1");
+  }
+
+  db = await fresh();
+  await applyScenario(db, [es], "ai-nokey");
+  const ai = JSON.parse((await setting(db, "ai"))!);
+  assert.equal(ai.provider, "openai");
+  assert.equal(ai.model, "gpt-4o-mini");
+  assert.equal(await setting(db, "last_profile"), "1");
+});
+
+test("tts presets and net presets seed a base profile with the right settings", async () => {
+  let db = await fresh();
+  await applyScenario(db, [es], "tts-nokey");
+  assert.equal(await setting(db, "tts"), "elevenlabs");
+  assert.equal(await setting(db, "last_profile"), "1");
+  assert.ok(JSON.parse((await setting(db, "ai"))!).provider === "ollama", "story generation can reach the shim");
+
+  db = await fresh();
+  await applyScenario(db, [es], "tts-slow");
+  assert.equal(await setting(db, "tts"), "local");
+
+  for (const id of ["net-offline", "net-online"] as ScenarioId[]) {
+    db = await fresh();
+    await applyScenario(db, [es], id);
+    assert.equal((await rows<{ n: number }>(db, "SELECT count(*) AS n FROM profiles"))[0]!.n, 1);
+    assert.equal(JSON.parse((await setting(db, "ai"))!).provider, "ollama");
+    assert.equal(await setting(db, "last_profile"), "1");
+  }
 });

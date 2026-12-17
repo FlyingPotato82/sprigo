@@ -2,6 +2,7 @@
 // Panel labels are intentionally hard-coded English: dev-only copy must not add keys to src/locales.
 import { useEffect, useState } from "react";
 import { useApp } from "../../store";
+import { SLOW_DELAY_MS, getNetBehavior, setNetBehavior, type NetBehavior, type NetMode } from "../netShim";
 import { GROUPS, SCENARIOS } from "../registry";
 import { SCENARIO_NONE, devScenarioSuffix, readScenario } from "../scenario";
 import "./devPanel.css";
@@ -36,6 +37,7 @@ export default function DevPanel() {
   const current = readScenario();
   const { s, setS, profile, lessonId, startLesson, endLesson } = useApp();
   const nextStep = useNextStep();
+  const [net, setNet] = useState<NetBehavior>(() => getNetBehavior());
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -57,6 +59,11 @@ export default function DevPanel() {
   const clearAll = () => {
     for (const key of Object.keys(localStorage)) if (key.startsWith("sprigo.devdb:")) localStorage.removeItem(key);
     location.reload();
+  };
+  const updateNet = (patch: Partial<NetBehavior>) => {
+    const next = { ...net, ...patch };
+    setNet(next);
+    setNetBehavior(next);
   };
 
   if (!open) return null;
@@ -118,6 +125,21 @@ export default function DevPanel() {
           <div className="dev-panel-current">Sign in to a profile to use live toggles.</div>
         )}
 
+        <section className="dev-panel-section" aria-label="Network shim">
+          <h3 className="dev-panel-group-title">Network shim (live)</h3>
+          {current ? (
+            <>
+              <div className="dev-panel-actions" role="group" aria-label="Network mode">
+                {(["ok", "error", "slow", "offline"] as NetMode[]).map((mode) => (
+                  <button key={mode} type="button" className={`dev-panel-btn${net.mode === mode ? " on" : ""}`}
+                    aria-pressed={net.mode === mode} onClick={() => updateNet({ mode })}>{mode}</button>
+                ))}
+              </div>
+              {net.mode === "slow" && <NumField label="delay ms" value={net.delayMs ?? SLOW_DELAY_MS} onChange={(delayMs) => updateNet({ delayMs })} />}
+            </>
+          ) : <div className="dev-panel-current">Pick a scenario to enable the fetch shim.</div>}
+        </section>
+
         <button type="button" className={`dev-panel-item ${current === null ? "is-current" : ""}`}
           onClick={() => go(SCENARIO_NONE)} aria-current={current === null ? "true" : undefined}>
           <span className="dev-panel-item-text">
@@ -131,13 +153,12 @@ export default function DevPanel() {
             <h3 className="dev-panel-group-title">{g.label}</h3>
             {SCENARIOS.filter((s) => s.group === g.id).map((sc) => (
               <button key={sc.id} type="button" className={`dev-panel-item ${current === sc.id ? "is-current" : ""}`}
-                disabled={!!sc.pending} onClick={() => go(sc.id)} aria-current={current === sc.id ? "true" : undefined}
-                title={sc.pending ? `${sc.id} — not implemented yet (${sc.pending})` : sc.id}>
+                onClick={() => go(sc.id)} aria-current={current === sc.id ? "true" : undefined} title={sc.id}>
                 <span className="dev-panel-item-text">
                   <span className="dev-panel-item-label">{sc.label}</span>
-                  <span className="dev-panel-item-hint">{sc.hint}{sc.pending ? ` · pending ${sc.pending}` : ""}</span>
+                  <span className="dev-panel-item-hint">{sc.hint}</span>
                 </span>
-                <span className="dev-panel-switch">{sc.pending ? sc.pending : current === sc.id ? "Current" : "Switch"}</span>
+                <span className="dev-panel-switch">{current === sc.id ? "Current" : "Switch"}</span>
               </button>
             ))}
           </section>

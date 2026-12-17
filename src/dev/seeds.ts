@@ -9,13 +9,18 @@ import type { ScenarioId } from "./registry.ts";
 
 export const BASE_COURSE = "es";
 export const MOCK_AI = { provider: "ollama", baseURL: "http://localhost:11434", model: "mock:latest" } as const;
+/** ai-nokey: a needsKey provider with no dev key in localStorage (real 401 path). */
+export const OPENAI_NO_KEY = { provider: "openai", model: "gpt-4o-mini" } as const;
 
 const BASE_PROFILE = { name: "Dev", color: "#467e39", uiLang: "en", nativeLang: "en", theme: "system" };
 
 const PROGRESS_IDS: ScenarioId[] = ["progress-new", "progress-streak", "progress-level", "progress-achievements", "progress-roll"];
 const DROPS_IDS: ScenarioId[] = ["drops-empty", "drops-off", "drops-rich"];
 const COURSE_IDS: ScenarioId[] = ["course-none", "course-picker", "course-midlesson"];
-const SEEDED = new Set<ScenarioId>([...PROGRESS_IDS, ...DROPS_IDS, ...COURSE_IDS]);
+const AI_IDS: ScenarioId[] = ["ai-none", "ai-ok", "ai-error", "ai-slow", "ai-nokey"];
+const TTS_IDS: ScenarioId[] = ["tts-nokey", "tts-slow"];
+const NET_IDS: ScenarioId[] = ["net-offline", "net-online"];
+const SEEDED = new Set<ScenarioId>([...PROGRESS_IDS, ...DROPS_IDS, ...COURSE_IDS, ...AI_IDS, ...TTS_IDS, ...NET_IDS]);
 
 /** True when the scenario DB has no profiles yet (the seed-on-empty guard). */
 export async function isDevDbEmpty(sql: SqlDb): Promise<boolean> {
@@ -112,13 +117,14 @@ function storyIds(course: Course, level: Cefr): string[] {
 /** One base profile (course es, native en) with the mock AI config so first-run onboarding stays out of the way. */
 async function baseProfile(
   sql: SqlDb, courses: Course[], statsPatch: Partial<Stats> = {},
-  opts: { name?: string; color?: string; level?: Cefr; courseIso?: string | null } = {},
+  opts: { name?: string; color?: string; level?: Cefr; courseIso?: string | null; ai?: unknown; tts?: string } = {},
 ) {
   const courseIso = opts.courseIso === null ? null : (opts.courseIso ?? BASE_COURSE);
   const { profileId, enrollmentId } = await createProfile(sql, baseStats(statsPatch), {
     name: opts.name, color: opts.color, courseIso, level: opts.level ?? "A1",
   });
-  await setSetting(sql, "ai", JSON.stringify(MOCK_AI));
+  if (opts.ai !== false) await setSetting(sql, "ai", JSON.stringify(opts.ai ?? MOCK_AI));
+  if (opts.tts) await setSetting(sql, "tts", opts.tts);
   await setSetting(sql, "last_profile", String(profileId));
   const course = courseIso ? courseOf(courses, courseIso) : null;
   return { profileId, enrollmentId, course };
@@ -220,12 +226,52 @@ export async function seedCourse(sql: SqlDb, courses: Course[], id: ScenarioId) 
   throw new Error(`dev seed: unknown course scenario ${id}`);
 }
 
-/** Seeds one M2 scenario. Returns false (and writes nothing) for unknown/non-M2 ids or a DB that already has profiles. */
+export async function seedAi(sql: SqlDb, courses: Course[], id: ScenarioId) {
+  if (id === "ai-none") {
+    await baseProfile(sql, courses, {}, { ai: false });
+    return;
+  }
+  if (id === "ai-nokey") {
+    await baseProfile(sql, courses, {}, { ai: OPENAI_NO_KEY });
+    return;
+  }
+  if (id === "ai-ok" || id === "ai-error" || id === "ai-slow") {
+    // The fetch shim's behavior comes from the scenario id (src/dev/netShim.ts behaviorForScenario).
+    await baseProfile(sql, courses);
+    return;
+  }
+  throw new Error(`dev seed: unknown ai scenario ${id}`);
+}
+
+export async function seedTts(sql: SqlDb, courses: Course[], id: ScenarioId) {
+  if (id === "tts-nokey") {
+    await baseProfile(sql, courses, {}, { tts: "elevenlabs" });
+    return;
+  }
+  if (id === "tts-slow") {
+    await baseProfile(sql, courses, {}, { tts: "local" });
+    return;
+  }
+  throw new Error(`dev seed: unknown tts scenario ${id}`);
+}
+
+export async function seedNet(sql: SqlDb, courses: Course[], id: ScenarioId) {
+  if (id === "net-offline" || id === "net-online") {
+    await baseProfile(sql, courses);
+    return;
+  }
+  throw new Error(`dev seed: unknown net scenario ${id}`);
+}
+
+/** Seeds one M2/M3 scenario. Returns false (and writes nothing) for unknown/boot ids or a DB that already has profiles. */
 export async function applyScenario(sql: SqlDb, courses: Course[], id: ScenarioId): Promise<boolean> {
   if (!SEEDED.has(id)) return false;
   if (!(await isDevDbEmpty(sql))) return false;
   if (PROGRESS_IDS.includes(id)) await seedProgress(sql, courses, id);
   else if (DROPS_IDS.includes(id)) await seedDrops(sql, courses, id);
-  else await seedCourse(sql, courses, id);
+  else if (COURSE_IDS.includes(id)) await seedCourse(sql, courses, id);
+  else if (AI_IDS.includes(id)) await seedAi(sql, courses, id);
+  else if (TTS_IDS.includes(id)) await seedTts(sql, courses, id);
+  else await seedNet(sql, courses, id);
   return true;
 }

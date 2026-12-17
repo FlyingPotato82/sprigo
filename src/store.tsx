@@ -166,8 +166,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
     (async () => {
       try {
         onHandoff((to) => setBootError({ kind: to === "phone" ? "onPhone" : "onDesktop", detail: "" }));
-        // Browser-dev preview: install (scenario DB + seed) before the store reads anything; dead code in production.
-        if (import.meta.env.DEV && !db.isTauri && !db.isWeb) await (await import("./dev/install")).devReady();
+        // Browser-dev preview: install (shim, scenario DB + seed, boot override) before the store reads anything;
+        // dead code in production.
+        if (import.meta.env.DEV && !db.isTauri && !db.isWeb) {
+          await (await import("./dev/install")).devReady();
+          const err = (await import("./dev/overrides")).consumeBootError();
+          if (err) { setBootError(err); return; }
+        }
         await db.openDb();
         if (db.isTauri) startHeartbeat((device) => setBootError({ kind: "locked", detail: device }));
         const [cfg, bk] = [await loadAiConfig(), await loadAiBackup()];

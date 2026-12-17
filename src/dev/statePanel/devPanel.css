@@ -37,6 +37,7 @@
   font-size:var(--fs-12);font-weight:800;cursor:pointer;
 }
 .dev-panel-btn:hover{background:var(--sky)}
+.dev-panel-btn.on{border-color:var(--blue);background:var(--sky);color:var(--blue-ink)}
 .dev-panel-btn:disabled{opacity:.5;cursor:default}
 .dev-panel-btn.danger{border-color:var(--red-tint-border);color:var(--red-dark)}
 .dev-panel-btn.danger:hover{background:var(--red-tint)}
