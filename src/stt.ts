@@ -43,7 +43,8 @@ export async function setCustomSttKey(value: string | null) {
   value ? localStorage.setItem(DEV_CUSTOM_KEY, value) : localStorage.removeItem(DEV_CUSTOM_KEY);
 }
 
-const http = (isTauri ? tauriFetch : window.fetch.bind(window)) as typeof fetch;
+// Read window.fetch lazily so the browser-dev fetch shim (src/dev/netShim.ts) takes effect; identical in the app.
+const http = (isTauri ? tauriFetch : ((...a: Parameters<typeof fetch>) => window.fetch(...a))) as typeof fetch;
 /** Deepgram nova-3 transcript of a 16 kHz WAV; throws with the server's message on HTTP errors. */
 export async function deepgramTranscribe(wav: Uint8Array, lang: string, key?: string | null): Promise<string> {
   key ??= await getDeepgramKey();

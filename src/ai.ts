@@ -43,7 +43,8 @@ export const onTrace = (f: ((t: Trace) => void) | null) => {
 };
 
 // Tauri's HTTP plugin sidesteps CORS for local servers and cloud APIs; the dev browser preview uses window.fetch.
-const http = (isTauri ? tauriFetch : window.fetch.bind(window)) as typeof fetch;
+// Read window.fetch lazily so the browser-dev fetch shim (src/dev/netShim.ts) takes effect; identical in the app.
+const http = (isTauri ? tauriFetch : ((...a: Parameters<typeof fetch>) => window.fetch(...a))) as typeof fetch;
 // The relay spends the desktop's key, so it sits behind the same custom header as /sql (companion.rs): another site's
 // page cannot send it without a CORS preflight this server never answers. The phone calls its own origin, no preflight.
 const RELAY_HEADERS = { "X-Sprigo": "1" };

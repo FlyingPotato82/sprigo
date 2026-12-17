@@ -24,6 +24,7 @@ async function axe(page: Page, contrast = false) {
 
 async function onboard(page: Page) {
   await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Create your profile" })).toBeVisible();
   expect(await axe(page)).toEqual([]);
   await page.getByLabel("Name").fill("Ada");
   await page.getByRole("radiogroup", { name: "First course" }).getByRole("radio", { name: /Spanish/ }).click();
