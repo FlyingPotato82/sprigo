@@ -1,14 +1,6 @@
 /* Dev state panel (browser preview only; lazily loaded, never in the production bundle). Reuses the tokens in src/styles.css. */
-.dev-panel-toggle{
-  position:fixed;top:max(var(--s-4),env(safe-area-inset-top));right:max(var(--s-4),env(safe-area-inset-right));
-  z-index:300;min-width:44px;min-height:44px;padding:0 var(--s-4);
-  border:2px solid var(--border);border-radius:var(--r-pill);background:var(--card);color:var(--text);
-  font-size:var(--fs-12);font-weight:800;letter-spacing:var(--tr-caps);text-transform:uppercase;
-  box-shadow:0 var(--edge-2) 0 var(--border);cursor:pointer;
-}
-.dev-panel-toggle:active{transform:translateY(2px);box-shadow:0 var(--edge-1) 0 var(--border)}
 .dev-panel{
-  position:fixed;top:calc(max(var(--s-4),env(safe-area-inset-top)) + 54px);right:max(var(--s-4),env(safe-area-inset-right));
+  position:fixed;top:max(var(--s-4),env(safe-area-inset-top));right:max(var(--s-4),env(safe-area-inset-right));
   z-index:300;width:min(380px,calc(100vw - 2 * var(--s-4)));max-height:min(70vh,640px);
   display:flex;flex-direction:column;overflow:hidden;
   border:2px solid var(--border);border-radius:var(--r-card);background:var(--card);color:var(--text);box-shadow:var(--elev);
@@ -30,6 +22,8 @@
   border:2px solid transparent;border-radius:var(--r);background:transparent;color:var(--text);cursor:pointer;
 }
 .dev-panel-item:hover{background:var(--surface)}
+.dev-panel-item:disabled{opacity:.65;cursor:default}
+.dev-panel-item:disabled:hover{background:transparent}
 .dev-panel-item.is-current{border-color:var(--blue);background:var(--sky)}
 .dev-panel-item-text{display:flex;flex-direction:column;gap:var(--s-1);min-width:0}
 .dev-panel-item-label{font-size:var(--fs-13);font-weight:800}
@@ -54,4 +48,4 @@
 }
 .dev-panel-check{display:flex;align-items:center;gap:var(--s-2);min-height:36px;font-size:var(--fs-12);font-weight:800}
 .dev-panel-check input{width:20px;height:20px;accent-color:var(--green)}
-@media (prefers-reduced-motion:reduce){.dev-panel-toggle{transition:none}.dev-panel-toggle:active{transform:none}}
+

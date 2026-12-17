@@ -10,7 +10,7 @@ export type ScenarioId =
   | "course-none" | "course-picker" | "course-midlesson"
   | "net-offline" | "net-online";
 
-export type ScenarioDef = { id: ScenarioId; group: ScenarioGroup; label: string; hint: string };
+export type ScenarioDef = { id: ScenarioId; group: ScenarioGroup; label: string; hint: string; /** Milestone that implements the preset; absent = implemented. */ pending?: string };
 
 export const GROUPS: { id: ScenarioGroup; label: string }[] = [
   { id: "boot", label: "Boot / error" },
@@ -23,10 +23,10 @@ export const GROUPS: { id: ScenarioGroup; label: string }[] = [
 ];
 
 export const SCENARIOS: ScenarioDef[] = [
-  { id: "boot-future", group: "boot", label: "Future schema", hint: "user_version 999999 → FutureSchemaError" },
-  { id: "boot-corrupt", group: "boot", label: "Corrupt DB", hint: "Garbage bytes → open failure (failed)" },
-  { id: "boot-locked", group: "boot", label: "Locked (mock)", hint: "Boot override: data folder locked on another device" },
-  { id: "boot-unreachable", group: "boot", label: "Unreachable (mock)", hint: "Boot override: data folder not found" },
+  { id: "boot-future", group: "boot", label: "Future schema", hint: "user_version 999999 → FutureSchemaError", pending: "M3" },
+  { id: "boot-corrupt", group: "boot", label: "Corrupt DB", hint: "Garbage bytes → open failure (failed)", pending: "M3" },
+  { id: "boot-locked", group: "boot", label: "Locked (mock)", hint: "Boot override: data folder locked on another device", pending: "M3" },
+  { id: "boot-unreachable", group: "boot", label: "Unreachable (mock)", hint: "Boot override: data folder not found", pending: "M3" },
 
   { id: "progress-new", group: "progress", label: "New user", hint: "Fresh profile, 0 XP, no done steps" },
   { id: "progress-streak", group: "progress", label: "Streak 30", hint: "30-day streak, best 45, xpDays backfilled" },
@@ -38,19 +38,19 @@ export const SCENARIOS: ScenarioDef[] = [
   { id: "drops-off", group: "drops", label: "Drops off", hint: "heartsOn false" },
   { id: "drops-rich", group: "drops", label: "Drops rich", hint: "1000 gems, 3 chests, 2 legend tickets, 5 hearts" },
 
-  { id: "ai-none", group: "ai", label: "No AI setup", hint: "No ai setting → first-run setup flow" },
-  { id: "ai-ok", group: "ai", label: "AI ok", hint: "Mock Ollama config, shim answers ok" },
-  { id: "ai-error", group: "ai", label: "AI error", hint: "Mock Ollama config, shim answers 500" },
-  { id: "ai-slow", group: "ai", label: "AI slow", hint: "Mock Ollama config, 5 s shim delay" },
-  { id: "ai-nokey", group: "ai", label: "AI no key", hint: "OpenAI provider without a key" },
+  { id: "ai-none", group: "ai", label: "No AI setup", hint: "No ai setting → first-run setup flow", pending: "M3" },
+  { id: "ai-ok", group: "ai", label: "AI ok", hint: "Mock Ollama config, shim answers ok", pending: "M3" },
+  { id: "ai-error", group: "ai", label: "AI error", hint: "Mock Ollama config, shim answers 500", pending: "M3" },
+  { id: "ai-slow", group: "ai", label: "AI slow", hint: "Mock Ollama config, 5 s shim delay", pending: "M3" },
+  { id: "ai-nokey", group: "ai", label: "AI no key", hint: "OpenAI provider without a key", pending: "M3" },
 
-  { id: "tts-nokey", group: "tts", label: "TTS no key", hint: "ElevenLabs selected, no key" },
-  { id: "tts-slow", group: "tts", label: "TTS slow", hint: "Local TTS, shim delay" },
+  { id: "tts-nokey", group: "tts", label: "TTS no key", hint: "ElevenLabs selected, no key", pending: "M3" },
+  { id: "tts-slow", group: "tts", label: "TTS slow", hint: "Local TTS, shim delay", pending: "M3" },
 
   { id: "course-none", group: "course", label: "No course", hint: "Profile with zero enrollments" },
   { id: "course-picker", group: "course", label: "Course picker", hint: "Profiles exist, last_profile cleared" },
   { id: "course-midlesson", group: "course", label: "Mid-lesson", hint: "Done steps + mock AI, lesson in progress" },
 
-  { id: "net-offline", group: "net", label: "Offline", hint: "Fetch shim rejects everything" },
-  { id: "net-online", group: "net", label: "Online", hint: "Default, shim answers ok" },
+  { id: "net-offline", group: "net", label: "Offline", hint: "Fetch shim rejects everything", pending: "M3" },
+  { id: "net-online", group: "net", label: "Online", hint: "Default, shim answers ok", pending: "M3" },
 ];

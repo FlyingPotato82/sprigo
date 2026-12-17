@@ -21,6 +21,7 @@ function loadCourses(): Course[] {
 }
 
 export async function devInstall(): Promise<void> {
+  if (db.isWeb) return; // standalone web edition keeps its own IndexedDB; never seed it from the dev tool
   const scenario = readScenario();
   try {
     // Memoized: the store's boot effect reuses this same handle. A failure is left to the store's error screen.
@@ -38,4 +39,11 @@ export async function devInstall(): Promise<void> {
   } catch (e) {
     console.warn("[dev] scenario seed failed", e);
   }
+}
+
+let ready: Promise<void> | null = null;
+
+/** Runs the dev install once; the store awaits this before opening the DB (render starts first, no blank page). */
+export function devReady(): Promise<void> {
+  return (ready ??= devInstall());
 }

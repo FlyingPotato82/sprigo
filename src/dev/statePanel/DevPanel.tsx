@@ -1,4 +1,4 @@
-// Dev-only floating state panel (browser preview, lazily imported by src/main.tsx behind import.meta.env.DEV && !isTauri).
+// Dev-only floating state panel (browser preview, lazily imported by src/main.tsx behind DEV && !isTauri && !isWeb).
 // Panel labels are intentionally hard-coded English: dev-only copy must not add keys to src/locales.
 import { useEffect, useState } from "react";
 import { useApp } from "../../store";
@@ -39,6 +39,7 @@ export default function DevPanel() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && open) { setOpen(false); return; }
       if (e.repeat || !(e.metaKey || e.ctrlKey) || !e.shiftKey) return;
       if (e.key.toLowerCase() !== "d") return;
       e.preventDefault();
@@ -46,7 +47,7 @@ export default function DevPanel() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [open]);
 
   const go = (slug: string) => { location.href = scenarioUrl(slug); };
   const reset = () => {
@@ -58,95 +59,90 @@ export default function DevPanel() {
     location.reload();
   };
 
+  if (!open) return null;
+
   return (
-    <>
-      <button type="button" className="dev-panel-toggle" onClick={() => setOpen((o) => !o)}
-        aria-expanded={open} aria-controls="dev-panel" title="Dev states (Cmd/Ctrl+Shift+D)">
-        Dev
-      </button>
-      {open && (
-        <aside id="dev-panel" className="dev-panel" aria-label="Dev states">
-          <header className="dev-panel-head">
-            <div>
-              <strong className="dev-panel-title">Dev states</strong>
-              <div className="dev-panel-current">DB: {current ? `sprigo.devdb:${current}` : "sprigo.devdb"}</div>
-            </div>
-            <button type="button" className="dev-panel-close" onClick={() => setOpen(false)} aria-label="Close panel">×</button>
-          </header>
-          <div className="dev-panel-body">
-            <div className="dev-panel-actions">
-              <button type="button" className="dev-panel-btn" disabled={!current} onClick={reset}
-                title={current ? "Remove this scenario's DB and reload (reseeds)" : "Pick a scenario first"}>
-                Reset scenario
+    <aside id="dev-panel" className="dev-panel" aria-label="Dev states">
+      <header className="dev-panel-head">
+        <div>
+          <strong className="dev-panel-title">Dev states</strong>
+          <div className="dev-panel-current">DB: {current ? `sprigo.devdb:${current}` : "sprigo.devdb"} · Cmd/Ctrl+Shift+D · Esc closes</div>
+        </div>
+        <button type="button" className="dev-panel-close" onClick={() => setOpen(false)} aria-label="Close panel">×</button>
+      </header>
+      <div className="dev-panel-body">
+        <div className="dev-panel-actions">
+          <button type="button" className="dev-panel-btn" disabled={!current} onClick={reset}
+            title={current ? "Remove this scenario's DB and reload (reseeds)" : "Pick a scenario first"}>
+            Reset scenario
+          </button>
+          <button type="button" className="dev-panel-btn danger" onClick={clearAll}
+            title="Remove every scenario DB (sprigo.devdb:*) and reload">
+            Clear all
+          </button>
+        </div>
+
+        {profile ? (
+          <>
+            <section className="dev-panel-section" aria-label="Live progress and drops">
+              <h3 className="dev-panel-group-title">Progress / drops (live)</h3>
+              <div className="dev-panel-grid">
+                <NumField label="hearts" value={s.hearts} onChange={(hearts) => setS((x) => ({ ...x, hearts }))} />
+                <NumField label="maxHearts" value={s.maxHearts} min={1} onChange={(maxHearts) => setS((x) => ({ ...x, maxHearts }))} />
+                <NumField label="gems" value={s.gems} onChange={(gems) => setS((x) => ({ ...x, gems }))} />
+                <NumField label="chests" value={s.chests} onChange={(chests) => setS((x) => ({ ...x, chests }))} />
+                <NumField label="legendTickets" value={s.legendTickets} onChange={(legendTickets) => setS((x) => ({ ...x, legendTickets }))} />
+                <NumField label="streak" value={s.streak} onChange={(streak) => setS((x) => ({ ...x, streak }))} />
+                <NumField label="bestStreak" value={s.bestStreak} onChange={(bestStreak) => setS((x) => ({ ...x, bestStreak }))} />
+                <NumField label="bestDayXp" value={s.bestDayXp} onChange={(bestDayXp) => setS((x) => ({ ...x, bestDayXp }))} />
+              </div>
+              <label className="dev-panel-check">
+                <input type="checkbox" checked={s.heartsOn} onChange={(e) => setS((x) => ({ ...x, heartsOn: e.target.checked }))} />
+                drops on (heartsOn)
+              </label>
+            </section>
+
+            <section className="dev-panel-section" aria-label="Course actions">
+              <h3 className="dev-panel-group-title">Course</h3>
+              <div className="dev-panel-actions">
+                <button type="button" className="dev-panel-btn" disabled={!nextStep} onClick={() => nextStep && startLesson(nextStep)}
+                  title={nextStep ?? "No next step"}>
+                  Start next step
+                </button>
+                {lessonId && <button type="button" className="dev-panel-btn danger" onClick={endLesson}>End lesson</button>}
+              </div>
+              {nextStep && <div className="dev-panel-current">next: {nextStep}</div>}
+            </section>
+          </>
+        ) : (
+          <div className="dev-panel-current">Sign in to a profile to use live toggles.</div>
+        )}
+
+        <button type="button" className={`dev-panel-item ${current === null ? "is-current" : ""}`}
+          onClick={() => go(SCENARIO_NONE)} aria-current={current === null ? "true" : undefined}>
+          <span className="dev-panel-item-text">
+            <span className="dev-panel-item-label">Default dev DB</span>
+            <span className="dev-panel-item-hint">No scenario · sprigo.devdb</span>
+          </span>
+          <span className="dev-panel-switch">{current === null ? "Current" : "Switch"}</span>
+        </button>
+        {GROUPS.map((g) => (
+          <section key={g.id} className="dev-panel-group">
+            <h3 className="dev-panel-group-title">{g.label}</h3>
+            {SCENARIOS.filter((s) => s.group === g.id).map((sc) => (
+              <button key={sc.id} type="button" className={`dev-panel-item ${current === sc.id ? "is-current" : ""}`}
+                disabled={!!sc.pending} onClick={() => go(sc.id)} aria-current={current === sc.id ? "true" : undefined}
+                title={sc.pending ? `${sc.id} — not implemented yet (${sc.pending})` : sc.id}>
+                <span className="dev-panel-item-text">
+                  <span className="dev-panel-item-label">{sc.label}</span>
+                  <span className="dev-panel-item-hint">{sc.hint}{sc.pending ? ` · pending ${sc.pending}` : ""}</span>
+                </span>
+                <span className="dev-panel-switch">{sc.pending ? sc.pending : current === sc.id ? "Current" : "Switch"}</span>
               </button>
-              <button type="button" className="dev-panel-btn danger" onClick={clearAll}
-                title="Remove every scenario DB (sprigo.devdb:*) and reload">
-                Clear all
-              </button>
-            </div>
-
-            {profile ? (
-              <>
-                <section className="dev-panel-section" aria-label="Live progress and drops">
-                  <h3 className="dev-panel-group-title">Progress / drops (live)</h3>
-                  <div className="dev-panel-grid">
-                    <NumField label="hearts" value={s.hearts} onChange={(hearts) => setS((x) => ({ ...x, hearts }))} />
-                    <NumField label="maxHearts" value={s.maxHearts} min={1} onChange={(maxHearts) => setS((x) => ({ ...x, maxHearts }))} />
-                    <NumField label="gems" value={s.gems} onChange={(gems) => setS((x) => ({ ...x, gems }))} />
-                    <NumField label="chests" value={s.chests} onChange={(chests) => setS((x) => ({ ...x, chests }))} />
-                    <NumField label="legendTickets" value={s.legendTickets} onChange={(legendTickets) => setS((x) => ({ ...x, legendTickets }))} />
-                    <NumField label="streak" value={s.streak} onChange={(streak) => setS((x) => ({ ...x, streak }))} />
-                    <NumField label="bestStreak" value={s.bestStreak} onChange={(bestStreak) => setS((x) => ({ ...x, bestStreak }))} />
-                    <NumField label="bestDayXp" value={s.bestDayXp} onChange={(bestDayXp) => setS((x) => ({ ...x, bestDayXp }))} />
-                  </div>
-                  <label className="dev-panel-check">
-                    <input type="checkbox" checked={s.heartsOn} onChange={(e) => setS((x) => ({ ...x, heartsOn: e.target.checked }))} />
-                    drops on (heartsOn)
-                  </label>
-                </section>
-
-                <section className="dev-panel-section" aria-label="Course actions">
-                  <h3 className="dev-panel-group-title">Course</h3>
-                  <div className="dev-panel-actions">
-                    <button type="button" className="dev-panel-btn" disabled={!nextStep} onClick={() => nextStep && startLesson(nextStep)}
-                      title={nextStep ?? "No next step"}>
-                      Start next step
-                    </button>
-                    {lessonId && <button type="button" className="dev-panel-btn danger" onClick={endLesson}>End lesson</button>}
-                  </div>
-                  {nextStep && <div className="dev-panel-current">next: {nextStep}</div>}
-                </section>
-              </>
-            ) : (
-              <div className="dev-panel-current">Sign in to a profile to use live toggles.</div>
-            )}
-
-            <button type="button" className={`dev-panel-item ${current === null ? "is-current" : ""}`}
-              onClick={() => go(SCENARIO_NONE)} aria-current={current === null ? "true" : undefined}>
-              <span className="dev-panel-item-text">
-                <span className="dev-panel-item-label">Default dev DB</span>
-                <span className="dev-panel-item-hint">No scenario · sprigo.devdb</span>
-              </span>
-              <span className="dev-panel-switch">{current === null ? "Current" : "Switch"}</span>
-            </button>
-            {GROUPS.map((g) => (
-              <section key={g.id} className="dev-panel-group">
-                <h3 className="dev-panel-group-title">{g.label}</h3>
-                {SCENARIOS.filter((s) => s.group === g.id).map((sc) => (
-                  <button key={sc.id} type="button" className={`dev-panel-item ${current === sc.id ? "is-current" : ""}`}
-                    onClick={() => go(sc.id)} aria-current={current === sc.id ? "true" : undefined} title={sc.id}>
-                    <span className="dev-panel-item-text">
-                      <span className="dev-panel-item-label">{sc.label}</span>
-                      <span className="dev-panel-item-hint">{sc.hint}</span>
-                    </span>
-                    <span className="dev-panel-switch">{current === sc.id ? "Current" : "Switch"}</span>
-                  </button>
-                ))}
-              </section>
             ))}
-          </div>
-        </aside>
-      )}
-    </>
+          </section>
+        ))}
+      </div>
+    </aside>
   );
 }

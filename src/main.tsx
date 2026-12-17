@@ -22,22 +22,18 @@ import { registerOfflinePage } from "./companion";
 if (isCompanion && !isWeb) registerOfflinePage();
 
 // Dev-only floating state panel: compile-time false in production, so the lazy import is dropped from the bundle.
-const DevPanel = import.meta.env.DEV && !isTauri ? lazy(() => import("./dev/statePanel/DevPanel")) : null;
+const DevPanel = import.meta.env.DEV && !isTauri && !isWeb ? lazy(() => import("./dev/statePanel/DevPanel")) : null;
 const DevPanelHost = () => (DevPanel ? <Suspense fallback={null}><DevPanel /></Suspense> : null);
 
-async function boot() {
-  if (import.meta.env.DEV && !isTauri) await import("./dev/install").then((m) => m.devInstall());
-  ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
-    <React.StrictMode>
-      <ErrorBoundary>
-        <CrashProbe>
-          <AppProvider>
-            <App />
-            <DevPanelHost />
-          </AppProvider>
-        </CrashProbe>
-      </ErrorBoundary>
-    </React.StrictMode>,
-  );
-}
-void boot();
+ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
+  <React.StrictMode>
+    <ErrorBoundary>
+      <CrashProbe>
+        <AppProvider>
+          <App />
+          <DevPanelHost />
+        </AppProvider>
+      </CrashProbe>
+    </ErrorBoundary>
+  </React.StrictMode>,
+);

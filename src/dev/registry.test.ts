@@ -26,5 +26,11 @@ test("groups are well formed", () => {
     assert.ok(groupIds.includes(s.group), `unknown group ${s.group} on ${s.id}`);
     assert.ok(s.label.trim().length > 0, `scenario ${s.id} has a label`);
     assert.ok(s.hint.trim().length > 0, `scenario ${s.id} has a hint`);
+    if (s.pending) assert.ok(s.pending.trim().length > 0, `scenario ${s.id} has a pending milestone`);
+  }
+  // M2 implements progress/drops/course; the rest stay marked pending until their milestone lands.
+  for (const s of SCENARIOS) {
+    const implementedNow = /^(progress|drops|course)-/.test(s.id);
+    assert.equal(!!s.pending, !implementedNow, `${s.id} pending must match its milestone`);
   }
 });

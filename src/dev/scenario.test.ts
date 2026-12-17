@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { SCENARIO_PARAM, devScenarioSuffix, isValidScenarioSlug, readScenario } from "./scenario.ts";
+import { readFileSync } from "node:fs";
+import { SCENARIO_PARAM, SCENARIO_SLUG, devScenarioSuffix, isValidScenarioSlug, readScenario } from "./scenario.ts";
 
 test("reads a valid scenario slug", () => {
   assert.equal(SCENARIO_PARAM, "scenario");
@@ -39,4 +40,24 @@ test("slug validation boundaries", () => {
 test("suffix namespaces the localStorage key", () => {
   assert.equal(devScenarioSuffix("?scenario=progress-new"), ":progress-new");
   assert.equal(devScenarioSuffix("?scenario=boot-future"), ":boot-future");
+});
+
+test("an invalid slug warns only once", () => {
+  const warnings: string[] = [];
+  const original = console.warn;
+  console.warn = (...args: unknown[]) => { warnings.push(String(args[0])); };
+  try {
+    assert.equal(readScenario("?scenario=Bad Slug"), null);
+    assert.equal(readScenario("?scenario=Bad Slug"), null);
+    assert.equal(devScenarioSuffix("?scenario=Bad Slug"), "");
+    assert.equal(warnings.length, 1);
+  } finally {
+    console.warn = original;
+  }
+});
+
+test("db.ts inlines the same slug regex as scenario.ts", () => {
+  const source = readFileSync(new URL("../db.ts", import.meta.url), "utf8");
+  const matches = source.split(SCENARIO_SLUG.toString()).length - 1;
+  assert.equal(matches, 1, "src/db.ts has exactly one copy of the SLUG regex");
 });

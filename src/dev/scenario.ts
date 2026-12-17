@@ -3,19 +3,23 @@
 // production bundle never imports anything from src/dev/.
 export const SCENARIO_PARAM = "scenario";
 export const SCENARIO_NONE = "none";
-const SLUG = /^[a-z0-9][a-z0-9-]{0,30}$/;
+export const SCENARIO_SLUG = /^[a-z0-9][a-z0-9-]{0,30}$/;
+const warned = new Set<string>();
 
 /** True for a valid scenario slug: lowercase ascii letters, digits and dashes, 1–31 chars, not the reserved "none". */
 export function isValidScenarioSlug(raw: string): boolean {
-  return raw !== SCENARIO_NONE && SLUG.test(raw);
+  return raw !== SCENARIO_NONE && SCENARIO_SLUG.test(raw);
 }
 
-/** The scenario slug from a query string, or null for absent, `none`, or an invalid slug (invalid warns). */
+/** The scenario slug from a query string, or null for absent, `none`, or an invalid slug (invalid warns once per slug). */
 export function readScenario(search: string = location.search): string | null {
   const raw = new URLSearchParams(search).get(SCENARIO_PARAM);
   if (!raw || raw === SCENARIO_NONE) return null;
-  if (!SLUG.test(raw)) {
-    console.warn(`[dev] ignoring invalid scenario "${raw}"`);
+  if (!SCENARIO_SLUG.test(raw)) {
+    if (!warned.has(raw)) {
+      warned.add(raw);
+      console.warn(`[dev] ignoring invalid scenario "${raw}"`);
+    }
     return null;
   }
   return raw;
