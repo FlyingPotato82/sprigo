@@ -105,8 +105,8 @@ export function routeOf(url: string): ShimRoute {
   try { u = new URL(url, "http://localhost"); } catch { return { kind: "pass" }; }
   const path = u.pathname.replace(/\/+$/, "");
   const local = isLocal(u.hostname);
-  if (path.endsWith("/api/tags")) return { kind: "ollama-tags" };
-  if (path.endsWith("/api/generate") || path.endsWith("/api/pull")) return { kind: "ollama-other" };
+  if (local && path.endsWith("/api/tags")) return { kind: "ollama-tags" };
+  if (local && (path.endsWith("/api/generate") || path.endsWith("/api/pull"))) return { kind: "ollama-other" };
   if (local && path.endsWith("/chat/completions")) return { kind: "chat" };
   if (local && path.endsWith("/models")) return { kind: "models" };
   if (!local && (path.endsWith("/chat/completions") || path.endsWith("/responses") || path.endsWith("/messages") || path.includes(":generateContent"))) {

@@ -20,7 +20,10 @@ Everything lives under [`src/dev/`](../src/dev/) and is compiled out of producti
 no parameter uses the plain `sprigo.devdb` untouched; an invalid slug warns and falls back to it. The panel's
 Switch buttons set the parameter and reload. Scenario presets also install the in-browser fetch shim
 ([`src/dev/netShim.ts`](../src/dev/netShim.ts)): AI, TTS and STT calls are answered locally and cloud chat hosts
-return a local 401, so no provider request leaves the browser.
+return a local 401, so no provider request leaves the browser. Only the `offline` mode blocks all requests; `ok`,
+`error` and `slow` touch only the mocked provider endpoints and let other requests (update check, feedback and
+survey checks) through. The browser preview still stores its database in `localStorage`: if it outgrows the
+quota, saving fails with a warning in the console and the app keeps running with the in-memory database.
 
 ### Presets
 

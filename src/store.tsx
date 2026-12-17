@@ -170,6 +170,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         // dead code in production.
         if (import.meta.env.DEV && !db.isTauri && !db.isWeb) {
           await (await import("./dev/install")).devReady();
+          // Single-shot override: StrictMode runs this effect twice, so the second pass gets null and keeps booting;
+          // the error screen stays because bootError from the first pass is sticky (never cleared on ready).
           const err = (await import("./dev/overrides")).consumeBootError();
           if (err) { setBootError(err); return; }
         }

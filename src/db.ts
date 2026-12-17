@@ -26,19 +26,13 @@ export { NEW_STATS, type Stats };
 type Row = Record<string, any>;
 type Db = SqlDb;
 
-// Browser dev only: `?scenario=<slug>` isolates the preview DB per scenario (tested copy: src/dev/scenario.ts).
-// Absent, `none`, or an invalid slug keeps the plain `sprigo.devdb`; dev-guarded so production gets no suffix.
-const devScenarioWarned = new Set<string>();
+// Browser dev only: `?scenario=<slug>` isolates the preview DB per scenario (tested copy: src/dev/scenario.ts,
+// which also logs the single warning for an invalid slug). Absent, `none`, or an invalid slug keeps the plain
+// `sprigo.devdb`; dev-guarded so production gets no suffix.
 function devScenarioSuffix() {
   const raw = new URLSearchParams(location.search).get("scenario");
   if (!raw || raw === "none") return "";
-  if (!/^[a-z0-9][a-z0-9-]{0,30}$/.test(raw)) {
-    if (!devScenarioWarned.has(raw)) {
-      devScenarioWarned.add(raw);
-      console.warn(`[dev] ignoring invalid scenario "${raw}"`);
-    }
-    return "";
-  }
+  if (!/^[a-z0-9][a-z0-9-]{0,30}$/.test(raw)) return "";
   return ":" + raw;
 }
 

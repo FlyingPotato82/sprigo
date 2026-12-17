@@ -3,6 +3,7 @@
 // locked/unreachable override). The store awaits devReady() before opening the DB, so rendering starts first.
 import { parseCourse, type Course } from "../course";
 import * as db from "../db";
+import { restoreDevKeys, stashDevKeys } from "./devKeys";
 import { behaviorForScenario, installNetShim } from "./netShim";
 import { setBootError } from "./overrides";
 import { SCENARIOS } from "./registry";
@@ -61,21 +62,23 @@ async function installBootScenario(id: ScenarioId): Promise<void> {
   }
 }
 
-/** No-key presets clear the shared dev key storage so the missing-key path is really exercised. */
-function clearDevKeys(id: ScenarioId) {
-  if (id === "ai-nokey") localStorage.removeItem("sprigo.devkey.openai");
-  if (id === "tts-nokey") for (const k of ["elevenlabs", "deepgram", "custom"]) localStorage.removeItem(`sprigo.devkey.${k}`);
-}
+/** Preview keys hidden (not deleted) by the no-key presets; see src/dev/devKeys.ts. */
+const HIDDEN_DEV_KEYS: Partial<Record<ScenarioId, string[]>> = {
+  "ai-nokey": ["openai"],
+  "tts-nokey": ["elevenlabs"],
+};
 
 export async function devInstall(): Promise<void> {
   if (db.isWeb) return; // standalone web edition keeps its own IndexedDB; never seed it from the dev tool
+  restoreDevKeys(localStorage); // keys hidden by a previous no-key scenario come back when leaving it
   const scenario = readScenario();
   const def = scenario ? SCENARIOS.find((s) => s.id === scenario) : undefined;
   if (!def) {
     await safeOpen();
     return;
   }
-  clearDevKeys(def.id);
+  const hidden = HIDDEN_DEV_KEYS[def.id];
+  if (hidden) stashDevKeys(hidden, localStorage);
   if (def.group === "boot") {
     installNetShim(behaviorForScenario(def.id));
     await installBootScenario(def.id);

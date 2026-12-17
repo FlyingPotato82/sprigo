@@ -24,6 +24,8 @@ test("the dev panel host leaves the rail drops chip clickable at 1280x720", asyn
 });
 
 test("scenario isolation: none, no param and an invalid slug share the plain dev DB", async ({ page }) => {
+  const warnings: string[] = [];
+  page.on("console", (m) => { if (m.type() === "warning" && m.text().includes("ignoring invalid scenario")) warnings.push(m.text()); });
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Create your profile" })).toBeVisible();
   const plain = await page.evaluate(() => localStorage.getItem("sprigo.devdb"));
@@ -34,6 +36,26 @@ test("scenario isolation: none, no param and an invalid slug share the plain dev
     expect(await page.evaluate(() => localStorage.getItem("sprigo.devdb")), path).toBe(plain);
     expect(await devdbKeys(page), path).toEqual(["sprigo.devdb"]);
   }
+  expect(warnings, "invalid slug warns once").toHaveLength(1);
+});
+
+test("no-key scenarios hide preview keys and restore them when leaving", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Create your profile" })).toBeVisible();
+  await page.evaluate(() => localStorage.setItem("sprigo.devkey.openai", "sk-keep"));
+  await page.goto("/?scenario=ai-nokey");
+  await expect(page.locator(".app")).toBeVisible();
+  const hidden = await page.evaluate(() => ({
+    key: localStorage.getItem("sprigo.devkey.openai"),
+    backup: localStorage.getItem("sprigo.devkey-backup.openai"),
+  }));
+  expect(hidden).toEqual({ key: null, backup: "sk-keep" });
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Create your profile" })).toBeVisible();
+  expect(await page.evaluate(() => ({
+    key: localStorage.getItem("sprigo.devkey.openai"),
+    backup: localStorage.getItem("sprigo.devkey-backup.openai"),
+  }))).toEqual({ key: "sk-keep", backup: null });
 });
 
 test("?scenario=progress-streak seeds a 30-day streak in its own DB", async ({ page }) => {

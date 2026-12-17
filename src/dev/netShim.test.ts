@@ -29,6 +29,10 @@ test("routes the mocked endpoints and passes everything else through", () => {
   assert.deepEqual(routeOf("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent"), { kind: "cloud-chat", provider: "gemini" });
   assert.deepEqual(routeOf("https://openrouter.ai/api/v1/chat/completions"), { kind: "cloud-chat", provider: "openrouter" });
   assert.deepEqual(routeOf("https://llm.example.com/v1/chat/completions"), { kind: "cloud-chat", provider: "openai" });
+  // Ollama's local API is only mocked on local hosts.
+  assert.deepEqual(routeOf("https://ollama.example.com/api/tags"), { kind: "pass" });
+  assert.deepEqual(routeOf("https://ollama.example.com/api/generate"), { kind: "pass" });
+  assert.deepEqual(routeOf("https://ollama.example.com/api/pull"), { kind: "pass" });
   // Non-AI hosts still pass through.
   assert.deepEqual(routeOf("https://sprigo.mehmetozer.dev/feedback"), { kind: "pass" });
   assert.deepEqual(routeOf("/web-config"), { kind: "pass" });
