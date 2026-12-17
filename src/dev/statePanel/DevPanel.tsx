@@ -1,8 +1,9 @@
 // Dev-only floating state panel (browser preview, lazily imported by src/main.tsx behind import.meta.env.DEV && !isTauri).
 // Panel labels are intentionally hard-coded English: dev-only copy must not add keys to src/locales.
 import { useEffect, useState } from "react";
+import { useApp } from "../../store";
 import { GROUPS, SCENARIOS } from "../registry";
-import { SCENARIO_NONE, readScenario } from "../scenario";
+import { SCENARIO_NONE, devScenarioSuffix, readScenario } from "../scenario";
 import "./devPanel.css";
 
 function scenarioUrl(slug: string) {
@@ -11,9 +12,30 @@ function scenarioUrl(slug: string) {
   return url.toString();
 }
 
+function NumField({ label, value, min = 0, onChange }: { label: string; value: number; min?: number; onChange: (n: number) => void }) {
+  return (
+    <label className="dev-panel-field">
+      <span>{label}</span>
+      <input type="number" min={min} value={value} onFocus={(e) => e.currentTarget.select()}
+        onChange={(e) => {
+          const n = Number(e.target.value);
+          if (Number.isFinite(n)) onChange(Math.max(min, Math.round(n)));
+        }} />
+    </label>
+  );
+}
+
+function useNextStep() {
+  const { course, enrollment, done } = useApp();
+  if (!course || !enrollment) return null;
+  return course.levels[enrollment.level]?.units.flatMap((u) => u.steps).find((s) => !done.has(s.id))?.id ?? null;
+}
+
 export default function DevPanel() {
   const [open, setOpen] = useState(false);
   const current = readScenario();
+  const { s, setS, profile, lessonId, startLesson, endLesson } = useApp();
+  const nextStep = useNextStep();
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -27,6 +49,14 @@ export default function DevPanel() {
   }, []);
 
   const go = (slug: string) => { location.href = scenarioUrl(slug); };
+  const reset = () => {
+    localStorage.removeItem("sprigo.devdb" + devScenarioSuffix());
+    location.reload();
+  };
+  const clearAll = () => {
+    for (const key of Object.keys(localStorage)) if (key.startsWith("sprigo.devdb:")) localStorage.removeItem(key);
+    location.reload();
+  };
 
   return (
     <>
@@ -44,6 +74,53 @@ export default function DevPanel() {
             <button type="button" className="dev-panel-close" onClick={() => setOpen(false)} aria-label="Close panel">×</button>
           </header>
           <div className="dev-panel-body">
+            <div className="dev-panel-actions">
+              <button type="button" className="dev-panel-btn" disabled={!current} onClick={reset}
+                title={current ? "Remove this scenario's DB and reload (reseeds)" : "Pick a scenario first"}>
+                Reset scenario
+              </button>
+              <button type="button" className="dev-panel-btn danger" onClick={clearAll}
+                title="Remove every scenario DB (sprigo.devdb:*) and reload">
+                Clear all
+              </button>
+            </div>
+
+            {profile ? (
+              <>
+                <section className="dev-panel-section" aria-label="Live progress and drops">
+                  <h3 className="dev-panel-group-title">Progress / drops (live)</h3>
+                  <div className="dev-panel-grid">
+                    <NumField label="hearts" value={s.hearts} onChange={(hearts) => setS((x) => ({ ...x, hearts }))} />
+                    <NumField label="maxHearts" value={s.maxHearts} min={1} onChange={(maxHearts) => setS((x) => ({ ...x, maxHearts }))} />
+                    <NumField label="gems" value={s.gems} onChange={(gems) => setS((x) => ({ ...x, gems }))} />
+                    <NumField label="chests" value={s.chests} onChange={(chests) => setS((x) => ({ ...x, chests }))} />
+                    <NumField label="legendTickets" value={s.legendTickets} onChange={(legendTickets) => setS((x) => ({ ...x, legendTickets }))} />
+                    <NumField label="streak" value={s.streak} onChange={(streak) => setS((x) => ({ ...x, streak }))} />
+                    <NumField label="bestStreak" value={s.bestStreak} onChange={(bestStreak) => setS((x) => ({ ...x, bestStreak }))} />
+                    <NumField label="bestDayXp" value={s.bestDayXp} onChange={(bestDayXp) => setS((x) => ({ ...x, bestDayXp }))} />
+                  </div>
+                  <label className="dev-panel-check">
+                    <input type="checkbox" checked={s.heartsOn} onChange={(e) => setS((x) => ({ ...x, heartsOn: e.target.checked }))} />
+                    drops on (heartsOn)
+                  </label>
+                </section>
+
+                <section className="dev-panel-section" aria-label="Course actions">
+                  <h3 className="dev-panel-group-title">Course</h3>
+                  <div className="dev-panel-actions">
+                    <button type="button" className="dev-panel-btn" disabled={!nextStep} onClick={() => nextStep && startLesson(nextStep)}
+                      title={nextStep ?? "No next step"}>
+                      Start next step
+                    </button>
+                    {lessonId && <button type="button" className="dev-panel-btn danger" onClick={endLesson}>End lesson</button>}
+                  </div>
+                  {nextStep && <div className="dev-panel-current">next: {nextStep}</div>}
+                </section>
+              </>
+            ) : (
+              <div className="dev-panel-current">Sign in to a profile to use live toggles.</div>
+            )}
+
             <button type="button" className={`dev-panel-item ${current === null ? "is-current" : ""}`}
               onClick={() => go(SCENARIO_NONE)} aria-current={current === null ? "true" : undefined}>
               <span className="dev-panel-item-text">
@@ -55,14 +132,14 @@ export default function DevPanel() {
             {GROUPS.map((g) => (
               <section key={g.id} className="dev-panel-group">
                 <h3 className="dev-panel-group-title">{g.label}</h3>
-                {SCENARIOS.filter((s) => s.group === g.id).map((s) => (
-                  <button key={s.id} type="button" className={`dev-panel-item ${current === s.id ? "is-current" : ""}`}
-                    onClick={() => go(s.id)} aria-current={current === s.id ? "true" : undefined} title={s.id}>
+                {SCENARIOS.filter((s) => s.group === g.id).map((sc) => (
+                  <button key={sc.id} type="button" className={`dev-panel-item ${current === sc.id ? "is-current" : ""}`}
+                    onClick={() => go(sc.id)} aria-current={current === sc.id ? "true" : undefined} title={sc.id}>
                     <span className="dev-panel-item-text">
-                      <span className="dev-panel-item-label">{s.label}</span>
-                      <span className="dev-panel-item-hint">{s.hint}</span>
+                      <span className="dev-panel-item-label">{sc.label}</span>
+                      <span className="dev-panel-item-hint">{sc.hint}</span>
                     </span>
-                    <span className="dev-panel-switch">{current === s.id ? "Current" : "Switch"}</span>
+                    <span className="dev-panel-switch">{current === sc.id ? "Current" : "Switch"}</span>
                   </button>
                 ))}
               </section>
