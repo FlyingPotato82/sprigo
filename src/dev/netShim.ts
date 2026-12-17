@@ -73,10 +73,13 @@ export function fillSchema(s: any, key = ""): unknown {
 
 // ---- URL routing ----
 
+export type CloudProvider = "openai" | "anthropic" | "gemini" | "openrouter";
+
 export type ShimRoute =
   | { kind: "ollama-tags" }
   | { kind: "models" }
   | { kind: "chat" }
+  | { kind: "cloud-chat"; provider: CloudProvider }
   | { kind: "ollama-other" }
   | { kind: "tts-eleven" }
   | { kind: "tts-local" }
@@ -86,6 +89,15 @@ export type ShimRoute =
 
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "::1", "[::1]"]);
 const isLocal = (hostname: string) => LOCAL_HOSTS.has(hostname) || hostname.endsWith(".localhost");
+const CLOUD_AI_HOSTS = new Set(["api.openai.com", "api.anthropic.com", "generativelanguage.googleapis.com", "openrouter.ai"]);
+
+/** A cloud chat host gets a local 401 in dev: requests never leave the browser for a provider. */
+export function cloudProviderOf(hostname: string, path: string): CloudProvider {
+  if (hostname.endsWith("anthropic.com") || path.endsWith("/messages")) return "anthropic";
+  if (hostname.endsWith("googleapis.com") || path.includes(":generateContent")) return "gemini";
+  if (hostname.endsWith("openrouter.ai")) return "openrouter";
+  return "openai";
+}
 
 /** Which mocked endpoint a URL hits; anything else (cloud chat providers, app fetches) passes through. */
 export function routeOf(url: string): ShimRoute {
@@ -97,6 +109,10 @@ export function routeOf(url: string): ShimRoute {
   if (path.endsWith("/api/generate") || path.endsWith("/api/pull")) return { kind: "ollama-other" };
   if (local && path.endsWith("/chat/completions")) return { kind: "chat" };
   if (local && path.endsWith("/models")) return { kind: "models" };
+  if (!local && (path.endsWith("/chat/completions") || path.endsWith("/responses") || path.endsWith("/messages") || path.includes(":generateContent"))) {
+    return { kind: "cloud-chat", provider: cloudProviderOf(u.hostname, path) };
+  }
+  if (!local && CLOUD_AI_HOSTS.has(u.hostname)) return { kind: "cloud-chat", provider: cloudProviderOf(u.hostname, path) };
   if (path.includes("/v1/text-to-speech/")) return { kind: "tts-eleven" };
   if (path.endsWith("/v1/audio/speech")) return { kind: "tts-local" };
   if (path.endsWith("/v1/listen")) return { kind: "stt-deepgram" };
@@ -156,11 +172,31 @@ function chatReply(bodyText: string | null | undefined): ShimReply {
   });
 }
 
+/** A realistic no-key 401 in each provider's own error shape, answered locally (no cloud request is sent). */
+export function cloudNoKeyReply(provider: CloudProvider): ShimReply {
+  switch (provider) {
+    case "anthropic":
+      return jsonReply({ type: "error", error: { type: "authentication_error", message: "x-api-key header is required" }, request_id: "dev-shim" }, 401);
+    case "gemini":
+      return jsonReply({ error: { code: 401, message: "API key not valid. Please pass a valid API key.", status: "UNAUTHENTICATED" } }, 401);
+    case "openrouter":
+      return jsonReply({ error: { message: "No auth credentials found", code: 401 } }, 401);
+    case "openai":
+      return jsonReply({
+        error: {
+          message: "Incorrect API key provided: ''. You can find your API key at https://platform.openai.com/account/api-keys.",
+          type: "invalid_request_error", param: null, code: "invalid_api_key",
+        },
+      }, 401);
+  }
+}
+
 function replyFor(route: Exclude<ShimRoute, { kind: "pass" }>, req: ShimRequest): ShimReply {
   switch (route.kind) {
     case "ollama-tags": return jsonReply({ models: [{ name: "mock:latest" }] });
     case "models": return jsonReply({ object: "list", data: [{ id: "mock:latest", object: "model" }] });
     case "chat": return chatReply(req.body);
+    case "cloud-chat": return cloudNoKeyReply(route.provider);
     case "ollama-other":
       return new URL(req.url, "http://localhost").pathname.replace(/\/+$/, "") === "/api/pull"
         ? { status: 200, contentType: "application/x-ndjson", body: JSON.stringify({ status: "success" }) + "\n" }

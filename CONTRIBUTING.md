@@ -44,6 +44,8 @@ pnpm eval          # lesson quality per Ollama model, report in eval/ (JUDGE=<mo
 pnpm course-scores # per-course accuracy badges for the course picker (writes src/courseScoresData.ts)
 ```
 
+The browser preview has a dev-only state panel and `?scenario=` presets for exercising every app state without touching your desktop data: see [docs/DEV_STATES.md](docs/DEV_STATES.md).
+
 How the app fits together is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md); design decisions and their reasons are in [docs/DECISIONS.md](docs/DECISIONS.md).
 
 ### Workflow

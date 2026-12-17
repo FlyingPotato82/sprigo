@@ -1,6 +1,7 @@
 // Dev-only floating state panel (browser preview, lazily imported by src/main.tsx behind DEV && !isTauri && !isWeb).
 // Panel labels are intentionally hard-coded English: dev-only copy must not add keys to src/locales.
 import { useEffect, useState } from "react";
+import i18n, { languages } from "../../i18n";
 import { useApp } from "../../store";
 import { SLOW_DELAY_MS, getNetBehavior, setNetBehavior, type NetBehavior, type NetMode } from "../netShim";
 import { GROUPS, SCENARIOS } from "../registry";
@@ -35,20 +36,27 @@ function useNextStep() {
 export default function DevPanel() {
   const [open, setOpen] = useState(false);
   const current = readScenario();
-  const { s, setS, profile, lessonId, startLesson, endLesson } = useApp();
+  const { s, setS, profile, lessonId, startLesson, endLesson, theme, setTheme, updateProfile } = useApp();
   const nextStep = useNextStep();
   const [net, setNet] = useState<NetBehavior>(() => getNetBehavior());
+  const [lang, setLang] = useState(() => i18n.resolvedLanguage ?? i18n.language);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && open) { setOpen(false); return; }
+      if (e.key === "Escape" && open) {
+        // Capture phase + stopPropagation: closes the panel without also closing a lesson or sheet underneath it.
+        e.preventDefault();
+        e.stopPropagation();
+        setOpen(false);
+        return;
+      }
       if (e.repeat || !(e.metaKey || e.ctrlKey) || !e.shiftKey) return;
       if (e.key.toLowerCase() !== "d") return;
       e.preventDefault();
       setOpen((o) => !o);
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
   }, [open]);
 
   const go = (slug: string) => { location.href = scenarioUrl(slug); };
@@ -64,6 +72,11 @@ export default function DevPanel() {
     const next = { ...net, ...patch };
     setNet(next);
     setNetBehavior(next);
+  };
+  const changeLang = (code: string) => {
+    setLang(code);
+    void i18n.changeLanguage(code);
+    if (profile) void updateProfile({ ui_lang: code });
   };
 
   if (!open) return null;
@@ -124,6 +137,43 @@ export default function DevPanel() {
         ) : (
           <div className="dev-panel-current">Sign in to a profile to use live toggles.</div>
         )}
+
+        <section className="dev-panel-section" aria-label="Language and appearance">
+          <h3 className="dev-panel-group-title">Language &amp; appearance (live)</h3>
+          <label className="dev-panel-field">
+            <span>UI language</span>
+            <select value={lang} onChange={(e) => changeLang(e.target.value)}>
+              {languages.map((l) => <option key={l.code} value={l.code}>{l.name} ({l.code})</option>)}
+            </select>
+          </label>
+          <div className="dev-panel-field">
+            <span>Theme</span>
+            <div className="dev-panel-actions" role="group" aria-label="Theme">
+              {(["system", "light", "dark"] as const).map((t) => (
+                <button key={t} type="button" className={`dev-panel-btn${theme === t ? " on" : ""}`}
+                  aria-pressed={theme === t} onClick={() => setTheme(t)}>{t}</button>
+              ))}
+            </div>
+          </div>
+          <div className="dev-panel-field">
+            <span>Text size (zoom)</span>
+            <div className="dev-panel-actions" role="group" aria-label="Text size">
+              {[1, 1.15, 1.3].map((f) => (
+                <button key={f} type="button" className={`dev-panel-btn${s.textSize === f ? " on" : ""}`} disabled={!profile}
+                  aria-pressed={s.textSize === f} onClick={() => setS((x) => ({ ...x, textSize: f }))}>{Math.round(f * 100)}%</button>
+              ))}
+            </div>
+          </div>
+          <div className="dev-panel-grid">
+            {([["readableFont", "Readable font"], ["highContrast", "High contrast"], ["reduceMotion", "Reduce motion"], ["soundOn", "Sound"]] as const).map(([key, label]) => (
+              <label key={key} className="dev-panel-check">
+                <input type="checkbox" checked={s[key]} disabled={!profile}
+                  onChange={(e) => setS((x) => ({ ...x, [key]: e.target.checked }))} />
+                {label}
+              </label>
+            ))}
+          </div>
+        </section>
 
         <section className="dev-panel-section" aria-label="Network shim">
           <h3 className="dev-panel-group-title">Network shim (live)</h3>

@@ -23,10 +23,40 @@ test("routes the mocked endpoints and passes everything else through", () => {
   assert.deepEqual(routeOf("http://localhost:8880/v1/audio/speech"), { kind: "tts-local" });
   assert.deepEqual(routeOf("https://api.deepgram.com/v1/listen?model=nova-3"), { kind: "stt-deepgram" });
   assert.deepEqual(routeOf("https://api.groq.com/openai/v1/audio/transcriptions"), { kind: "stt-custom" });
-  // Cloud chat providers are not intercepted (ai-nokey reaches the real 401 path).
-  assert.deepEqual(routeOf("https://api.openai.com/v1/chat/completions"), { kind: "pass" });
+  // Cloud chat hosts are answered locally with a 401 (never sent over the network).
+  assert.deepEqual(routeOf("https://api.openai.com/v1/chat/completions"), { kind: "cloud-chat", provider: "openai" });
+  assert.deepEqual(routeOf("https://api.anthropic.com/v1/messages"), { kind: "cloud-chat", provider: "anthropic" });
+  assert.deepEqual(routeOf("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent"), { kind: "cloud-chat", provider: "gemini" });
+  assert.deepEqual(routeOf("https://openrouter.ai/api/v1/chat/completions"), { kind: "cloud-chat", provider: "openrouter" });
+  assert.deepEqual(routeOf("https://llm.example.com/v1/chat/completions"), { kind: "cloud-chat", provider: "openai" });
+  // Non-AI hosts still pass through.
   assert.deepEqual(routeOf("https://sprigo.mehmetozer.dev/feedback"), { kind: "pass" });
   assert.deepEqual(routeOf("/web-config"), { kind: "pass" });
+});
+
+test("cloud chat hosts answer locally with a realistic 401 no-key error", async () => {
+  const openai = await shimFetch({ url: "https://api.openai.com/v1/chat/completions", method: "POST", body: JSON.stringify(chatBody) }, { mode: "ok" });
+  assert.equal(openai.kind, "reply");
+  if (openai.kind !== "reply") return;
+  assert.equal(openai.reply.status, 401);
+  assert.equal(openai.reply.contentType, "application/json");
+  const body = JSON.parse(openai.reply.body as string);
+  assert.equal(body.error.type, "invalid_request_error");
+  assert.equal(body.error.code, "invalid_api_key");
+  assert.match(body.error.message, /Incorrect API key provided/);
+
+  const anthropic = await shimFetch({ url: "https://api.anthropic.com/v1/messages", method: "POST" }, { mode: "ok" });
+  assert.equal(anthropic.kind, "reply");
+  if (anthropic.kind === "reply") {
+    assert.equal(anthropic.reply.status, 401);
+    assert.equal(JSON.parse(anthropic.reply.body as string).error.type, "authentication_error");
+  }
+  const gemini = await shimFetch({ url: "https://generativelanguage.googleapis.com/v1beta/models/x:generateContent", method: "POST" }, { mode: "ok" });
+  assert.equal(gemini.kind, "reply");
+  if (gemini.kind === "reply") assert.equal(JSON.parse(gemini.reply.body as string).error.status, "UNAUTHENTICATED");
+  const openrouter = await shimFetch({ url: "https://openrouter.ai/api/v1/chat/completions", method: "POST" }, { mode: "ok" });
+  assert.equal(openrouter.kind, "reply");
+  if (openrouter.kind === "reply") assert.equal(openrouter.reply.status, 401);
 });
 
 test("fillSchema fills fixed lesson fields and generic schemas", () => {

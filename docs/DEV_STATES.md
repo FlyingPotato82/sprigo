@@ -1,0 +1,38 @@
+# Browser dev states
+
+`pnpm dev` runs the browser preview, which keeps its database in `localStorage["sprigo.devdb"]`. The dev-only
+state panel and scenario picker exercise every app state there without reading or writing the Tauri database.
+Everything lives under [`src/dev/`](../src/dev/) and is compiled out of production
+(`import.meta.env.DEV && !isTauri && !isWeb`).
+
+## Panel and shortcut
+
+- `Cmd/Ctrl+Shift+D` opens and closes the floating dev panel. It renders nothing while closed; Escape or its
+  close button hides it.
+- Live controls: progress/drops fields, start/end lesson, network shim mode (`ok`, `error`, `slow`, `offline`,
+  plus the slow delay), UI language, theme, text size (zoom), readable font, high contrast, reduce motion and sound.
+- **Reset scenario** removes the current `sprigo.devdb:<slug>` key and reloads (the seed runs again).
+  **Clear all** removes every `sprigo.devdb:*` key and leaves the plain `sprigo.devdb` alone.
+
+## URL parameter
+
+`?scenario=<slug>` selects an isolated browser-preview database and seeds it on first open. `?scenario=none` or
+no parameter uses the plain `sprigo.devdb` untouched; an invalid slug warns and falls back to it. The panel's
+Switch buttons set the parameter and reload. Scenario presets also install the in-browser fetch shim
+([`src/dev/netShim.ts`](../src/dev/netShim.ts)): AI, TTS and STT calls are answered locally and cloud chat hosts
+return a local 401, so no provider request leaves the browser.
+
+### Presets
+
+| Group | Slugs |
+|---|---|
+| Progress | `progress-new`, `progress-streak`, `progress-level`, `progress-achievements`, `progress-roll` |
+| Drops | `drops-empty`, `drops-off`, `drops-rich` |
+| Course | `course-none`, `course-picker`, `course-midlesson` |
+| Boot | `boot-future`, `boot-corrupt`, `boot-locked`, `boot-unreachable` |
+| AI | `ai-none`, `ai-ok`, `ai-error`, `ai-slow`, `ai-nokey` |
+| TTS | `tts-nokey`, `tts-slow` |
+| Network | `net-offline`, `net-online` |
+
+[`e2e/dev-state.spec.ts`](../e2e/dev-state.spec.ts) drives these in Chromium; node tests for the shim, seeds and
+scenario rules live next to their modules in `src/dev/`.
