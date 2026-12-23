@@ -329,20 +329,28 @@ segment URL-encoded); the importer never talks to `github.com` APIs or scans the
 
 ### 9.2 Fetching rules
 
-- Every request must be `https:` and the host must pass `blockedHost` (checked on the parsed source and again on every
-  actual request, including every resolved asset).
-- **No redirects:** the desktop HTTP client (`@tauri-apps/plugin-http`) uses `maxRedirections: 0`; the web edition uses
+- Every request must be `https:` and the parsed source and every resolved asset must pass `blockedHost`. The web
+  edition re-checks `blockedHost` on every actual request; on desktop the Rust fetch resolves the host and rejects
+  non-public addresses instead.
+- **No redirects:** the desktop fetch is a Rust reqwest GET with redirects disabled; the web edition uses
   `fetch(..., { redirect: "manual" })`. An `opaqueredirect` result or any 3xx status is a `network` error.
-- If the response reports a final URL, its origin must equal the requested URL's origin (defence against cross-origin
-  answers).
+- **Desktop host check and address pinning:** before the request, Rust resolves the host and rejects any result with a
+  non-public address (the same ranges as the host-block rules below, plus documentation/benchmarking/reserved ranges).
+  The validated addresses are pinned into the reqwest client (`resolve_to_addrs`), so the request cannot re-resolve to
+  another address between the check and the connection (no DNS-rebinding TOCTOU). The desktop client also clamps the
+  body cap to the 4 MB package maximum (a zero cap is rejected), disables the system proxy (`no_proxy`) and requires
+  https; a corporate proxy-only network therefore cannot import repo tutors on desktop (the web build keeps its plain
+  `fetch` path).
+- On the web edition, if the response reports a final URL, its origin must equal the requested URL's origin (defence
+  against cross-origin answers); the desktop Rust GET pins the resolved address and follows no redirects.
 - Assets: manifest `art.*` are resolved with `new URL(path, manifestUrl)`; the resolved URL must be https and on the
   **same origin** as the manifest URL.
 - Relative assets on a direct manifest URL work the same way; another origin (including a CDN) is rejected.
-- Public repositories only. No tokens, cookies or credentials are sent. The desktop app bypasses CORS through Tauri's
-  HTTP plugin; the web edition uses the browser's `fetch`, so a direct manifest host must allow CORS there (GitHub's
-  `raw.githubusercontent.com` does).
-- HTTP status mapping: 404 → `notFound`; 403/429 on `raw.githubusercontent.com`, `github.com` or `www.github.com` →
-  `rateLimit`; any other non-2xx → `network`.
+- Public repositories only. No tokens, cookies or credentials are sent. The desktop repo GET runs in Rust (the other
+  desktop HTTP calls use Tauri's HTTP plugin), while the web edition uses the browser's `fetch`, so a direct manifest
+  host must allow CORS there (GitHub's `raw.githubusercontent.com` does).
+- HTTP status mapping: 404 → `notFound`; 403/429 → `rateLimit` only on GitHub hosts (`raw.githubusercontent.com`,
+  `github.com` or `www.github.com`); any other non-2xx → `network`.
 - Only `GET` requests are made.
 
 ### 9.3 Blocked hosts
@@ -444,7 +452,12 @@ the app still performs the full XML parse, DOMPurify sanitization and contract c
   CDN, wasm allowed (`'wasm-unsafe-eval'`), bundled ORT/sql.js binaries, inline styles for React and SVG art
   (`dangerousDisableAssetCspModification: ["style-src"]` keeps Tauri's nonce from voiding `'unsafe-inline'`), and
   `connect-src` limited to the app, Tauri IPC and Hugging Face model/voice hosts (`huggingface.co`,
-  `*.huggingface.co`, `*.hf.co`). Dev via the Vite `devUrl` has no CSP (Tauri injects it only into built assets and
+  `*.huggingface.co`, `*.hf.co`). The `*.hf.co` wildcard stays because model and voice file downloads redirect to
+  region- and backend-variable Hugging Face CDN hosts: a current HEAD of the Kokoro model and the Piper voices
+  redirects `huggingface.co` to `us.aws.cdn.hf.co`, while Hub's documented endpoint list also includes
+  `cdn-lfs-us-1.hf.co`, `cdn-lfs-eu-1.hf.co`, `us.gcp.cdn.hf.co`, `transfer.xethub.hf.co` and EU Xet hosts
+  (`huggingface.co/.well-known/meta.json`); pinning only the observed host would break in other regions or after
+  backend changes. Dev via the Vite `devUrl` has no CSP (Tauri injects it only into built assets and
   dev needs inline scripts/HMR); `e2e/csp.spec.ts` covers the production policy. SVG sanitization, the Shadow DOM and
   the locked host box remain the renderer boundary.
 - Private repositories, tokens, git scanning/submodules, redirects and cross-origin asset hosts are intentionally not
