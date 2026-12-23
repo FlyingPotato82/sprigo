@@ -26,6 +26,16 @@ export { NEW_STATS, type Stats };
 type Row = Record<string, any>;
 type Db = SqlDb;
 
+// Browser dev only: `?scenario=<slug>` isolates the preview DB per scenario (tested copy: src/dev/scenario.ts,
+// which also logs the single warning for an invalid slug). Absent, `none`, or an invalid slug keeps the plain
+// `sprigo.devdb`; dev-guarded so production gets no suffix.
+function devScenarioSuffix() {
+  const raw = new URLSearchParams(location.search).get("scenario");
+  if (!raw || raw === "none") return "";
+  if (!/^[a-z0-9][a-z0-9-]{0,30}$/.test(raw)) return "";
+  return ":" + raw;
+}
+
 async function browserDb(): Promise<Db> {
   const [{ default: init }, { default: wasm }] = await Promise.all([import("sql.js"), import("sql.js/dist/sql-wasm.wasm?url")]);
   const SQL = await init({ locateFile: () => wasm });
@@ -50,12 +60,18 @@ async function browserDb(): Promise<Db> {
       tx.onerror = () => log.error("db", "Sprigo database save failed", tx.error);
     });
   }
-  const KEY = "sprigo.devdb";
+  const KEY = "sprigo.devdb" + (import.meta.env.DEV ? devScenarioSuffix() : "");
   const saved = localStorage.getItem(KEY);
   const db = new SQL.Database(saved ? Uint8Array.from(atob(saved), (c) => c.charCodeAt(0)) : undefined);
   // Chunked: spreading the whole export into fromCharCode overflows the stack once the database passes ~100 KB.
   const b64 = (u: Uint8Array) => { let s = ""; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000)); return btoa(s); };
-  return wrapSqlJs(db, () => localStorage.setItem(KEY, b64(db.export())));
+  return wrapSqlJs(db, () => {
+    try {
+      localStorage.setItem(KEY, b64(db.export()));
+    } catch (e) {
+      console.warn("[dev] browser preview DB save failed (localStorage quota?)", e);
+    }
+  });
 }
 
 let dbP: Promise<Db> | null = null;

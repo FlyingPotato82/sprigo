@@ -38,7 +38,8 @@ export async function setElevenKey(value: string | null) {
 export const elevenVoice = async (gender: "f" | "m" = "f") => (await getSetting(`tts.eleven.voice.${gender}`)) || ELEVEN_VOICES[gender];
 /** The local speech server (device setting "tts.local"). */
 export const localTts = async (): Promise<LocalTts> => ({ ...LOCAL_TTS, ...JSON.parse((await getSetting("tts.local")) ?? "{}") });
-const http = (isTauri ? tauriFetch : window.fetch.bind(window)) as typeof fetch;
+// Read window.fetch lazily so the browser-dev fetch shim (src/dev/netShim.ts) takes effect; identical in the app.
+const http = (isTauri ? tauriFetch : ((...a: Parameters<typeof fetch>) => window.fetch(...a))) as typeof fetch;
 
 // ponytail: one voice per language and gender; Turkish has no female Piper voice, dfki is the closest
 const PIPER: Record<string, Record<"f" | "m", string>> = {
