@@ -37,6 +37,7 @@
     "@tauri-apps/plugin-sql": "~2.6.0",
     "@tauri-apps/plugin-updater": "~2.14.1",
     "ai": "^7.1.0",
+    "dompurify": "3.5.2",
     "i18next": "^27.2.11",
     "kokoro-js": "^1.2.1",
     "onnxruntime-web": "1.18.0",
@@ -56,6 +57,7 @@
     "@types/react-dom": "^19.1.6",
     "@types/sql.js": "^1.16.1",
     "@vitejs/plugin-react": "^6.3.1",
+    "happy-dom": "21.0.4",
     "sql.js": "^1.17.0",
     "typescript": "~6.0.3",
     "vite": "^8.4.1"
