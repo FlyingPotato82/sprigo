@@ -818,6 +818,23 @@ html[data-theme="dark"]:not([data-contrast="high"]) .rp-story-new{color:var(--go
 .rp-add-face{display:flex;align-items:center;justify-content:center;gap:var(--s-2);background:var(--purple-tint);color:var(--purple-dark);font-size:var(--fs-34)}
 .rp-add-face svg{width:48px;height:48px}
 @media (max-width:560px){.rp-grid{grid-template-columns:1fr}}
+/* Roleplay list: one compact row per tutor */
+.rp-list{display:flex;flex-direction:column;gap:var(--s-3)}
+.rp-row{display:flex;align-items:center;gap:var(--s-4);padding:var(--s-3) var(--s-4);width:100%}
+.rp-row .rp-face{flex:none;width:64px;height:64px;aspect-ratio:auto;border-radius:50%}
+.rp-row .rp-ring{top:auto;right:-2px;bottom:-2px;width:24px;height:24px;padding:1px}
+.rp-row .rp-ring-num{font-size:18px}
+.rp-info{min-width:0}
+.rp-sub{display:flex;align-items:center;gap:var(--s-2);min-width:0}
+.rp-sub .muted{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rp-icon-btn{position:relative;flex:none;display:inline-flex;padding:2px;border:0;background:none;color:var(--muted);cursor:pointer;border-radius:50%}
+.rp-icon-btn:hover{color:var(--blue)}
+.rp-icon-btn svg{width:18px;height:18px}
+.rp-dot{position:absolute;top:0;right:0;width:8px;height:8px;border-radius:50%;background:var(--gold)}
+.rp-row .rp-actions{display:flex;flex:none;align-items:center;gap:var(--s-2)}
+.rp-row .rp-icon{padding-left:0;padding-right:0;width:44px;justify-content:center}
+.rp-row.rp-add .rp-add-face svg{width:28px;height:28px}
+@media (max-width:560px){.rp-row{flex-wrap:wrap}.rp-row .rp-actions{width:100%}.rp-row .rp-actions .btn-blue{flex:1}}
 /* Tutor picker: one wide scene per tutor, name as a badge */
 .tutor-pick{position:relative;display:block;width:100%;aspect-ratio:2/1;padding:0;border:0;border-radius:var(--r);overflow:hidden;cursor:pointer;transition:transform .12s}
 .tutor-pick:hover{transform:scale(1.015)}

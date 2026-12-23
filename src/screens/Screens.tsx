@@ -852,41 +852,43 @@ export function Roleplay() {
   const { t } = useTranslation();
   const { toast, openSheet, tutors, relationships } = useApp();
   const speakBlock = useSpeakBlock();
+  const start = useStartLesson();
   return (
     <>
       <h1 className="section-title">{t("roleplay.title")}</h1>
       <p className="muted" style={{ marginBottom: "var(--s-5)" }}>{t("roleplay.subtitle")}</p>
-      <button className="card row-item" style={{ marginBottom: "var(--s-5)", width: "100%" }} onClick={() => openSheet(<RehearseSheet />)}>
-        <span style={iconBox("var(--sky)", "var(--blue)")}><Icon name="users" /></span>
-        <span className="od-field od-fill"><b>{t("roleplay.rehearse")}</b><span className="muted small">{t("roleplay.rehearseDesc")}</span></span>
-        <span className="btn btn-blue pe-none">{t("roleplay.start")}</span>
-      </button>
-      <div className="rp-grid">
+      <div className="rp-list">
         {castOf(tutors).map(({ id, ch, tutor }) => {
           const rel = relationships[id];
           const fresh = rel && nextMoment(levelOf(rel.xp), rel.seen, ch.story);
+          const story = t("roleplay.storyTitle", { name: ch.name });
           return (
-            <div className="card rp-card" key={id}>
+            <div className="card rp-row" key={id}>
               <div className="rp-face">
                 <Face spec={ch.face} color={ch.color} label={ch.name} scene={id} image={ch.avatar} sceneImage={ch.scene} art={ch.art} />
                 <LevelRing rel={rel} color={ch.color} name={ch.name} />
               </div>
-              <span className="od-field"><b>{ch.name}</b><span className="muted">{tutor ? ch.topics[0]?.goal : t(`roleplay.roles.${id}`)}</span></span>
+              <span className="od-field od-fill rp-info">
+                <b>{ch.name}</b>
+                <span className="rp-sub">
+                  <span className="muted small">{tutor ? ch.topics[0]?.goal : t(`roleplay.roles.${id}`)}</span>
+                  <button className="rp-icon-btn" aria-label={story} title={story} onClick={() => openSheet(<StoryList id={id} ch={ch} />)}>
+                    <Icon name="info" />{fresh && <span className="rp-dot" />}
+                  </button>
+                </span>
+              </span>
               <span className="rp-actions">
-                <button className="btn btn-ghost" onClick={() => openSheet(<TopicSheet who={id} voice={false} />)}>{t("roleplay.chat")}</button>
-                <button className="btn btn-blue" onClick={() => speakBlock ? toast(t(speakBlock)) : openSheet(<TopicSheet who={id} voice />)}><Icon name="video" /> {t("roleplay.call")}</button>
-                <button className="btn btn-ghost rp-story" onClick={() => openSheet(<StoryList id={id} ch={ch} />)}>
-                  <Icon name="story" /> {t("roleplay.storyTitle", { name: ch.name })}
-                  {fresh && <span className="rp-story-new">{t("roleplay.storyNew")}</span>}
-                </button>
+                <button className="btn btn-blue" onClick={() => speakBlock ? toast(t(speakBlock)) : start(`tutor:${id}`)}><Icon name="video" /> {t("nav.live")}</button>
+                <button className="btn btn-ghost rp-icon" aria-label={t("roleplay.chat")} title={t("roleplay.chat")} onClick={() => openSheet(<TopicSheet who={id} voice={false} />)}><Icon name="chat" /></button>
+                <button className="btn btn-ghost rp-icon" aria-label={t("roleplay.call")} title={t("roleplay.call")} onClick={() => speakBlock ? toast(t(speakBlock)) : openSheet(<TopicSheet who={id} voice />)}><Icon name="phone" /></button>
               </span>
             </div>
           );
         })}
         {/* Add / manage tutors lives at the end of the cast, opening the same sheet the old "Manage" card did. */}
-        <button className="card rp-card rp-add" onClick={() => openSheet(<TutorsSheet />)}>
-          <span className="rp-face rp-add-face"><Icon name="user" /><b>+</b></span>
-          <span className="od-field"><b>{t("tutorManage.add")}</b><span className="muted">{t("tutorManage.cardDesc")}</span></span>
+        <button className="card rp-row rp-add" onClick={() => openSheet(<TutorsSheet />)}>
+          <span className="rp-face rp-add-face"><Icon name="user" /></span>
+          <span className="od-field od-fill"><b>{t("tutorManage.add")}</b><span className="muted small">{t("tutorManage.cardDesc")}</span></span>
         </button>
       </div>
     </>
