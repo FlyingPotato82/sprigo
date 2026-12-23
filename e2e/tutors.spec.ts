@@ -92,7 +92,7 @@ async function openImport(page: Page) {
   await page.getByRole("button", { name: "Roleplay", exact: true }).click();
   await page.getByRole("button", { name: /Add a tutor/ }).click();
   const list = page.getByRole("dialog", { name: "My tutors" });
-  await list.getByRole("button", { name: "Import a tutor" }).click();
+  await list.getByRole("button", { name: "Import", exact: true }).click();
   return list;
 }
 
@@ -158,7 +158,7 @@ test("a format 2 bundle imports with an animated preview and its mouth frames fo
   expect(stored?.origin).toMatchObject({ id: "nils-the-baker", version: "1.0.0", customized: false });
 
   await list.getByRole("button", { name: "Close" }).click();
-  const card = page.locator(".rp-card", { hasText: "Nils" });
+  const card = page.locator(".rp-row", { hasText: "Nils" });
   await expect(card.locator(".face-svg")).toBeVisible();
   await card.getByRole("button", { name: "Chat" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "order bread" }).click();
@@ -204,7 +204,7 @@ test("a malicious format 2 SVG is sanitized before preview, storage and render",
 
   // Rendering from the stored row sanitizes again and still shows the character.
   await list.getByRole("button", { name: "Close" }).click();
-  const card = page.locator(".rp-card", { hasText: "Nils" });
+  const card = page.locator(".rp-row", { hasText: "Nils" });
   const rendered = await card.locator(".face-svg").evaluate((host) => host.shadowRoot!.innerHTML);
   for (const bad of [/<script/i, /\bonload/i, /evil\.example/i, /@import/i]) expect(rendered).not.toMatch(bad);
   expect(rendered).toContain("url(#grad)");

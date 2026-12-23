@@ -63,7 +63,7 @@ async function openImport(page: Page) {
   await page.getByRole("button", { name: "Roleplay", exact: true }).click();
   await page.getByRole("button", { name: /Add a tutor/ }).click();
   const list = page.getByRole("dialog", { name: "My tutors" });
-  await list.getByRole("button", { name: "Import a tutor" }).click();
+  await list.getByRole("button", { name: "Import", exact: true }).click();
   const sheet = page.getByRole("dialog", { name: "Import a tutor" });
   await sheet.getByRole("tab", { name: "From a repo" }).click();
   return { list, sheet };

@@ -743,14 +743,14 @@ test("a custom tutor is created through the UI, listed and can hold a chat", asy
   await list.getByRole("button", { name: "Close" }).click();
 
   await page.reload(); // the tutor comes back from the database, not from this session
-  await page.getByRole("button", { name: "Live lesson" }).click();
+  await page.locator(".sidebar").getByRole("button", { name: "Live lesson" }).click();
   const picker = page.getByRole("dialog");
   await expect(picker.getByRole("heading", { name: "Who should teach you today?" })).toBeVisible();
   await expect(picker.getByRole("button", { name: /Ada/ })).toBeVisible();
   await picker.getByRole("button", { name: "Cancel" }).click();
 
   await page.getByRole("button", { name: "Roleplay", exact: true }).click();
-  const card = page.locator(".rp-card", { hasText: "Ada" });
+  const card = page.locator(".rp-row", { hasText: "Ada" });
   await expect(card).toBeVisible();
   await expect(card.getByText("introduce yourself")).toBeVisible(); // a custom topic has no i18n key
   await card.getByRole("button", { name: "Chat" }).click();
@@ -766,7 +766,7 @@ test("a custom tutor is created through the UI, listed and can hold a chat", asy
 async function startChat(page: Page) {
   await onboard(page);
   await page.getByRole("button", { name: "Roleplay", exact: true }).click();
-  await page.locator(".rp-card", { hasText: "Mia" }).getByRole("button", { name: "Chat" }).click();
+  await page.locator(".rp-row", { hasText: "Mia" }).getByRole("button", { name: "Chat" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Check in" }).click();
   const chat = page.getByRole("dialog", { name: "Mia" });
   await expect(chat.locator("button.bubble", { hasText: "ok" })).toBeVisible();
@@ -818,7 +818,7 @@ test("sentence scores off: a chat turn sends no scoring call and shows no badge"
   page.on("request", (r) => { if ((r.postData() ?? "").includes('"grammar"')) scoring.push(r.url()); });
 
   await page.getByRole("button", { name: "Roleplay", exact: true }).click();
-  await page.locator(".rp-card", { hasText: "Mia" }).getByRole("button", { name: "Chat" }).click();
+  await page.locator(".rp-row", { hasText: "Mia" }).getByRole("button", { name: "Chat" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Check in" }).click();
   const chat = page.getByRole("dialog", { name: "Mia" });
   await expect(chat.locator("button.bubble", { hasText: "ok" })).toBeVisible();
@@ -834,7 +834,7 @@ test("a tutor package is imported, edited and deleted from the tutor list", asyn
   await onboard(page);
   await page.getByRole("button", { name: "Roleplay", exact: true }).click();
   await page.getByRole("button", { name: /Add a tutor/ }).click();
-  await page.getByRole("dialog", { name: "My tutors" }).getByRole("button", { name: "Import a tutor" }).click();
+  await page.getByRole("dialog", { name: "My tutors" }).getByRole("button", { name: "Import", exact: true }).click();
   await page.getByRole("dialog").locator('input[type="file"]').setInputFiles("e2e/fixtures/boris-tutor.json");
 
   const imported = page.getByRole("dialog", { name: "Import a tutor" });
@@ -867,7 +867,7 @@ test("a tutor exports as a package the import flow takes again", async ({ page }
   await page.getByRole("button", { name: "Roleplay", exact: true }).click();
   await page.getByRole("button", { name: /Add a tutor/ }).click();
   const list = page.getByRole("dialog", { name: "My tutors" });
-  await list.getByRole("button", { name: "Import a tutor" }).click();
+  await list.getByRole("button", { name: "Import", exact: true }).click();
   await page.getByRole("dialog").locator('input[type="file"]').setInputFiles("e2e/fixtures/boris-tutor.json");
   const imported = page.getByRole("dialog", { name: "Import a tutor" });
   await imported.getByLabel("I am responsible for this content").check();
@@ -886,7 +886,7 @@ test("a tutor exports as a package the import flow takes again", async ({ page }
   for (const rowOnly of ["id", "profile_id", "source", "created_at"]) expect(pkg).not.toHaveProperty(rowOnly);
   await expect(page.getByText("Boris exported.")).toBeVisible();
 
-  await list.getByRole("button", { name: "Import a tutor" }).click();
+  await list.getByRole("button", { name: "Import", exact: true }).click();
   await page.getByRole("dialog").locator('input[type="file"]').setInputFiles({
     name: "boris.sprigo-tutor.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(pkg)),
   });
