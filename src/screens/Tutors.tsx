@@ -176,7 +176,7 @@ function TutorForm({ initial }: { initial?: db.Tutor }) {
   };
 
   return (
-    <div className="od-stack" style={{ ...gap("var(--s-5)"), textAlign: "left" }}>
+    <div className="od-stack tutor-form" style={{ ...gap("var(--s-5)"), textAlign: "left" }}>
       <h3 className="od-center">{t(initial ? "tutorManage.editTitle" : "tutorManage.newTitle")}</h3>
       <div className="od-row" style={gap("var(--s-4)")}>
         <Face spec={initial?.face ?? TUTOR_FACE} color={color} size={56} label={name || t("tutorManage.title")} image={avatar}

@@ -708,6 +708,7 @@ button.bubble:hover{border-color:var(--blue)}
 /* Guidebook sheet (DECISIONS B8; not in the design) */
 .sheet:has(.guide){max-width:620px;text-align:left}
 .sheet:has(.sheet-wide){max-width:560px;text-align:left}
+.sheet:has(> .tutor-form){max-width:680px} /* tutor editor: room for the long persona and topic fields */
 .mem-list{list-style:disc;padding-left:var(--s-6);margin:var(--s-2) 0 0}
 .mem-list li::marker{color:var(--text-faint)}
 .mem-item{display:flex;align-items:flex-start;gap:var(--s-2)}
