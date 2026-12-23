@@ -514,6 +514,7 @@ button[aria-busy="true"]{cursor:progress}
 .sheet p{color:var(--text-muted);margin-bottom:var(--s-6)}
 .sheet .btn{margin:var(--s-2) 0}
 .sheet .btn + .btn{margin-top:var(--s-4)}
+.sheet .rp-actions .btn{margin:0} /* side-by-side buttons share one baseline */
 /* Segmented choices in a sheet: no stacked-button margins, so the row lines up, and equal widths. */
 .sheet .seg .btn{margin:0;flex:1 1 0;min-width:max-content}
 .sheet-balance{justify-content:center;margin:calc(-1 * var(--s-3)) 0 var(--s-5)}

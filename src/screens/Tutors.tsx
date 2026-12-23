@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { Icon } from "../icons";
 import { useApp } from "../store";
 import * as db from "../db";
+import { openLink } from "../Help";
 import { log } from "../devlog";
 import { loadKokoro, sayWithKokoro } from "../tts";
 import { Face, type FaceState } from "../face/Face";
@@ -20,6 +21,8 @@ import {
   type FetchedRepoTutor, type RepoDiscovery,
 } from "../tutorRepoClient";
 /** Kokoro speaks English only: the voice preview is a short English line whatever course is open. */
+/** Community tutor repos tag themselves `sprigo-tutor` on GitHub; Discover sends learners there. */
+const DISCOVER_URL = "https://github.com/topics/sprigo-tutor";
 const VOICE_SAMPLE = "Hello! Nice to meet you. How are you today?";
 const gap = (g = "var(--s-5)") => ({ "--od-gap": g }) as React.CSSProperties;
 
@@ -699,7 +702,7 @@ function ImportTabsSheet() {
       <div id="tutor-import-file" role="tabpanel" aria-labelledby="tutor-import-file-tab" hidden={tab !== "file"}
         className="od-stack" style={gap("var(--s-4)")}>
         <p className="small" style={{ margin: 0 }}>{t("tutorManage.importFileHint")}</p>
-        <button type="button" className="btn btn-ghost btn-block" onClick={() => pick.current?.click()}>{t("tutorManage.importChooseFile")}</button>
+        <button type="button" className="btn btn-primary btn-block" onClick={() => pick.current?.click()}><Icon name="import" /> {t("tutorManage.importChooseFile")}</button>
         <input ref={pick} type="file" accept=".json,application/json" aria-label={t("tutorManage.importFile")} hidden
           onChange={(e) => {
             const f = e.target.files?.[0];
@@ -711,7 +714,10 @@ function ImportTabsSheet() {
         className="od-stack" style={gap("var(--s-4)")}>
         <RepoTab />
       </div>
-      <button type="button" className="btn btn-ghost btn-block" onClick={closeSheet}>{t("sheet.close")}</button>
+      <span className="rp-actions">
+        <button type="button" className="btn btn-ghost" onClick={() => void openLink(DISCOVER_URL)}><Icon name="compass" /> {t("tutorManage.discover")}</button>
+        <button type="button" className="btn btn-ghost" onClick={closeSheet}>{t("sheet.close")}</button>
+      </span>
     </div>
   );
 }
@@ -796,7 +802,10 @@ export function TutorsSheet() {
         </div>
       ))}
       <button className="btn btn-primary btn-block" onClick={() => openSheet(<TutorForm />)}>+ {t("tutorManage.create")}</button>
-      <button className="btn btn-ghost btn-block" onClick={() => openSheet(<ImportTabsSheet />)}>{t("tutorManage.import")}</button>
+      <span className="rp-actions">
+        <button className="btn btn-ghost" onClick={() => openSheet(<ImportTabsSheet />)}><Icon name="import" /> {t("tutorManage.import")}</button>
+        <button className="btn btn-ghost" onClick={() => void openLink(DISCOVER_URL)}><Icon name="compass" /> {t("tutorManage.discover")}</button>
+      </span>
       <button className="btn btn-ghost btn-block" onClick={closeSheet}>{t("sheet.close")}</button>
     </div>
   );
