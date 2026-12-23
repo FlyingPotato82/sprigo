@@ -869,13 +869,13 @@ export function Roleplay() {
                 <LevelRing rel={rel} color={ch.color} name={ch.name} />
               </div>
               <span className="od-field od-fill rp-info">
-                <b>{ch.name}</b>
                 <span className="rp-sub">
-                  <span className="muted small">{tutor ? ch.topics[0]?.goal : t(`roleplay.roles.${id}`)}</span>
+                  <b>{ch.name}</b>
                   <button className="rp-icon-btn" aria-label={story} title={story} onClick={() => openSheet(<StoryList id={id} ch={ch} />)}>
                     <Icon name="info" />{fresh && <span className="rp-dot" />}
                   </button>
                 </span>
+                <span className="muted small rp-desc">{tutor ? ch.topics[0]?.goal : t(`roleplay.roles.${id}`)}</span>
               </span>
               <span className="rp-actions">
                 <button className="btn btn-blue" onClick={() => speakBlock ? toast(t(speakBlock)) : start(`tutor:${id}`)}><Icon name="video" /> {t("nav.live")}</button>

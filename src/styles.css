@@ -826,7 +826,7 @@ html[data-theme="dark"]:not([data-contrast="high"]) .rp-story-new{color:var(--go
 .rp-row .rp-ring-num{font-size:18px}
 .rp-info{min-width:0}
 .rp-sub{display:flex;align-items:center;gap:var(--s-2);min-width:0}
-.rp-sub .muted{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rp-desc{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rp-icon-btn{position:relative;flex:none;display:inline-flex;padding:2px;border:0;background:none;color:var(--muted);cursor:pointer;border-radius:50%}
 .rp-icon-btn:hover{color:var(--blue)}
 .rp-icon-btn svg{width:18px;height:18px}
