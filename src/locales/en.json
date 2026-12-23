@@ -712,7 +712,9 @@
     "surveys": "Check for surveys",
     "surveysDesc": "When you open the Learn screen, Sprigo asks for at most one short question and shows it there. Turn off to never make that request.",
     "sendFeedback": "Feedback",
-    "sendFeedbackDesc": "An idea, a bug, something missing. It is anonymous and only sent when you press Send."
+    "sendFeedbackDesc": "An idea, a bug, something missing. It is anonymous and only sent when you press Send.",
+    "gameElements": "Game elements",
+    "gameElementsDesc": "Coins, drops, harvest baskets, leagues, Mastery and the shop. Off hides them and pauses greenhouse items and XP boosts; XP, roots and daily progress stay."
   },
   "devLogs": {
     "title": "Logs",
@@ -770,7 +772,8 @@
     "quitDesc": "You'll lose your progress in this lesson.",
     "quit": "Quit",
     "keepGoing": "Keep learning",
-    "close": "Close"
+    "close": "Close",
+    "gameOffAll": "Turn off all game elements"
   },
   "lesson": {
     "dialog": "Lesson",
@@ -1506,7 +1509,13 @@
       "comment": "Anything to add? (Optional)",
       "rejected": "The server didn't accept this answer. Try again later."
     },
-    "rejected": "The server didn't accept this message. Shorten it, or open an issue on GitHub."
+    "rejected": "The server didn't accept this message. Shorten it, or open an issue on GitHub.",
+    "nudge": {
+      "title": "Would you like to share feedback?",
+      "give": "Give feedback",
+      "later": "Not now",
+      "close": "Close"
+    }
   },
   "episode": {
     "title": "Listening episode",
@@ -1547,5 +1556,14 @@
     "questionN": "Question {{n}} of {{total}}",
     "transcript": "Transcript",
     "done": "Listening complete!"
+  },
+  "game": {
+    "title": "Choose your learning style",
+    "playful": "Playful",
+    "playfulDesc": "Coins, drops, harvest baskets, leagues, Mastery and the shop.",
+    "plain": "Plain",
+    "plainDesc": "Just lessons, XP, roots and your daily progress.",
+    "note": "You can change this anytime in Settings.",
+    "confirm": "Continue"
   }
 }

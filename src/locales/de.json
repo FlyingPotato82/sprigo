@@ -712,7 +712,9 @@
     "surveys": "Nach Umfragen sehen",
     "surveysDesc": "Wenn du den Lernbildschirm öffnest, fragt Sprigo nach höchstens einer kurzen Frage und zeigt sie dort. Ausschalten, damit diese Anfrage nie rausgeht.",
     "sendFeedback": "Feedback",
-    "sendFeedbackDesc": "Eine Idee, ein Fehler, etwas Fehlendes. Anonym, und nur gesendet, wenn du auf Senden drückst."
+    "sendFeedbackDesc": "Eine Idee, ein Fehler, etwas Fehlendes. Anonym, und nur gesendet, wenn du auf Senden drückst.",
+    "gameElements": "Spielelemente",
+    "gameElementsDesc": "Münzen, Tropfen, Erntekörbe, Ligen, Meisterschaft und der Shop. Ausgeblendet pausieren Gewächshausartikel und XP-Boosts; XP, Wurzeln und dein täglicher Fortschritt bleiben."
   },
   "devLogs": {
     "title": "Logs",
@@ -770,7 +772,8 @@
     "quitDesc": "Dein Fortschritt in dieser Lektion geht verloren.",
     "quit": "Beenden",
     "keepGoing": "Weiterlernen",
-    "close": "Schließen"
+    "close": "Schließen",
+    "gameOffAll": "Alle Spielelemente ausschalten"
   },
   "lesson": {
     "dialog": "Lektion",
@@ -1506,7 +1509,13 @@
       "comment": "Noch etwas ergänzen? (Optional)",
       "rejected": "Der Server hat diese Antwort nicht angenommen. Versuch es später erneut."
     },
-    "rejected": "Der Server hat diese Nachricht nicht angenommen. Kürze sie, oder eröffne ein Issue auf GitHub."
+    "rejected": "Der Server hat diese Nachricht nicht angenommen. Kürze sie, oder eröffne ein Issue auf GitHub.",
+    "nudge": {
+      "title": "Möchtest du Feedback teilen?",
+      "give": "Feedback geben",
+      "later": "Jetzt nicht",
+      "close": "Schließen"
+    }
   },
   "episode": {
     "title": "Hörepisode",
@@ -1547,5 +1556,14 @@
     "questionN": "Frage {{n}} von {{total}}",
     "transcript": "Transkript",
     "done": "Hören abgeschlossen!"
+  },
+  "game": {
+    "title": "Wähle deinen Lernstil",
+    "playful": "Verspielt",
+    "playfulDesc": "Münzen, Tropfen, Erntekörbe, Ligen, Meisterschaft und der Shop.",
+    "plain": "Schlicht",
+    "plainDesc": "Nur Lektionen, XP, Wurzeln und dein täglicher Fortschritt.",
+    "note": "Du kannst das jederzeit in den Einstellungen ändern.",
+    "confirm": "Weiter"
   }
 }
